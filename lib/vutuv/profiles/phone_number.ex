@@ -6,13 +6,34 @@ defmodule Vutuv.Profiles.PhoneNumber do
   schema "phone_numbers" do
     field(:value, :string)
     field(:number_type, :string)
+    # Privacy by default (GDPR Art. 25), mirroring `emails.public?`: a number
+    # is only shown to others after the owner explicitly opts it in on the
+    # profile. Existing rows become owner-only with the migration default.
+    field(:public?, :boolean, default: false)
     # The owner's chosen display order. Set programmatically (on create and via
     # the reorder/move actions), never cast from user params. NULLs sort last so
     # legacy rows fall back to creation order until reordered. See Vutuv.Ordering.
     field(:position, :integer)
+    # CV visibility (see Vutuv.CvVisibility): `auto_hide?` is the universal
+    # "in the CV at all" flag, kept in sync with `cv_member_display`; the two
+    # display modes choose what a member vs a logged-out visitor sees on the CV,
+    # including the anti-scrape `encoded`/`javascript` obfuscation.
+    field(:auto_hide?, :boolean, default: false)
+    field(:cv_member_display, :string, default: "normal")
+    field(:cv_anonymous_display, :string, default: "normal")
 
     belongs_to(:user, Vutuv.Accounts.User)
     timestamps()
+  end
+
+  @doc """
+  A changeset for the CV-visibility settings alone (the builder's checkbox and
+  the anti-scrape display modes). Separate from `changeset/2` because that one
+  requires `value`/`number_type`, which a CV-settings update does not resupply.
+  Keeps `auto_hide?` in sync with `cv_member_display`.
+  """
+  def cv_changeset(model, params \\ %{}) do
+    model |> Vutuv.CvVisibility.cast_cv_fields(params)
   end
 
   @doc "Phone numbers in the owner's chosen order (see `Vutuv.Ordering`)."
@@ -40,11 +61,12 @@ defmodule Vutuv.Profiles.PhoneNumber do
   """
   def changeset(model, params \\ %{}) do
     model
-    |> cast(params, [:value, :number_type])
+    |> cast(params, [:value, :number_type, :public?])
     |> validate_required([:value, :number_type], message: @requred_message)
     |> validate_inclusion(:number_type, @number_types)
     |> update_change(:value, &String.trim/1)
     |> normalize_value()
+    |> Vutuv.CvVisibility.cast_cv_fields(params)
   end
 
   # Rewrites a typed number to canonical international format (`0261-123456` ->

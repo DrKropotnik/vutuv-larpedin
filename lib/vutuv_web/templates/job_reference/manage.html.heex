@@ -108,6 +108,10 @@ public twin at /:slug/job_references is usually empty even here. --%>
               )}
             </div>
 
+            <.resource_move_controls
+              action={~p"/settings/job_references/#{reference}/move"}
+              class="mt-3"
+            />
             <.row_actions
               class="mt-3"
               edit_to={~p"/settings/job_references/#{reference}/edit"}

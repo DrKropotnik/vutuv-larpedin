@@ -130,12 +130,62 @@ defmodule Vutuv.Profiles.MessengerTest do
       assert Messenger.label(%Messenger{provider: "Signal", value: "ada.99"}) == "ada.99"
 
       assert Messenger.label(%Messenger{provider: "Signal", value: "+49261123456"}) ==
-               "+49 261 123456"
+               "+49 (261) 123456"
     end
 
     test "display/1 keeps the address itself, so agents and the vCard get the link" do
       assert Messenger.display(%Messenger{provider: "Signal", value: @signal_link}) ==
                @signal_link
+    end
+
+    test "a display_name is shown instead of the action, while the link still opens Signal" do
+      messenger = %Messenger{
+        provider: "Signal",
+        value: @signal_link,
+        display_name: "ada.99"
+      }
+
+      assert Messenger.label(messenger) == "ada.99"
+      # The clickable target is untouched: the name is presentation only.
+      assert Messenger.url(messenger) == @signal_link
+      # Agents and the vCard still carry the real address, not the nickname.
+      assert Messenger.display(messenger) == @signal_link
+    end
+
+    test "a blank display_name falls back to the action" do
+      assert Messenger.label(%Messenger{
+               provider: "Signal",
+               value: @signal_link,
+               display_name: "   "
+             }) == "Open chat"
+    end
+
+    test "the changeset trims the display_name and stores a blank as nil" do
+      cs =
+        changeset(%{
+          "provider" => "Signal",
+          "value" => @signal_link,
+          "display_name" => "  ada.99  "
+        })
+
+      assert get_change(cs, :display_name) == "ada.99"
+
+      blank =
+        changeset(%{
+          "provider" => "Signal",
+          "value" => @signal_link,
+          "display_name" => "   "
+        })
+
+      assert get_change(blank, :display_name) == nil
+    end
+
+    test "a display_name never replaces the address of a phone or username shape" do
+      assert Messenger.label(%Messenger{
+               provider: "Signal",
+               value: "ada.99",
+               display_name: "ignored"
+             }) == "ada.99"
     end
   end
 

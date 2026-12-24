@@ -77,6 +77,13 @@
   )}
 </.auth_layout>
 
+<%!-- LarpedIn's frontpage advertising for the larp mark (todo #13). It lives in
+      the main content, not the site chrome, and renders nothing on the other
+      themes (the component gates on the theme itself). --%>
+<section class="mx-auto max-w-5xl px-4 pt-8">
+  <.larp_mark_hint theme={@conn.assigns[:site_theme]} />
+</section>
+
 <%!-- Everything below the sign-up card answers the questions a visitor has
       before signing up, and nothing else (the words and the reasoning live
       in `landing_faq/0`; the FAQPage block at the end is built from the same

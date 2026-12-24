@@ -41,9 +41,10 @@ defmodule VutuvWeb.PressKitController do
   alias VutuvWeb.PressKitHTML
 
   # The member action's own resolution. A page is resolved in `organization/2`
-  # instead, so these three never see it.
+  # instead, so these never see it.
   plug(VutuvWeb.Plug.UserResolveSlug when action == :index)
   plug(VutuvWeb.Plug.EnsureActivated when action == :index)
+  plug(VutuvWeb.Plug.EnsurePrivate when action == :index)
   plug(VutuvWeb.Plug.AgentExportOptOut when action == :index)
 
   def index(conn, _params) do

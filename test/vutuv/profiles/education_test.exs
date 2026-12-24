@@ -113,6 +113,22 @@ defmodule Vutuv.Profiles.EducationTest do
     end
   end
 
+  describe "faculty" do
+    test "is optional and trimmed like the other text fields" do
+      cs = changeset(%{"faculty" => "  Faculty of Computing  "})
+
+      assert cs.valid?
+      assert Ecto.Changeset.get_change(cs, :faculty) == "Faculty of Computing"
+    end
+
+    test "rejects a value longer than 255 characters" do
+      cs = changeset(%{"faculty" => String.duplicate("a", 256)})
+
+      refute cs.valid?
+      assert %{faculty: [_]} = errors_on(cs)
+    end
+  end
+
   describe "group_by_kind/1" do
     test "orders the groups university, apprenticeship, school and drops empty ones" do
       abitur = %Education{kind: "school", school: "Gymnasium"}

@@ -15,8 +15,8 @@ msgstr "Language: de\n"
 msgid "About us"
 msgstr "Impressum"
 
-#: lib/vutuv_web/components/ui.ex:5525
-#: lib/vutuv_web/components/ui.ex:5530
+#: lib/vutuv_web/components/ui.ex:5535
+#: lib/vutuv_web/components/ui.ex:5540
 #: lib/vutuv_web/live/admin/screenshot_live.ex:316
 #: lib/vutuv_web/live/admin/screenshot_live.ex:479
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:729
@@ -39,7 +39,7 @@ msgstr "Eintrag hinzufügen"
 #: lib/vutuv_web/templates/address/card_list.html.heex:16
 #: lib/vutuv_web/templates/address/show.html.heex:2
 #: lib/vutuv_web/templates/address/show.html.heex:7
-#: lib/vutuv_web/templates/user/show.html.heex:1725
+#: lib/vutuv_web/templates/user/show.html.heex:1732
 #, elixir-autogen
 msgid "Address"
 msgid_plural "Addresses"
@@ -63,7 +63,7 @@ msgstr "Eine Adresse wurde geändert."
 
 #: lib/vutuv_web/agent_docs/markdown.ex:83
 #: lib/vutuv_web/agent_docs/text.ex:77
-#: lib/vutuv_web/components/ui.ex:5890
+#: lib/vutuv_web/components/ui.ex:5900
 #: lib/vutuv_web/controllers/address_controller.ex:22
 #: lib/vutuv_web/controllers/address_controller.ex:37
 #: lib/vutuv_web/controllers/address_controller.ex:84
@@ -76,14 +76,14 @@ msgstr "Eine Adresse wurde geändert."
 msgid "Addresses"
 msgstr "Adressen"
 
-#: lib/vutuv_web/components/ui.ex:1891
+#: lib/vutuv_web/components/ui.ex:1901
 #: lib/vutuv_web/live/registration_live.ex:918
 #, elixir-autogen
 msgid "Already a member? Sign in here."
 msgstr "Schon ein Mitglied? Einloggen."
 
-#: lib/vutuv_web/components/ui.ex:5313
-#: lib/vutuv_web/components/ui.ex:5415
+#: lib/vutuv_web/components/ui.ex:5323
+#: lib/vutuv_web/components/ui.ex:5425
 #: lib/vutuv_web/live/admin/newsletter_broadcast_live.ex:200
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:709
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:841
@@ -105,7 +105,7 @@ msgstr "Geburtstag"
 #: lib/vutuv_web/agent_docs/markdown.ex:736
 #: lib/vutuv_web/agent_docs/text.ex:663
 #: lib/vutuv_web/agent_docs/text.ex:664
-#: lib/vutuv_web/templates/user/show.html.heex:1269
+#: lib/vutuv_web/templates/user/show.html.heex:1276
 #, elixir-autogen
 msgid "Birthday"
 msgstr "Geburtstag"
@@ -113,7 +113,7 @@ msgstr "Geburtstag"
 #: lib/vutuv_web/components/pending_post_components.ex:249
 #: lib/vutuv_web/components/personal_note_components.ex:254
 #: lib/vutuv_web/components/saved_search_components.ex:104
-#: lib/vutuv_web/components/ui.ex:5307
+#: lib/vutuv_web/components/ui.ex:5317
 #: lib/vutuv_web/live/admin/newsletter_broadcast_live.ex:210
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:1133
 #: lib/vutuv_web/live/admin/user_delete_live.ex:202
@@ -124,7 +124,7 @@ msgstr "Geburtstag"
 #: lib/vutuv_web/live/post_live/composer.ex:2256
 #: lib/vutuv_web/live/press_kit_live.ex:754
 #: lib/vutuv_web/live/press_kit_live.ex:1164
-#: lib/vutuv_web/templates/admin/legal_page/edit.html.heex:40
+#: lib/vutuv_web/templates/admin/legal_page/edit.html.heex:53
 #: lib/vutuv_web/templates/admin/newsletter/form_content.html.heex:57
 #: lib/vutuv_web/templates/import/preview.html.heex:129
 #: lib/vutuv_web/templates/publication/orcid_import.html.heex:52
@@ -159,7 +159,7 @@ msgstr "Wählen Sie einen Typ aus"
 #: lib/vutuv_web/templates/messenger/card_list.html.heex:6
 #: lib/vutuv_web/templates/messenger/form_content.html.heex:12
 #: lib/vutuv_web/templates/messenger/show.html.heex:21
-#: lib/vutuv_web/templates/user/show.html.heex:1307
+#: lib/vutuv_web/templates/user/show.html.heex:1314
 #, elixir-autogen
 msgid "Contact"
 msgstr "Kontakt"
@@ -170,7 +170,7 @@ msgstr "%{name} konnte nicht zurückgefolgt werden."
 
 #: lib/vutuv_web/components/personal_note_components.ex:141
 #: lib/vutuv_web/components/post_components.ex:4868
-#: lib/vutuv_web/components/ui.ex:5417
+#: lib/vutuv_web/components/ui.ex:5427
 #: lib/vutuv_web/live/admin/job_live.ex:486
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:621
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:657
@@ -221,7 +221,7 @@ msgstr "Download"
 
 #: lib/vutuv_web/components/personal_note_components.ex:133
 #: lib/vutuv_web/components/post_components.ex:4821
-#: lib/vutuv_web/components/ui.ex:5408
+#: lib/vutuv_web/components/ui.ex:5418
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:613
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:649
 #: lib/vutuv_web/live/job_posting_live/dashboard.ex:150
@@ -236,7 +236,7 @@ msgstr "Download"
 #: lib/vutuv_web/templates/dev_app/edit.html.heex:7
 #: lib/vutuv_web/templates/dev_app/show.html.heex:58
 #: lib/vutuv_web/templates/moderation_case/show.html.heex:137
-#: lib/vutuv_web/templates/user/show.html.heex:1292
+#: lib/vutuv_web/templates/user/show.html.heex:1299
 #, elixir-autogen
 msgid "Edit"
 msgstr "Ändern"
@@ -296,11 +296,11 @@ msgstr "E-Mail-Adresse eingeben"
 
 #: lib/vutuv_web/agent_docs/markdown.ex:40
 #: lib/vutuv_web/agent_docs/text.ex:36
-#: lib/vutuv_web/components/ui.ex:5844
+#: lib/vutuv_web/components/ui.ex:5854
 #: lib/vutuv_web/controllers/work_experience_controller.ex:44
 #: lib/vutuv_web/controllers/work_experience_controller.ex:61
 #: lib/vutuv_web/controllers/work_experience_controller.ex:152
-#: lib/vutuv_web/templates/user/show.html.heex:681
+#: lib/vutuv_web/templates/user/show.html.heex:688
 #: lib/vutuv_web/templates/work_experience/edit.html.heex:4
 #: lib/vutuv_web/templates/work_experience/index.html.heex:10
 #: lib/vutuv_web/templates/work_experience/manage.html.heex:4
@@ -336,15 +336,15 @@ msgstr "Follower"
 #: lib/vutuv_web/agent_docs/markdown.ex:757
 #: lib/vutuv_web/agent_docs/text.ex:685
 #: lib/vutuv_web/components/fediverse_components.ex:470
-#: lib/vutuv_web/components/ui.ex:3291
-#: lib/vutuv_web/components/ui.ex:3326
+#: lib/vutuv_web/components/ui.ex:3301
+#: lib/vutuv_web/components/ui.ex:3336
 #: lib/vutuv_web/controllers/followee_controller.ex:29
 #: lib/vutuv_web/live/import_connections_live.ex:468
 #: lib/vutuv_web/live/organization_live/show.ex:658
 #: lib/vutuv_web/templates/followee/index.html.heex:4
 #: lib/vutuv_web/templates/followee/index.html.heex:40
 #: lib/vutuv_web/templates/member_card/card.html.heex:74
-#: lib/vutuv_web/templates/user/show.html.heex:1132
+#: lib/vutuv_web/templates/user/show.html.heex:1139
 #: lib/vutuv_web/views/user_html.ex:629
 #, elixir-autogen
 msgid "Following"
@@ -420,7 +420,7 @@ msgstr "Link wurde geändert."
 #: lib/vutuv_web/controllers/url_controller.ex:37
 #: lib/vutuv_web/controllers/url_controller.ex:86
 #: lib/vutuv_web/cv/docx.ex:217
-#: lib/vutuv_web/cv/html.ex:221
+#: lib/vutuv_web/cv/html.ex:220
 #: lib/vutuv_web/cv/latex.ex:179
 #: lib/vutuv_web/cv/odt.ex:184
 #: lib/vutuv_web/live/cv_live.ex:347
@@ -456,6 +456,7 @@ msgstr "Ausloggen"
 #: lib/vutuv_web/live/shell_live.ex:1792
 #: lib/vutuv_web/templates/post/teaser.html.heex:34
 #: lib/vutuv_web/templates/session/new.html.heex:38
+#: lib/vutuv_web/views/error_html.ex:164
 #, elixir-autogen
 msgid "Log in"
 msgstr "Einloggen"
@@ -623,7 +624,7 @@ msgid "Public"
 msgstr "Öffentlich"
 
 #: lib/vutuv_web/components/personal_note_components.ex:252
-#: lib/vutuv_web/components/ui.ex:5305
+#: lib/vutuv_web/components/ui.ex:5315
 #: lib/vutuv_web/live/organization_live/edit.ex:376
 #: lib/vutuv_web/live/post_live/composer.ex:2587
 #: lib/vutuv_web/live/press_kit_live.ex:752
@@ -654,7 +655,7 @@ msgstr "Speichern"
 #: lib/vutuv_web/live/admin/activity_live.ex:193
 #: lib/vutuv_web/live/admin/media_live.ex:122
 #: lib/vutuv_web/live/admin/user_delete_live.ex:118
-#: lib/vutuv_web/live/admin/user_live.ex:219
+#: lib/vutuv_web/live/admin/user_live.ex:285
 #: lib/vutuv_web/live/directory_search_live.ex:181
 #: lib/vutuv_web/live/job_board_live.ex:577
 #: lib/vutuv_web/live/search_live.ex:75
@@ -695,7 +696,7 @@ msgstr "Slug"
 #: lib/vutuv_web/controllers/social_media_account_controller.ex:25
 #: lib/vutuv_web/controllers/social_media_account_controller.ex:42
 #: lib/vutuv_web/cv/docx.ex:228
-#: lib/vutuv_web/cv/html.ex:242
+#: lib/vutuv_web/cv/html.ex:241
 #: lib/vutuv_web/cv/latex.ex:194
 #: lib/vutuv_web/cv/odt.ex:193
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:760
@@ -705,13 +706,13 @@ msgstr "Slug"
 #: lib/vutuv_web/templates/social_media_account/manage.html.heex:4
 #: lib/vutuv_web/templates/social_media_account/new.html.heex:4
 #: lib/vutuv_web/templates/social_media_account/show.html.heex:6
-#: lib/vutuv_web/templates/user/show.html.heex:1421
+#: lib/vutuv_web/templates/user/show.html.heex:1428
 #, elixir-autogen, elixir-format
 msgid "Profiles"
 msgstr "Profile"
 
 #: lib/vutuv_web/templates/social_media_account/manage.html.heex:8
-#: lib/vutuv_web/templates/user/show.html.heex:1423
+#: lib/vutuv_web/templates/user/show.html.heex:1430
 #, elixir-autogen, elixir-format
 msgid "Add a profile"
 msgstr "Profil hinzufügen"
@@ -805,11 +806,11 @@ msgstr "Profil aktualisiert."
 msgid "User verified successfully."
 msgstr "User wurde verifiziert."
 
-#: lib/vutuv_web/components/ui.ex:5829
+#: lib/vutuv_web/components/ui.ex:5839
 #: lib/vutuv_web/controllers/username_controller.ex:428
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:832
 #: lib/vutuv_web/live/admin/user_delete_live.ex:144
-#: lib/vutuv_web/live/admin/user_live.ex:155
+#: lib/vutuv_web/live/admin/user_live.ex:221
 #: lib/vutuv_web/live/directory_search_live.ex:134
 #: lib/vutuv_web/notification_line.ex:377
 #: lib/vutuv_web/templates/admin/account/frozen.html.heex:33
@@ -860,7 +861,7 @@ msgstr "Benutzername"
 msgid "Users"
 msgstr "Benutzer"
 
-#: lib/vutuv_web/components/ui.ex:1698
+#: lib/vutuv_web/components/ui.ex:1708
 #: lib/vutuv_web/views/user_html.ex:574
 #: lib/vutuv_web/views/user_html.ex:575
 #: lib/vutuv_web/views/user_html.ex:589
@@ -868,14 +869,14 @@ msgstr "Benutzer"
 msgid "vCard"
 msgstr "vCard"
 
-#: lib/vutuv_web/components/ui.ex:5478
-#: lib/vutuv_web/templates/user/show.html.heex:1126
-#: lib/vutuv_web/templates/user/show.html.heex:1149
+#: lib/vutuv_web/components/ui.ex:5488
+#: lib/vutuv_web/templates/user/show.html.heex:1133
+#: lib/vutuv_web/templates/user/show.html.heex:1156
 #, elixir-autogen
 msgid "View All"
 msgstr "Alle anzeigen"
 
-#: lib/vutuv_web/components/ui.ex:6020
+#: lib/vutuv_web/components/ui.ex:6030
 #: lib/vutuv_web/controllers/settings_controller.ex:177
 #: lib/vutuv_web/live/job_posting_live/form.ex:818
 #: lib/vutuv_web/live/organization_live/edit.ex:339
@@ -943,7 +944,7 @@ msgstr ""
 msgid "You follow back %{name}."
 msgstr "Sie folgen %{name} jetzt zurück."
 
-#: lib/vutuv_web/live/init_assigns.ex:54
+#: lib/vutuv_web/live/init_assigns.ex:56
 #: lib/vutuv_web/live/post_live/feed.ex:184
 #: lib/vutuv_web/live/press_kit_live.ex:110
 #: lib/vutuv_web/plugs/require_login.ex:20
@@ -1011,42 +1012,42 @@ msgstr "+49 30 12345678"
 msgid "http://www.example.com"
 msgstr "https://www.example.com"
 
-#: lib/vutuv_web/views/error_html.ex:79
-#: lib/vutuv_web/views/error_html.ex:211
+#: lib/vutuv_web/views/error_html.ex:78
+#: lib/vutuv_web/views/error_html.ex:221
 #, elixir-autogen
 msgid "This page does not exist"
 msgstr "Diese Seite gibt es nicht"
 
-#: lib/vutuv_web/views/error_html.ex:213
+#: lib/vutuv_web/views/error_html.ex:223
 #, elixir-autogen
 msgid "Mea culpa: we once sent this exact broken link in a newsletter. We are sorry!"
 msgstr ""
 "Mea culpa: Genau diesen kaputten Link haben wir einmal selbst in einem "
 "Rundbrief verschickt. Das tut uns leid!"
 
-#: lib/vutuv_web/views/error_html.ex:218
+#: lib/vutuv_web/views/error_html.ex:228
 #, elixir-autogen
 msgid "The word"
 msgstr "Das Wort"
 
-#: lib/vutuv_web/views/error_html.ex:219
+#: lib/vutuv_web/views/error_html.ex:229
 #, elixir-autogen
 msgid "in this address is only a placeholder. Replace it with the actual username of the person whose profile you want to visit."
 msgstr ""
 "in dieser Adresse ist nur ein Platzhalter. Ersetzen Sie ihn durch den "
 "tatsächlichen Benutzernamen der Person, deren Profil Sie besuchen möchten."
 
-#: lib/vutuv_web/views/error_html.ex:231
+#: lib/vutuv_web/views/error_html.ex:241
 #, elixir-autogen
 msgid "For example, this profile really exists:"
 msgstr "Dieses Profil gibt es zum Beispiel wirklich:"
 
-#: lib/vutuv_web/views/error_html.ex:235
+#: lib/vutuv_web/views/error_html.ex:245
 #, elixir-autogen
 msgid "Do not know the username? Try the"
 msgstr "Sie kennen den Benutzernamen nicht? Probieren Sie die"
 
-#: lib/vutuv_web/views/error_html.ex:236
+#: lib/vutuv_web/views/error_html.ex:246
 #, elixir-autogen
 msgid "search page"
 msgstr "Suchseite"
@@ -1057,7 +1058,7 @@ msgstr ""
 "Fehler! Irgendwas stimmt hier nicht. Wir würden uns über einen Bugreport "
 "unter %{link_open}freuen."
 
-#: lib/vutuv_web/views/error_html.ex:95
+#: lib/vutuv_web/views/error_html.ex:94
 #, elixir-autogen
 msgid "You are not allowed to view this page."
 msgstr "Diese Seite ist für Sie gesperrt."
@@ -1067,33 +1068,33 @@ msgstr "Diese Seite ist für Sie gesperrt."
 msgid "An error occurred"
 msgstr "Es gab einen Fehler."
 
-#: lib/vutuv_web/templates/user/show.html.heex:1258
+#: lib/vutuv_web/templates/user/show.html.heex:1265
 #, elixir-autogen
 msgid "General Info"
 msgstr "Allgemeines"
 
-#: lib/vutuv_web/live/admin/user_live.ex:345
+#: lib/vutuv_web/live/admin/user_live.ex:414
 #: lib/vutuv_web/templates/social_media_account/card_list.html.heex:32
 #, elixir-autogen
 msgid "Verify"
 msgstr "Verifizieren"
 
-#: lib/vutuv/notifications/emailer.ex:305
+#: lib/vutuv/notifications/emailer.ex:349
 #, elixir-autogen
 msgid "Confirm your account deletion"
 msgstr "PIN zum Löschen eines vutuv-Kontos"
 
-#: lib/vutuv/notifications/emailer.ex:299
+#: lib/vutuv/notifications/emailer.ex:343
 #, elixir-autogen
 msgid "Confirm your email"
 msgstr "Weitere E-Mail-Adresse für ein vutuv-Konto bestätigen"
 
-#: lib/vutuv/notifications/emailer.ex:287
+#: lib/vutuv/notifications/emailer.ex:331
 #, elixir-autogen
 msgid "Confirm your vutuv account"
 msgstr "vutuv-Konto einrichten"
 
-#: lib/vutuv/notifications/emailer.ex:293
+#: lib/vutuv/notifications/emailer.ex:337
 #, elixir-autogen
 msgid "Login to vutuv"
 msgstr "vutuv Login-PIN"
@@ -1154,7 +1155,7 @@ msgstr "Lokalisierung hinzufügen"
 #: lib/vutuv_web/live/admin/deliverability_live.ex:96
 #: lib/vutuv_web/live/admin/job_live.ex:199
 #: lib/vutuv_web/live/admin/media_live.ex:100
-#: lib/vutuv_web/live/admin/member_badges.ex:22
+#: lib/vutuv_web/live/admin/member_badges.ex:23
 #: lib/vutuv_web/live/admin/moderation_case_live.ex:144
 #: lib/vutuv_web/live/admin/moderation_live.ex:30
 #: lib/vutuv_web/live/admin/newsletter_broadcast_live.ex:127
@@ -1166,7 +1167,7 @@ msgstr "Lokalisierung hinzufügen"
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:443
 #: lib/vutuv_web/live/admin/user_delete_live.ex:104
 #: lib/vutuv_web/live/admin/user_detail_live.ex:63
-#: lib/vutuv_web/live/admin/user_live.ex:165
+#: lib/vutuv_web/live/admin/user_live.ex:231
 #: lib/vutuv_web/live/shell_live.ex:1692
 #: lib/vutuv_web/templates/admin/account/frozen.html.heex:3
 #: lib/vutuv_web/templates/admin/account/index.html.heex:3
@@ -1186,6 +1187,7 @@ msgstr "Lokalisierung hinzufügen"
 #: lib/vutuv_web/templates/admin/newsletter/show.html.heex:3
 #: lib/vutuv_web/templates/admin/pref/index.html.heex:7
 #: lib/vutuv_web/templates/admin/report/index.html.heex:4
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:6
 #: lib/vutuv_web/templates/admin/tag/edit.html.heex:4
 #: lib/vutuv_web/templates/admin/tag/index.html.heex:4
 #: lib/vutuv_web/templates/admin/tag/new.html.heex:4
@@ -1211,7 +1213,7 @@ msgstr "Alle Tag-URLs"
 #: lib/vutuv_web/components/post_components.ex:5516
 #: lib/vutuv_web/templates/admin/tag/index.html.heex:2
 #: lib/vutuv_web/templates/tag/index.html.heex:1
-#: lib/vutuv_web/templates/user/show.html.heex:675
+#: lib/vutuv_web/templates/user/show.html.heex:682
 #, elixir-autogen
 msgid "All tags"
 msgstr "Alle Tags"
@@ -1383,12 +1385,12 @@ msgstr "Tag-URLs"
 #: lib/vutuv_web/agent_docs/text.ex:32
 #: lib/vutuv_web/agent_docs/text.ex:612
 #: lib/vutuv_web/agent_docs/text.ex:887
-#: lib/vutuv_web/components/ui.ex:5875
+#: lib/vutuv_web/components/ui.ex:5885
 #: lib/vutuv_web/controllers/tag_controller.ex:37
 #: lib/vutuv_web/controllers/user_tag_controller.ex:43
 #: lib/vutuv_web/controllers/user_tag_controller.ex:60
 #: lib/vutuv_web/cv/docx.ex:175
-#: lib/vutuv_web/cv/html.ex:159
+#: lib/vutuv_web/cv/html.ex:158
 #: lib/vutuv_web/cv/latex.ex:134
 #: lib/vutuv_web/cv/odt.ex:149
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:444
@@ -1409,7 +1411,7 @@ msgstr "Tag-URLs"
 #: lib/vutuv_web/templates/tag/index.html.heex:1
 #: lib/vutuv_web/templates/tag/show.html.heex:31
 #: lib/vutuv_web/templates/tag/show.html.heex:60
-#: lib/vutuv_web/templates/user/show.html.heex:645
+#: lib/vutuv_web/templates/user/show.html.heex:652
 #: lib/vutuv_web/templates/user_tag/endorsers.html.heex:4
 #: lib/vutuv_web/templates/user_tag/index.html.heex:26
 #: lib/vutuv_web/templates/user_tag/manage.html.heex:4
@@ -1561,7 +1563,7 @@ msgstr "Verwandte Tags anzeigen"
 msgid "tag name"
 msgstr "Tag-Name"
 
-#: lib/vutuv/notifications/emailer.ex:345
+#: lib/vutuv/notifications/emailer.ex:389
 #, elixir-autogen
 msgid "vutuv Account verified"
 msgstr "verifizierter Account"
@@ -1613,13 +1615,13 @@ msgstr "Admin-Bereich"
 msgid "Alerts"
 msgstr "Mitteilungen"
 
-#: lib/vutuv_web/views/error_html.ex:62
-#: lib/vutuv_web/views/error_html.ex:86
-#: lib/vutuv_web/views/error_html.ex:135
-#: lib/vutuv_web/views/error_html.ex:155
-#: lib/vutuv_web/views/error_html.ex:192
-#: lib/vutuv_web/views/error_html.ex:239
-#: lib/vutuv_web/views/error_html.ex:333
+#: lib/vutuv_web/views/error_html.ex:61
+#: lib/vutuv_web/views/error_html.ex:85
+#: lib/vutuv_web/views/error_html.ex:134
+#: lib/vutuv_web/views/error_html.ex:165
+#: lib/vutuv_web/views/error_html.ex:202
+#: lib/vutuv_web/views/error_html.ex:249
+#: lib/vutuv_web/views/error_html.ex:340
 #, elixir-autogen, elixir-format
 msgid "Back to the start page"
 msgstr "Zur Startseite"
@@ -1629,7 +1631,7 @@ msgstr "Zur Startseite"
 msgid "Check your inbox"
 msgstr "Schauen Sie in Ihr Postfach"
 
-#: lib/vutuv_web/components/ui.ex:3462
+#: lib/vutuv_web/components/ui.ex:3472
 #: lib/vutuv_web/components/welcome_components.ex:124
 #: lib/vutuv_web/components/welcome_components.ex:130
 #: lib/vutuv_web/live/admin/job_live.ex:321
@@ -1685,25 +1687,25 @@ msgid "Delete my account"
 msgstr "Mein Konto löschen"
 
 #: lib/vutuv_web/controllers/user_controller.ex:155
-#: lib/vutuv_web/templates/user/show.html.heex:167
+#: lib/vutuv_web/templates/user/show.html.heex:174
 #, elixir-autogen, elixir-format
 msgid "Edit profile"
 msgstr "Profil bearbeiten"
 
-#: lib/vutuv_web/components/ui.ex:2533
-#: lib/vutuv_web/components/ui.ex:2542
-#: lib/vutuv_web/components/ui.ex:3020
+#: lib/vutuv_web/components/ui.ex:2543
+#: lib/vutuv_web/components/ui.ex:2552
+#: lib/vutuv_web/components/ui.ex:3030
 #, elixir-autogen, elixir-format
 msgid "Endorse"
 msgstr "Empfehlen"
 
 #: lib/vutuv_web/components/fediverse_components.ex:245
-#: lib/vutuv_web/components/ui.ex:3256
-#: lib/vutuv_web/components/ui.ex:3256
-#: lib/vutuv_web/components/ui.ex:3273
-#: lib/vutuv_web/components/ui.ex:3282
-#: lib/vutuv_web/components/ui.ex:3298
-#: lib/vutuv_web/components/ui.ex:3360
+#: lib/vutuv_web/components/ui.ex:3266
+#: lib/vutuv_web/components/ui.ex:3266
+#: lib/vutuv_web/components/ui.ex:3283
+#: lib/vutuv_web/components/ui.ex:3292
+#: lib/vutuv_web/components/ui.ex:3308
+#: lib/vutuv_web/components/ui.ex:3370
 #: lib/vutuv_web/live/fediverse_account_live.ex:435
 #: lib/vutuv_web/live/fediverse_following_live.ex:304
 #: lib/vutuv_web/live/fediverse_lookup_live.ex:320
@@ -1714,7 +1716,7 @@ msgstr "Empfehlen"
 #: lib/vutuv_web/live/post_live/feed.ex:947
 #: lib/vutuv_web/templates/member_card/card.html.heex:80
 #: lib/vutuv_web/templates/remote_actor_card/card.html.heex:303
-#: lib/vutuv_web/templates/user/show.html.heex:1462
+#: lib/vutuv_web/templates/user/show.html.heex:1469
 #: lib/vutuv_web/views/user_html.ex:640
 #, elixir-autogen, elixir-format
 msgid "Follow"
@@ -1740,7 +1742,7 @@ msgstr "Ausloggen"
 #: lib/vutuv_web/live/admin/deliverability_live.ex:119
 #: lib/vutuv_web/live/admin/media_live.ex:88
 #: lib/vutuv_web/live/admin/user_delete_live.ex:143
-#: lib/vutuv_web/live/admin/user_live.ex:154
+#: lib/vutuv_web/live/admin/user_live.ex:220
 #: lib/vutuv_web/live/message_live/index.ex:1031
 #: lib/vutuv_web/templates/admin/account/frozen.html.heex:32
 #: lib/vutuv_web/templates/admin/account/index.html.heex:50
@@ -1776,11 +1778,11 @@ msgid "Network"
 msgstr "Netzwerk"
 
 #: lib/vutuv_web/components/post_components.ex:501
-#: lib/vutuv_web/components/ui.ex:5527
+#: lib/vutuv_web/components/ui.ex:5537
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:716
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:753
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:804
-#: lib/vutuv_web/live/admin/user_live.ex:286
+#: lib/vutuv_web/live/admin/user_live.ex:355
 #: lib/vutuv_web/live/job_posting_live/dashboard.ex:122
 #: lib/vutuv_web/live/uploads_live.ex:133
 #, elixir-autogen, elixir-format
@@ -1788,7 +1790,7 @@ msgid "Nothing here yet."
 msgstr "Hier gibt es noch nichts."
 
 #: lib/vutuv/api_auth/scopes.ex:85
-#: lib/vutuv_web/components/ui.ex:5912
+#: lib/vutuv_web/components/ui.ex:5922
 #: lib/vutuv_web/controllers/page_controller.ex:192
 #: lib/vutuv_web/live/notification_live/index.ex:116
 #: lib/vutuv_web/live/notification_live/index.ex:501
@@ -1800,7 +1802,7 @@ msgid "Notifications"
 msgstr "Mitteilungen"
 
 #: lib/vutuv_web/live/admin/user_detail_live.ex:88
-#: lib/vutuv_web/live/admin/user_live.ex:322
+#: lib/vutuv_web/live/admin/user_live.ex:391
 #: lib/vutuv_web/templates/email/confirm.html.heex:25
 #: lib/vutuv_web/templates/user/delete_confirmation.html.heex:17
 #: lib/vutuv_web/views/username_html.ex:66
@@ -1860,7 +1862,7 @@ msgstr "Zu viele Versuche. Bitte versuchen Sie es später erneut."
 #: lib/vutuv_web/templates/social_media_account/card_list.html.heex:19
 #: lib/vutuv_web/templates/social_media_account/show.html.heex:27
 #: lib/vutuv_web/templates/social_media_account/verify.html.heex:19
-#: lib/vutuv_web/templates/user/show.html.heex:242
+#: lib/vutuv_web/templates/user/show.html.heex:249
 #: lib/vutuv_web/views/user_html.ex:1109
 #, elixir-autogen, elixir-format
 msgid "Verified profile"
@@ -1933,14 +1935,14 @@ msgstr "ist jetzt mit Ihnen vernetzt."
 msgid "started following you."
 msgstr "folgt Ihnen jetzt."
 
-#: lib/vutuv_web/components/ui.ex:4770
-#: lib/vutuv_web/components/ui.ex:4915
+#: lib/vutuv_web/components/ui.ex:4780
+#: lib/vutuv_web/components/ui.ex:4925
 #: lib/vutuv_web/live/import_connections_live.ex:637
 #, elixir-autogen, elixir-format
 msgid "Pagination"
 msgstr "Seitennavigation"
 
-#: lib/vutuv_web/components/ui.ex:5552
+#: lib/vutuv_web/components/ui.ex:5562
 #: lib/vutuv_web/live/organization_live/activity.ex:159
 #: lib/vutuv_web/live/organization_live/feed.ex:258
 #: lib/vutuv_web/live/organization_live/show.ex:850
@@ -1955,13 +1957,13 @@ msgstr ""
 "Die Adresse selbst kann nicht geändert werden. Um eine andere zu verwenden, "
 "legen Sie sie als neue E-Mail-Adresse an und löschen Sie diese hier."
 
-#: lib/vutuv_web/components/ui.ex:5316
+#: lib/vutuv_web/components/ui.ex:5326
 #, elixir-autogen, elixir-format
 msgid "Delete entry"
 msgstr "Eintrag löschen"
 
-#: lib/vutuv_web/components/ui.ex:2145
-#: lib/vutuv_web/components/ui.ex:2159
+#: lib/vutuv_web/components/ui.ex:2155
+#: lib/vutuv_web/components/ui.ex:2169
 #, elixir-autogen, elixir-format
 msgid "Options"
 msgstr "Optionen"
@@ -1990,32 +1992,32 @@ msgstr "Dauer in dieser Position"
 msgid "Total time at this employer"
 msgstr "Gesamtdauer bei diesem Arbeitgeber"
 
-#: lib/vutuv_web/templates/user/show.html.heex:100
+#: lib/vutuv_web/templates/user/show.html.heex:107
 #, elixir-autogen, elixir-format
 msgid "Add a cover photo"
 msgstr "Titelbild hinzufügen"
 
-#: lib/vutuv_web/templates/user/show.html.heex:107
+#: lib/vutuv_web/templates/user/show.html.heex:114
 #, elixir-autogen, elixir-format
 msgid "Add cover photo"
 msgstr "Titelbild hinzufügen"
 
-#: lib/vutuv_web/components/ui.ex:3916
+#: lib/vutuv_web/components/ui.ex:3926
 #, elixir-autogen, elixir-format
 msgid "April"
 msgstr "April"
 
-#: lib/vutuv_web/components/ui.ex:3920
+#: lib/vutuv_web/components/ui.ex:3930
 #, elixir-autogen, elixir-format
 msgid "August"
 msgstr "August"
 
-#: lib/vutuv_web/templates/user/show.html.heex:107
+#: lib/vutuv_web/templates/user/show.html.heex:114
 #, elixir-autogen, elixir-format
 msgid "Change cover"
 msgstr "Titelbild ändern"
 
-#: lib/vutuv_web/templates/user/show.html.heex:100
+#: lib/vutuv_web/templates/user/show.html.heex:107
 #, elixir-autogen, elixir-format
 msgid "Change cover photo"
 msgstr "Titelbild ändern"
@@ -2026,57 +2028,57 @@ msgstr "Titelbild ändern"
 msgid "Cover photo"
 msgstr "Titelbild"
 
-#: lib/vutuv_web/templates/user/show.html.heex:83
+#: lib/vutuv_web/templates/user/show.html.heex:90
 #, elixir-autogen, elixir-format
 msgid "Cover photo of %{name}"
 msgstr "Titelbild von %{name}"
 
-#: lib/vutuv_web/components/ui.ex:3924
+#: lib/vutuv_web/components/ui.ex:3934
 #, elixir-autogen, elixir-format
 msgid "December"
 msgstr "Dezember"
 
-#: lib/vutuv_web/components/ui.ex:3914
+#: lib/vutuv_web/components/ui.ex:3924
 #, elixir-autogen, elixir-format
 msgid "February"
 msgstr "Februar"
 
-#: lib/vutuv_web/components/ui.ex:3913
+#: lib/vutuv_web/components/ui.ex:3923
 #, elixir-autogen, elixir-format
 msgid "January"
 msgstr "Januar"
 
-#: lib/vutuv_web/components/ui.ex:3919
+#: lib/vutuv_web/components/ui.ex:3929
 #, elixir-autogen, elixir-format
 msgid "July"
 msgstr "Juli"
 
-#: lib/vutuv_web/components/ui.ex:3918
+#: lib/vutuv_web/components/ui.ex:3928
 #, elixir-autogen, elixir-format
 msgid "June"
 msgstr "Juni"
 
-#: lib/vutuv_web/components/ui.ex:3915
+#: lib/vutuv_web/components/ui.ex:3925
 #, elixir-autogen, elixir-format
 msgid "March"
 msgstr "März"
 
-#: lib/vutuv_web/components/ui.ex:3917
+#: lib/vutuv_web/components/ui.ex:3927
 #, elixir-autogen, elixir-format
 msgid "May"
 msgstr "Mai"
 
-#: lib/vutuv_web/components/ui.ex:3923
+#: lib/vutuv_web/components/ui.ex:3933
 #, elixir-autogen, elixir-format
 msgid "November"
 msgstr "November"
 
-#: lib/vutuv_web/components/ui.ex:3922
+#: lib/vutuv_web/components/ui.ex:3932
 #, elixir-autogen, elixir-format
 msgid "October"
 msgstr "Oktober"
 
-#: lib/vutuv_web/components/ui.ex:3921
+#: lib/vutuv_web/components/ui.ex:3931
 #, elixir-autogen, elixir-format
 msgid "September"
 msgstr "September"
@@ -2206,14 +2208,14 @@ msgstr "Personen, die mir nicht folgen"
 msgid "Post"
 msgstr "Posten"
 
-#: lib/vutuv_web/controllers/post_controller.ex:330
+#: lib/vutuv_web/controllers/post_controller.ex:334
 #, elixir-autogen, elixir-format
 msgid "Post deleted successfully."
 msgstr "Beitrag erfolgreich gelöscht."
 
 #: lib/vutuv_web/agent_docs/post_doc.ex:283
-#: lib/vutuv_web/controllers/post_controller.ex:110
-#: lib/vutuv_web/controllers/post_controller.ex:136
+#: lib/vutuv_web/controllers/post_controller.ex:114
+#: lib/vutuv_web/controllers/post_controller.ex:140
 #: lib/vutuv_web/controllers/user_controller.ex:78
 #: lib/vutuv_web/gettext_extraction_anchors.ex:117
 #: lib/vutuv_web/live/admin/dashboard_live.ex:266
@@ -2274,7 +2276,7 @@ msgstr ""
 "Suchmaschinen unsichtbar."
 
 #: lib/vutuv_web/components/personal_note_components.ex:252
-#: lib/vutuv_web/components/ui.ex:5304
+#: lib/vutuv_web/components/ui.ex:5314
 #: lib/vutuv_web/live/post_live/composer.ex:2579
 #: lib/vutuv_web/templates/user/edit.html.heex:492
 #, elixir-autogen, elixir-format
@@ -2288,7 +2290,7 @@ msgid_plural "Show %{formatted} new posts"
 msgstr[0] "%{formatted} neuen Beitrag anzeigen"
 msgstr[1] "%{formatted} neue Beiträge anzeigen"
 
-#: lib/vutuv_web/live/init_assigns.ex:83
+#: lib/vutuv_web/live/init_assigns.ex:85
 #, elixir-autogen, elixir-format
 msgid "Sorry, that page could not be found."
 msgstr "Diese Seite konnte leider nicht gefunden werden."
@@ -2321,7 +2323,7 @@ msgstr "Zu viele Dateien."
 msgid "Upload failed."
 msgstr "Upload fehlgeschlagen."
 
-#: lib/vutuv_web/components/ui.ex:6264
+#: lib/vutuv_web/components/ui.ex:6274
 #: lib/vutuv_web/live/shell_live.ex:1637
 #: lib/vutuv_web/templates/post/index.html.heex:32
 #: lib/vutuv_web/templates/post/teaser.html.heex:55
@@ -2366,8 +2368,8 @@ msgstr "Personen, die Ihnen nicht folgen"
 msgid "people you don't follow"
 msgstr "Personen, denen Sie nicht folgen"
 
-#: lib/vutuv_web/components/ui.ex:4114
-#: lib/vutuv_web/components/ui.ex:4168
+#: lib/vutuv_web/components/ui.ex:4124
+#: lib/vutuv_web/components/ui.ex:4178
 #: lib/vutuv_web/templates/post/analytics.html.heex:31
 #: lib/vutuv_web/views/post_html.ex:193
 #, elixir-autogen, elixir-format
@@ -2398,19 +2400,19 @@ msgstr "Dateityp wird nicht unterstützt (erlaubt: %{types})."
 msgid "Posts by %{name}"
 msgstr "Beiträge von %{name}"
 
-#: lib/vutuv_web/templates/user/show.html.heex:635
+#: lib/vutuv_web/templates/user/show.html.heex:642
 #, elixir-autogen, elixir-format
 msgid "View all %{count} posts"
 msgstr "Alle %{count} Beiträge ansehen"
 
-#: lib/vutuv_web/controllers/post_controller.ex:257
+#: lib/vutuv_web/controllers/post_controller.ex:261
 #, elixir-autogen, elixir-format
 msgid "All posts"
 msgstr "Alle Beiträge"
 
 #: lib/vutuv_web/components/post_components.ex:2238
 #: lib/vutuv_web/components/post_components.ex:7310
-#: lib/vutuv_web/components/ui.ex:4837
+#: lib/vutuv_web/components/ui.ex:4847
 #: lib/vutuv_web/views/user_html.ex:457
 #, elixir-autogen, elixir-format
 msgid "Bookmark"
@@ -2429,7 +2431,7 @@ msgstr "Lesezeichen"
 
 #: lib/vutuv_web/components/post_components.ex:2179
 #: lib/vutuv_web/components/post_components.ex:7526
-#: lib/vutuv_web/components/ui.ex:4823
+#: lib/vutuv_web/components/ui.ex:4833
 #: lib/vutuv_web/notification_line.ex:364
 #: lib/vutuv_web/views/user_html.ex:467
 #, elixir-autogen, elixir-format
@@ -2502,9 +2504,9 @@ msgstr "Gefällt mir entfernen"
 
 #: lib/vutuv_web/components/fediverse_components.ex:500
 #: lib/vutuv_web/components/post_components.ex:3501
-#: lib/vutuv_web/components/ui.ex:3251
-#: lib/vutuv_web/components/ui.ex:3251
-#: lib/vutuv_web/components/ui.ex:3327
+#: lib/vutuv_web/components/ui.ex:3261
+#: lib/vutuv_web/components/ui.ex:3261
+#: lib/vutuv_web/components/ui.ex:3337
 #: lib/vutuv_web/live/organization_live/following.ex:392
 #: lib/vutuv_web/live/organization_live/following.ex:476
 #: lib/vutuv_web/live/organization_live/show.ex:661
@@ -2642,7 +2644,7 @@ msgstr "Mitglied nicht gefunden."
 msgid "No conversations yet."
 msgstr "Noch keine Unterhaltungen."
 
-#: lib/vutuv_web/components/ui.ex:3587
+#: lib/vutuv_web/components/ui.ex:3597
 #: lib/vutuv_web/live/message_live/index.ex:1462
 #, elixir-autogen, elixir-format
 msgid "Online"
@@ -2733,7 +2735,7 @@ msgstr "Eine neue PIN ist unterwegs zu Ihrer E-Mail-Adresse."
 msgid "Okay, let's start over."
 msgstr "Alles klar, fangen wir neu an."
 
-#: lib/vutuv_web/components/ui.ex:954
+#: lib/vutuv_web/components/ui.ex:964
 #, elixir-autogen, elixir-format
 msgid "Resend PIN"
 msgstr "PIN erneut senden"
@@ -2744,58 +2746,58 @@ msgstr "PIN erneut senden"
 msgid "Too many PIN requests. Please try again later."
 msgstr "Zu viele PIN-Anfragen. Bitte versuchen Sie es später erneut."
 
-#: lib/vutuv_web/components/ui.ex:975
+#: lib/vutuv_web/components/ui.ex:985
 #, elixir-autogen, elixir-format
 msgid "Use a different email address"
 msgstr "Andere E-Mail-Adresse verwenden"
 
 #: lib/vutuv_web/templates/url/manage.html.heex:8
 #: lib/vutuv_web/templates/url/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:1046
+#: lib/vutuv_web/templates/user/show.html.heex:1053
 #, elixir-autogen, elixir-format
 msgid "Add a link"
 msgstr "Link hinzufügen"
 
 #: lib/vutuv_web/templates/phone_number/manage.html.heex:8
 #: lib/vutuv_web/templates/phone_number/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:1381
+#: lib/vutuv_web/templates/user/show.html.heex:1388
 #, elixir-autogen, elixir-format
 msgid "Add a phone number"
 msgstr "Telefonnummer hinzufügen"
 
 #: lib/vutuv_web/templates/address/manage.html.heex:8
 #: lib/vutuv_web/templates/address/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:1727
+#: lib/vutuv_web/templates/user/show.html.heex:1734
 #, elixir-autogen, elixir-format
 msgid "Add an address"
 msgstr "Adresse hinzufügen"
 
 #: lib/vutuv_web/templates/email/manage.html.heex:8
 #: lib/vutuv_web/templates/email/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:1309
+#: lib/vutuv_web/templates/user/show.html.heex:1316
 #, elixir-autogen, elixir-format
 msgid "Add an email address"
 msgstr "E-Mail-Adresse hinzufügen"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1260
+#: lib/vutuv_web/templates/user/show.html.heex:1267
 #, elixir-autogen, elixir-format
 msgid "Add personal details"
 msgstr "Persönliche Angaben hinzufügen"
 
-#: lib/vutuv_web/templates/user/show.html.heex:684
+#: lib/vutuv_web/templates/user/show.html.heex:691
 #: lib/vutuv_web/templates/work_experience/manage.html.heex:8
 #: lib/vutuv_web/templates/work_experience/new.html.heex:5
 #, elixir-autogen, elixir-format
 msgid "Add work experience"
 msgstr "Berufserfahrung hinzufügen"
 
-#: lib/vutuv_web/templates/user/show.html.heex:532
+#: lib/vutuv_web/templates/user/show.html.heex:539
 #, elixir-autogen, elixir-format
 msgid "Write your first post"
 msgstr "Ersten Beitrag schreiben"
 
-#: lib/vutuv_web/components/ui.ex:5003
-#: lib/vutuv_web/components/ui.ex:5480
+#: lib/vutuv_web/components/ui.ex:5013
+#: lib/vutuv_web/components/ui.ex:5490
 #: lib/vutuv_web/templates/settings/apps.html.heex:22
 #: lib/vutuv_web/templates/settings/apps.html.heex:28
 #: lib/vutuv_web/templates/settings/organizations.html.heex:109
@@ -2803,7 +2805,7 @@ msgstr "Ersten Beitrag schreiben"
 #: lib/vutuv_web/templates/settings/privacy.html.heex:180
 #: lib/vutuv_web/templates/settings/security.html.heex:20
 #: lib/vutuv_web/templates/settings/security.html.heex:216
-#: lib/vutuv_web/templates/user/show.html.heex:675
+#: lib/vutuv_web/templates/user/show.html.heex:682
 #, elixir-autogen, elixir-format
 msgid "Manage"
 msgstr "Verwalten"
@@ -2847,7 +2849,7 @@ msgstr[1] "+%{formatted} weitere Tags"
 msgid "Connections"
 msgstr "Vernetzungen"
 
-#: lib/vutuv_web/components/ui.ex:1689
+#: lib/vutuv_web/components/ui.ex:1699
 #, elixir-autogen, elixir-format
 msgid "Markdown"
 msgstr "Markdown"
@@ -2857,7 +2859,7 @@ msgstr "Markdown"
 msgid "No connections yet."
 msgstr "Noch keine Vernetzungen."
 
-#: lib/vutuv_web/components/ui.ex:1705
+#: lib/vutuv_web/components/ui.ex:1715
 #, elixir-autogen, elixir-format
 msgid "Other formats"
 msgstr "Andere Formate"
@@ -2867,7 +2869,7 @@ msgstr "Andere Formate"
 msgid "People who aren't my connections"
 msgstr "Personen, mit denen ich nicht vernetzt bin"
 
-#: lib/vutuv_web/components/ui.ex:1690
+#: lib/vutuv_web/components/ui.ex:1700
 #, elixir-autogen, elixir-format
 msgid "Text only"
 msgstr "Nur Text"
@@ -2913,7 +2915,7 @@ msgid "Endorsement"
 msgstr "Empfehlung"
 
 #: lib/vutuv_web/notification_line.ex:359
-#: lib/vutuv_web/templates/user/show.html.heex:1110
+#: lib/vutuv_web/templates/user/show.html.heex:1117
 #, elixir-autogen, elixir-format
 msgid "Follower"
 msgid_plural "Followers"
@@ -3146,8 +3148,8 @@ msgstr "Nichts zu sehen, keiner Ihrer Inhalte ist derzeit gemeldet."
 msgid "Nudity, violence or other content that does not belong on vutuv."
 msgstr "Nacktheit, Gewalt oder andere Inhalte, die nicht auf vutuv gehören."
 
-#: lib/vutuv_web/templates/user/show.html.heex:1349
-#: lib/vutuv_web/templates/user/show.html.heex:1350
+#: lib/vutuv_web/templates/user/show.html.heex:1356
+#: lib/vutuv_web/templates/user/show.html.heex:1357
 #, elixir-autogen, elixir-format
 msgid "Only visible to you"
 msgstr "Nur für Sie sichtbar"
@@ -3157,7 +3159,7 @@ msgstr "Nur für Sie sichtbar"
 msgid "Only you can see this post while a report about it is handled."
 msgstr "Solange eine Meldung zu diesem Beitrag bearbeitet wird, sehen nur Sie ihn."
 
-#: lib/vutuv_web/templates/user/show.html.heex:38
+#: lib/vutuv_web/templates/user/show.html.heex:44
 #, elixir-autogen, elixir-format
 msgid "Only you can see your profile right now - it is hidden while a report is handled."
 msgstr ""
@@ -3188,7 +3190,7 @@ msgstr "Eröffnet"
 msgid "Owner"
 msgstr "Besitzer"
 
-#: lib/vutuv_web/components/ui.ex:5823
+#: lib/vutuv_web/components/ui.ex:5833
 #: lib/vutuv_web/live/shell_live.ex:1423
 #: lib/vutuv_web/templates/import/new.html.heex:16
 #: lib/vutuv_web/views/import_html.ex:78
@@ -3218,7 +3220,7 @@ msgstr "Entfernen. Damit ist die Meldung erledigt, ohne weitere Fragen."
 #: lib/vutuv_web/components/post_components.ex:3738
 #: lib/vutuv_web/components/post_components.ex:4939
 #: lib/vutuv_web/live/organization_live/show.ex:713
-#: lib/vutuv_web/templates/user/show.html.heex:273
+#: lib/vutuv_web/templates/user/show.html.heex:280
 #, elixir-autogen, elixir-format
 msgid "Report"
 msgstr "Melden"
@@ -3306,7 +3308,7 @@ msgid "Reports are anonymous; we never tell you who reported. Our rules:"
 msgstr ""
 "Meldungen sind anonym; wir verraten nie, wer gemeldet hat. Unsere Regeln:"
 
-#: lib/vutuv_web/components/ui.ex:4653
+#: lib/vutuv_web/components/ui.ex:4663
 #: lib/vutuv_web/live/admin/moderation_live.ex:89
 #: lib/vutuv_web/live/admin/tag_merge_live.ex:784
 #: lib/vutuv_web/templates/moderation_case/index.html.heex:30
@@ -3364,7 +3366,7 @@ msgstr ""
 #: lib/vutuv_web/live/admin/moderation_live.ex:53
 #: lib/vutuv_web/live/admin/organization_live.ex:246
 #: lib/vutuv_web/live/admin/screenshot_live.ex:650
-#: lib/vutuv_web/live/admin/user_live.ex:299
+#: lib/vutuv_web/live/admin/user_live.ex:368
 #: lib/vutuv_web/templates/admin/account/index.html.heex:52
 #: lib/vutuv_web/templates/admin/legal_page/index.html.heex:19
 #: lib/vutuv_web/templates/admin/newsletter/index.html.heex:50
@@ -3558,37 +3560,37 @@ msgstr ""
 msgid "yes"
 msgstr "ja"
 
-#: lib/vutuv/notifications/emailer.ex:1429
+#: lib/vutuv/notifications/emailer.ex:1498
 #, elixir-autogen, elixir-format
 msgid "A warning for your vutuv account"
 msgstr "Eine Verwarnung für Ihr vutuv-Konto"
 
-#: lib/vutuv/notifications/emailer.ex:1606
+#: lib/vutuv/notifications/emailer.ex:1675
 #, elixir-autogen, elixir-format
 msgid "Moderation: %{count} cases are waiting"
 msgstr "Moderation: %{count} Fälle warten"
 
-#: lib/vutuv/notifications/emailer.ex:1385
+#: lib/vutuv/notifications/emailer.ex:1454
 #, elixir-autogen, elixir-format
 msgid "The content you reported was revised"
 msgstr "Der von Ihnen gemeldete Inhalt wurde überarbeitet"
 
-#: lib/vutuv/notifications/emailer.ex:1274
+#: lib/vutuv/notifications/emailer.ex:1343
 #, elixir-autogen, elixir-format
 msgid "Your content on vutuv is under review"
 msgstr "Ihr Inhalt auf vutuv wird geprüft"
 
-#: lib/vutuv/notifications/emailer.ex:1267
+#: lib/vutuv/notifications/emailer.ex:1336
 #, elixir-autogen, elixir-format
 msgid "Your content on vutuv was reported and is hidden"
 msgstr "Ihr Inhalt auf vutuv wurde gemeldet und ist verborgen"
 
-#: lib/vutuv/notifications/emailer.ex:1443
+#: lib/vutuv/notifications/emailer.ex:1512
 #, elixir-autogen, elixir-format
 msgid "Your vutuv account has been deactivated"
 msgstr "Ihr vutuv-Konto wurde deaktiviert"
 
-#: lib/vutuv/notifications/emailer.ex:1436
+#: lib/vutuv/notifications/emailer.ex:1505
 #, elixir-autogen, elixir-format
 msgid "Your vutuv account is suspended"
 msgstr "Ihr vutuv-Konto ist gesperrt"
@@ -4196,6 +4198,7 @@ msgstr ""
 "Anzeigen müssen familienfreundlich sein und den Community-Richtlinien "
 "folgen."
 
+#: lib/vutuv_web/live/admin/user_live.ex:425
 #: lib/vutuv_web/views/admin/ad_html.ex:77
 #, elixir-autogen, elixir-format
 msgid "Approve"
@@ -4337,37 +4340,37 @@ msgstr "Buchungszeitraum"
 msgid "Bookings are open through %{last}."
 msgstr "Buchbar bis einschließlich %{last}."
 
-#: lib/vutuv_web/components/ui.ex:3959
+#: lib/vutuv_web/components/ui.ex:3969
 #, elixir-autogen, elixir-format
 msgid "Fr"
 msgstr "Fr"
 
-#: lib/vutuv_web/components/ui.ex:3955
+#: lib/vutuv_web/components/ui.ex:3965
 #, elixir-autogen, elixir-format
 msgid "Mo"
 msgstr "Mo"
 
-#: lib/vutuv_web/components/ui.ex:3960
+#: lib/vutuv_web/components/ui.ex:3970
 #, elixir-autogen, elixir-format
 msgid "Sa"
 msgstr "Sa"
 
-#: lib/vutuv_web/components/ui.ex:3961
+#: lib/vutuv_web/components/ui.ex:3971
 #, elixir-autogen, elixir-format
 msgid "Su"
 msgstr "So"
 
-#: lib/vutuv_web/components/ui.ex:3958
+#: lib/vutuv_web/components/ui.ex:3968
 #, elixir-autogen, elixir-format
 msgid "Th"
 msgstr "Do"
 
-#: lib/vutuv_web/components/ui.ex:3956
+#: lib/vutuv_web/components/ui.ex:3966
 #, elixir-autogen, elixir-format
 msgid "Tu"
 msgstr "Di"
 
-#: lib/vutuv_web/components/ui.ex:3957
+#: lib/vutuv_web/components/ui.ex:3967
 #, elixir-autogen, elixir-format
 msgid "We"
 msgstr "Mi"
@@ -4453,7 +4456,7 @@ msgid "Search for words in public posts."
 msgstr "Suchen Sie nach Wörtern in öffentlichen Beiträgen."
 
 #: lib/vutuv_web/templates/block/index.html.heex:36
-#: lib/vutuv_web/templates/user/show.html.heex:289
+#: lib/vutuv_web/templates/user/show.html.heex:296
 #, elixir-autogen, elixir-format
 msgid "Block"
 msgstr "Blockieren"
@@ -4467,7 +4470,7 @@ msgstr ""
 "beide Richtungen unterbunden. Eine Aufhebung der Blockierung stellt das "
 "Entfernte nicht wieder her."
 
-#: lib/vutuv_web/components/ui.ex:6024
+#: lib/vutuv_web/components/ui.ex:6034
 #: lib/vutuv_web/controllers/block_controller.ex:20
 #: lib/vutuv_web/templates/block/index.html.heex:9
 #: lib/vutuv_web/templates/block/index.html.heex:41
@@ -4487,13 +4490,13 @@ msgstr ""
 "eine Aufhebung stellt sie nicht wieder her."
 
 #: lib/vutuv_web/templates/block/index.html.heex:74
-#: lib/vutuv_web/templates/user/show.html.heex:178
+#: lib/vutuv_web/templates/user/show.html.heex:185
 #, elixir-autogen, elixir-format
 msgid "Unblock"
 msgstr "Blockierung aufheben"
 
 #: lib/vutuv_web/templates/block/index.html.heex:72
-#: lib/vutuv_web/templates/user/show.html.heex:175
+#: lib/vutuv_web/templates/user/show.html.heex:182
 #, elixir-autogen, elixir-format
 msgid "Unblock @%{slug}?"
 msgstr "Blockierung von @%{slug} aufheben?"
@@ -4530,19 +4533,19 @@ msgstr "Mitglieder finden"
 #: lib/vutuv_web/live/organization_live/following.ex:313
 #: lib/vutuv_web/templates/followee/index.html.heex:4
 #: lib/vutuv_web/templates/followee/index.html.heex:40
-#: lib/vutuv_web/templates/user/show.html.heex:1132
+#: lib/vutuv_web/templates/user/show.html.heex:1139
 #, elixir-autogen, elixir-format
 msgid "Follows"
 msgstr "Folgt"
 
-#: lib/vutuv_web/views/error_html.ex:188
+#: lib/vutuv_web/views/error_html.ex:198
 #, elixir-autogen, elixir-format
 msgid "If you do not run this instance yourself, please contact the operator."
 msgstr ""
 "Wenn Sie diese Instanz nicht selbst betreiben, wenden Sie sich bitte an den "
 "Betreiber."
 
-#: lib/vutuv_web/views/error_html.ex:189
+#: lib/vutuv_web/views/error_html.ex:199
 #, elixir-autogen, elixir-format
 msgid "Legal notice"
 msgstr "Impressum"
@@ -4557,7 +4560,7 @@ msgstr "Noch keine Follower."
 msgid "Not following anyone yet."
 msgstr "Folgt noch niemandem."
 
-#: lib/vutuv_web/views/error_html.ex:180
+#: lib/vutuv_web/views/error_html.ex:190
 #, elixir-autogen, elixir-format
 msgid "This area is reserved for administrators."
 msgstr "Dieser Bereich ist Administratoren vorbehalten."
@@ -4649,7 +4652,7 @@ msgstr "sucht nur in Vornamen (nachname: für Nachnamen)"
 
 #: lib/vutuv_web/live/job_board_live.ex:551
 #: lib/vutuv_web/live/tag_new_live.ex:47
-#: lib/vutuv_web/templates/user/show.html.heex:648
+#: lib/vutuv_web/templates/user/show.html.heex:655
 #, elixir-autogen, elixir-format
 msgid "Add a tag"
 msgstr "Tags hinzufügen"
@@ -5069,8 +5072,8 @@ msgid "Suspend \"%{name}\"? All of its tokens stop working immediately."
 msgstr "\"%{name}\" sperren? Alle seine Tokens funktionieren sofort nicht mehr."
 
 #: lib/vutuv_web/live/admin/api_app_live.ex:96
-#: lib/vutuv_web/live/admin/member_badges.ex:25
-#: lib/vutuv_web/live/admin/user_live.ex:267
+#: lib/vutuv_web/live/admin/member_badges.ex:26
+#: lib/vutuv_web/live/admin/user_live.ex:336
 #, elixir-autogen, elixir-format
 msgid "Suspended"
 msgstr "Gesperrt"
@@ -5282,7 +5285,7 @@ msgstr "API-Token (%{date})"
 msgid "API documentation"
 msgstr "API-Dokumentation"
 
-#: lib/vutuv_web/components/ui.ex:6074
+#: lib/vutuv_web/components/ui.ex:6084
 #: lib/vutuv_web/controllers/settings_controller.ex:163
 #: lib/vutuv_web/live/admin/moderation_case_live.ex:552
 #: lib/vutuv_web/live/admin/user_delete_live.ex:33
@@ -5368,10 +5371,10 @@ msgstr "Tastaturkürzel"
 msgid "Navigation"
 msgstr "Navigation"
 
-#: lib/vutuv_web/components/ui.ex:6171
-#: lib/vutuv_web/components/ui.ex:6176
-#: lib/vutuv_web/components/ui.ex:6255
-#: lib/vutuv_web/components/ui.ex:6319
+#: lib/vutuv_web/components/ui.ex:6181
+#: lib/vutuv_web/components/ui.ex:6186
+#: lib/vutuv_web/components/ui.ex:6265
+#: lib/vutuv_web/components/ui.ex:6329
 #: lib/vutuv_web/controllers/settings_controller.ex:69
 #: lib/vutuv_web/live/account_activity_live.ex:115
 #: lib/vutuv_web/live/fediverse_followers_live.ex:168
@@ -5406,12 +5409,12 @@ msgstr "Beitrag schreiben"
 msgid "Your profile"
 msgstr "Ihr Profil"
 
-#: lib/vutuv_web/templates/user/show.html.heex:441
+#: lib/vutuv_web/templates/user/show.html.heex:448
 #, elixir-autogen, elixir-format
 msgid "Complete your profile"
 msgstr "Profil vervollständigen"
 
-#: lib/vutuv_web/templates/user/show.html.heex:463
+#: lib/vutuv_web/templates/user/show.html.heex:470
 #, elixir-autogen, elixir-format
 msgid "A few quick steps so people can find and recognize you."
 msgstr "Ein paar schnelle Schritte, damit andere Sie finden und erkennen."
@@ -5450,7 +5453,7 @@ msgstr "Fußzeilen-Navigation"
 msgid "View post"
 msgstr "Beitrag ansehen"
 
-#: lib/vutuv/notifications/emailer.ex:337
+#: lib/vutuv/notifications/emailer.ex:381
 #, elixir-autogen, elixir-format
 msgid "Someone tried to register with your email address"
 msgstr "Registrierungsversuch mit Ihrer E-Mail-Adresse"
@@ -5480,8 +5483,8 @@ msgstr "Art der E-Mail"
 msgid "About you"
 msgstr "Über Sie"
 
-#: lib/vutuv_web/components/ui.ex:6044
-#: lib/vutuv_web/live/admin/user_live.ex:254
+#: lib/vutuv_web/components/ui.ex:6054
+#: lib/vutuv_web/live/admin/user_live.ex:323
 #: lib/vutuv_web/live/fediverse_followers_live.ex:154
 #: lib/vutuv_web/live/fediverse_following_live.ex:262
 #: lib/vutuv_web/live/organization_live/fediverse_followers.ex:142
@@ -5502,7 +5505,7 @@ msgid "Download everything vutuv stores about you, as one file."
 msgstr ""
 "Laden Sie alles herunter, was vutuv über Sie speichert, als eine Datei."
 
-#: lib/vutuv_web/components/ui.ex:5882
+#: lib/vutuv_web/components/ui.ex:5892
 #: lib/vutuv_web/controllers/email_controller.ex:31
 #: lib/vutuv_web/controllers/email_controller.ex:50
 #: lib/vutuv_web/controllers/email_controller.ex:205
@@ -5538,7 +5541,7 @@ msgstr "Persönliche Tokens für die vutuv-API."
 msgid "Photos"
 msgstr "Fotos"
 
-#: lib/vutuv_web/components/ui.ex:6018
+#: lib/vutuv_web/components/ui.ex:6028
 #: lib/vutuv_web/gettext_extraction_anchors.ex:76
 #, elixir-autogen, elixir-format
 msgid "Privacy"
@@ -5631,12 +5634,12 @@ msgstr "z. B. Dr. oder Prof."
 msgid "e.g. Jr. or PhD"
 msgstr "z. B. jun. oder B.Sc."
 
-#: lib/vutuv/notifications/emailer.ex:442
+#: lib/vutuv/notifications/emailer.ex:511
 #, elixir-autogen, elixir-format
 msgid "@%{slug} endorsed you on vutuv"
 msgstr "@%{slug} hat Sie auf vutuv empfohlen"
 
-#: lib/vutuv/notifications/emailer.ex:428
+#: lib/vutuv/notifications/emailer.ex:497
 #, elixir-autogen, elixir-format
 msgid "@%{slug} started following you on vutuv"
 msgstr "@%{slug} folgt Ihnen jetzt auf vutuv"
@@ -5648,7 +5651,7 @@ msgstr "@%{slug} folgt Ihnen jetzt auf vutuv"
 msgid "Apps"
 msgstr "Apps"
 
-#: lib/vutuv_web/components/ui.ex:6067
+#: lib/vutuv_web/components/ui.ex:6077
 #: lib/vutuv_web/controllers/settings_controller.ex:187
 #, elixir-autogen, elixir-format
 msgid "Apps & API"
@@ -5856,21 +5859,21 @@ msgid "Sort"
 msgstr "Sortieren"
 
 #: lib/vutuv_web/components/job_components.ex:220
-#: lib/vutuv_web/components/ui.ex:4142
+#: lib/vutuv_web/components/ui.ex:4152
 #, elixir-autogen, elixir-format
 msgid "%{count} day ago"
 msgid_plural "%{count} days ago"
 msgstr[0] "vor %{count} Tag"
 msgstr[1] "vor %{count} Tagen"
 
-#: lib/vutuv_web/components/ui.ex:4140
+#: lib/vutuv_web/components/ui.ex:4150
 #, elixir-autogen, elixir-format
 msgid "%{count} hour ago"
 msgid_plural "%{count} hours ago"
 msgstr[0] "vor %{count} Stunde"
 msgstr[1] "vor %{count} Stunden"
 
-#: lib/vutuv_web/components/ui.ex:4137
+#: lib/vutuv_web/components/ui.ex:4147
 #, elixir-autogen, elixir-format
 msgid "%{count} minute ago"
 msgid_plural "%{count} minutes ago"
@@ -5882,7 +5885,7 @@ msgstr[1] "vor %{count} Minuten"
 msgid "All other devices have been logged out."
 msgstr "Alle anderen Geräte wurden abgemeldet."
 
-#: lib/vutuv/notifications/emailer.ex:759
+#: lib/vutuv/notifications/emailer.ex:828
 #, elixir-autogen, elixir-format
 msgid "Another session was already active on your account."
 msgstr "Auf Ihrem Konto war bereits eine andere Sitzung aktiv."
@@ -5907,7 +5910,7 @@ msgstr "Von allen Geräten außer diesem abmelden?"
 msgid "Log this device out of your account?"
 msgstr "Dieses Gerät von Ihrem Konto abmelden?"
 
-#: lib/vutuv/notifications/emailer.ex:733
+#: lib/vutuv/notifications/emailer.ex:802
 #, elixir-autogen, elixir-format
 msgid "New sign-in to your vutuv account"
 msgstr "Neue Anmeldung bei Ihrem vutuv-Konto"
@@ -5922,7 +5925,7 @@ msgstr "Angemeldete Geräte"
 msgid "That device has been logged out."
 msgstr "Dieses Gerät wurde abgemeldet."
 
-#: lib/vutuv/notifications/emailer.ex:762
+#: lib/vutuv/notifications/emailer.ex:831
 #, elixir-autogen, elixir-format
 msgid "The location looks different from where you usually sign in."
 msgstr "Der Ort weicht von dem ab, von dem Sie sich üblicherweise anmelden."
@@ -5932,14 +5935,14 @@ msgstr "Der Ort weicht von dem ab, von dem Sie sich üblicherweise anmelden."
 msgid "This device"
 msgstr "Dieses Gerät"
 
-#: lib/vutuv/notifications/emailer.ex:756
+#: lib/vutuv/notifications/emailer.ex:825
 #, elixir-autogen, elixir-format
 msgid "This is the first sign-in we have seen from this device or browser."
 msgstr ""
 "Das ist die erste Anmeldung, die wir von diesem Gerät oder Browser gesehen "
 "haben."
 
-#: lib/vutuv_web/components/ui.ex:4128
+#: lib/vutuv_web/components/ui.ex:4138
 #, elixir-autogen, elixir-format
 msgid "just now"
 msgstr "gerade eben"
@@ -6092,13 +6095,13 @@ msgstr "Kurzbeschreibung hinzufügen"
 msgid "Tagline"
 msgstr "Kurzbeschreibung"
 
-#: lib/vutuv_web/components/ui.ex:560
+#: lib/vutuv_web/components/ui.ex:566
 #: lib/vutuv_web/live/ad_booking_live.ex:661
 #: lib/vutuv_web/templates/admin/newsletter/clicks.html.heex:29
 #: lib/vutuv_web/templates/admin/newsletter/show.html.heex:88
 #: lib/vutuv_web/templates/publication/form_content.html.heex:55
 #: lib/vutuv_web/templates/publication/show.html.heex:38
-#: lib/vutuv_web/templates/user/show.html.heex:1044
+#: lib/vutuv_web/templates/user/show.html.heex:1051
 #: lib/vutuv_web/views/admin/ad_html.ex:154
 #, elixir-autogen, elixir-format
 msgid "Link"
@@ -6106,7 +6109,7 @@ msgid_plural "Links"
 msgstr[0] "Link"
 msgstr[1] "Links"
 
-#: lib/vutuv_web/templates/user/show.html.heex:508
+#: lib/vutuv_web/templates/user/show.html.heex:515
 #, elixir-autogen, elixir-format
 msgctxt "profile"
 msgid "Post"
@@ -6161,8 +6164,8 @@ msgstr "Foto verwenden"
 msgid "Zoom"
 msgstr "Zoom"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1275
-#: lib/vutuv_web/templates/user/show.html.heex:1285
+#: lib/vutuv_web/templates/user/show.html.heex:1282
+#: lib/vutuv_web/templates/user/show.html.heex:1292
 #, elixir-autogen, elixir-format
 msgid "%{count} year old"
 msgid_plural "%{count} years old"
@@ -6204,12 +6207,12 @@ msgstr "Tagesbericht für %{day}"
 msgid "Jump to a day"
 msgstr "Zu einem Tag springen"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1397
+#: lib/vutuv_web/templates/user/show.html.heex:1404
 #, elixir-autogen, elixir-format
 msgid "Manage emails"
 msgstr "E-Mails verwalten"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1408
+#: lib/vutuv_web/templates/user/show.html.heex:1415
 #, elixir-autogen, elixir-format
 msgid "Manage phone numbers"
 msgstr "Telefon verwalten"
@@ -6253,7 +6256,7 @@ msgstr "Vorheriger Tag"
 msgid "Reposts"
 msgstr "Reposts"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1406
+#: lib/vutuv_web/templates/user/show.html.heex:1413
 #, elixir-autogen, elixir-format
 msgid "View all phone numbers"
 msgstr "Alle Telefonnummern anzeigen"
@@ -6288,9 +6291,9 @@ msgstr "Nach unten"
 msgid "Move up"
 msgstr "Nach oben"
 
-#: lib/vutuv_web/components/ui.ex:2533
-#: lib/vutuv_web/components/ui.ex:2542
-#: lib/vutuv_web/components/ui.ex:3021
+#: lib/vutuv_web/components/ui.ex:2543
+#: lib/vutuv_web/components/ui.ex:2552
+#: lib/vutuv_web/components/ui.ex:3031
 #, elixir-autogen, elixir-format
 msgid "Remove endorsement"
 msgstr "Empfehlung zurücknehmen"
@@ -6311,7 +6314,7 @@ msgstr "Karteneinstellungen gespeichert."
 msgid "Maps"
 msgstr "Karten"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1752
+#: lib/vutuv_web/templates/user/show.html.heex:1759
 #, elixir-autogen, elixir-format
 msgid "Open in %{name}"
 msgstr "In %{name} öffnen"
@@ -6332,7 +6335,7 @@ msgstr "Mitglieder, die %{name} für %{tag} empfohlen haben"
 msgid "No endorsements yet."
 msgstr "Noch keine Empfehlungen."
 
-#: lib/vutuv_web/components/ui.ex:2974
+#: lib/vutuv_web/components/ui.ex:2984
 #: lib/vutuv_web/live/notification_live/index.ex:1235
 #: lib/vutuv_web/live/notification_live/index.ex:1248
 #, elixir-autogen, elixir-format
@@ -6654,13 +6657,13 @@ msgstr ""
 #: lib/vutuv_web/components/post_components.ex:3448
 #: lib/vutuv_web/components/post_components.ex:4892
 #: lib/vutuv_web/components/post_components.ex:4906
-#: lib/vutuv_web/components/ui.ex:3411
+#: lib/vutuv_web/components/ui.ex:3421
 #: lib/vutuv_web/live/fediverse_account_live.ex:450
 #: lib/vutuv_web/live/organization_live/following.ex:385
 #: lib/vutuv_web/live/organization_live/following.ex:469
 #: lib/vutuv_web/templates/remote_actor_card/card.html.heex:338
 #: lib/vutuv_web/templates/settings/filters.html.heex:81
-#: lib/vutuv_web/templates/user/show.html.heex:266
+#: lib/vutuv_web/templates/user/show.html.heex:273
 #, elixir-autogen, elixir-format
 msgid "Mute"
 msgstr "Stummschalten"
@@ -6682,14 +6685,14 @@ msgid "Remove this connection? You will stop following them."
 msgstr "Diese Vernetzung entfernen? Sie folgen der Person dann nicht mehr."
 
 #: lib/vutuv_web/components/post_components.ex:4892
-#: lib/vutuv_web/components/ui.ex:3410
+#: lib/vutuv_web/components/ui.ex:3420
 #: lib/vutuv_web/live/fediverse_account_live.ex:448
 #: lib/vutuv_web/live/organization_live/following.ex:385
 #: lib/vutuv_web/live/organization_live/following.ex:469
 #: lib/vutuv_web/templates/remote_actor_card/card.html.heex:338
 #: lib/vutuv_web/templates/settings/filters.html.heex:111
 #: lib/vutuv_web/templates/settings/mutes.html.heex:60
-#: lib/vutuv_web/templates/user/show.html.heex:266
+#: lib/vutuv_web/templates/user/show.html.heex:273
 #, elixir-autogen, elixir-format
 msgid "Unmute"
 msgstr "Stummschaltung aufheben"
@@ -6835,7 +6838,7 @@ msgstr "Versandprotokoll"
 msgid "Dev email inbox"
 msgstr "Dev-Postfach"
 
-#: lib/vutuv_web/live/admin/user_live.ex:196
+#: lib/vutuv_web/live/admin/user_live.ex:262
 #: lib/vutuv_web/templates/admin/newsletter/show.html.heex:170
 #, elixir-autogen, elixir-format
 msgid "Development:"
@@ -6924,9 +6927,9 @@ msgstr "Höchstalter"
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:665
 #: lib/vutuv_web/live/admin/user_detail_live.ex:64
 #: lib/vutuv_web/live/admin/user_live.ex:28
-#: lib/vutuv_web/live/admin/user_live.ex:164
-#: lib/vutuv_web/live/admin/user_live.ex:165
-#: lib/vutuv_web/live/admin/user_live.ex:172
+#: lib/vutuv_web/live/admin/user_live.ex:230
+#: lib/vutuv_web/live/admin/user_live.ex:231
+#: lib/vutuv_web/live/admin/user_live.ex:238
 #: lib/vutuv_web/templates/admin/admin/index.html.heex:82
 #: lib/vutuv_web/templates/admin/honor_tag/index.html.heex:45
 #: lib/vutuv_web/templates/admin/newsletter/show.html.heex:90
@@ -7248,7 +7251,7 @@ msgid_plural "minus %{count} groups"
 msgstr[0] "minus 1 Gruppe"
 msgstr[1] "minus %{count} Gruppen"
 
-#: lib/vutuv_web/live/admin/user_live.ex:204
+#: lib/vutuv_web/live/admin/user_live.ex:270
 #: lib/vutuv_web/templates/admin/newsletter/show.html.heex:178
 #, elixir-autogen, elixir-format
 msgid "open the dev email inbox"
@@ -7309,13 +7312,13 @@ msgstr "Ihre Mitglieder werden zu dieser hinzugefügt (Vereinigung)."
 msgid "page %{page} of %{pages}, %{total} total"
 msgstr "Seite %{page} von %{pages}, %{total} gesamt"
 
-#: lib/vutuv_web/components/ui.ex:4779
+#: lib/vutuv_web/components/ui.ex:4789
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:1172
 #, elixir-autogen, elixir-format
 msgid "Previous"
 msgstr "Zurück"
 
-#: lib/vutuv_web/components/ui.ex:4791
+#: lib/vutuv_web/components/ui.ex:4801
 #: lib/vutuv_web/live/admin/newsletter_group_live.ex:1180
 #, elixir-autogen, elixir-format
 msgid "Next"
@@ -7968,24 +7971,24 @@ msgstr ""
 "Konto @%{username} wurde gelöscht. Ein Protokoll wurde per E-Mail an den "
 "Betreiber gesendet."
 
-#: lib/vutuv_web/live/admin/user_live.ex:258
+#: lib/vutuv_web/live/admin/user_live.ex:327
 #, elixir-autogen, elixir-format
 msgid "Admins"
 msgstr "Administratoren"
 
-#: lib/vutuv_web/live/admin/user_live.ex:257
+#: lib/vutuv_web/live/admin/user_live.ex:326
 #: lib/vutuv_web/live/job_board_live.ex:472
 #: lib/vutuv_web/live/post_live/feed.ex:1088
 #, elixir-autogen, elixir-format
 msgid "All members"
 msgstr "Alle Mitglieder"
 
-#: lib/vutuv_web/live/admin/user_live.ex:245
+#: lib/vutuv_web/live/admin/user_live.ex:314
 #, elixir-autogen, elixir-format
 msgid "All registrations"
 msgstr "Alle Registrierungen"
 
-#: lib/vutuv_web/live/admin/user_live.ex:263
+#: lib/vutuv_web/live/admin/user_live.ex:332
 #, elixir-autogen, elixir-format
 msgid "Awaiting verification"
 msgstr "Prüfung ausstehend"
@@ -7994,7 +7997,7 @@ msgstr "Prüfung ausstehend"
 #: lib/vutuv_web/live/account_activity_live.ex:189
 #: lib/vutuv_web/live/admin/activity_live.ex:231
 #: lib/vutuv_web/live/admin/media_live.ex:146
-#: lib/vutuv_web/live/admin/user_live.ex:184
+#: lib/vutuv_web/live/admin/user_live.ex:250
 #: lib/vutuv_web/live/job_board_live.ex:319
 #: lib/vutuv_web/live/tag_live/timeline.ex:400
 #, elixir-autogen, elixir-format
@@ -8006,8 +8009,8 @@ msgstr "Filter zurücksetzen"
 msgid "Could not verify this member."
 msgstr "Dieses Mitglied konnte nicht verifiziert werden."
 
-#: lib/vutuv_web/live/admin/member_badges.ex:27
-#: lib/vutuv_web/live/admin/user_live.ex:270
+#: lib/vutuv_web/live/admin/member_badges.ex:28
+#: lib/vutuv_web/live/admin/user_live.ex:339
 #, elixir-autogen, elixir-format
 msgid "Deactivated"
 msgstr "Deaktiviert"
@@ -8037,11 +8040,11 @@ msgstr ""
 #: lib/vutuv_web/live/admin/job_live.ex:162
 #: lib/vutuv_web/live/admin/job_live.ex:171
 #: lib/vutuv_web/live/admin/job_live.ex:205
-#: lib/vutuv_web/live/admin/member_badges.ex:24
+#: lib/vutuv_web/live/admin/member_badges.ex:25
 #: lib/vutuv_web/live/admin/organization_live.ex:166
 #: lib/vutuv_web/live/admin/organization_live.ex:171
 #: lib/vutuv_web/live/admin/organization_live.ex:195
-#: lib/vutuv_web/live/admin/user_live.ex:265
+#: lib/vutuv_web/live/admin/user_live.ex:334
 #, elixir-autogen, elixir-format
 msgid "Frozen"
 msgstr "Eingefroren"
@@ -8051,13 +8054,13 @@ msgstr "Eingefroren"
 msgid "Identity verified. The member has been emailed."
 msgstr "Identität verifiziert. Das Mitglied wurde per E-Mail benachrichtigt."
 
-#: lib/vutuv_web/live/admin/user_live.ex:260
+#: lib/vutuv_web/live/admin/user_live.ex:329
 #, elixir-autogen, elixir-format
 msgid "Identity-verified"
 msgstr "Identität verifiziert"
 
-#: lib/vutuv/accounts.ex:1529
-#: lib/vutuv/accounts.ex:1578
+#: lib/vutuv/accounts.ex:1537
+#: lib/vutuv/accounts.ex:1586
 #: lib/vutuv_web/gettext_extraction_anchors.ex:42
 #, elixir-autogen, elixir-format
 msgid "Incorrect PIN"
@@ -8065,12 +8068,12 @@ msgstr "Falsche PIN"
 
 #: lib/vutuv_web/live/admin/user_delete_live.ex:145
 #: lib/vutuv_web/live/admin/user_detail_live.ex:97
-#: lib/vutuv_web/live/admin/user_live.ex:156
+#: lib/vutuv_web/live/admin/user_live.ex:222
 #, elixir-autogen, elixir-format
 msgid "Joined"
 msgstr "Beigetreten"
 
-#: lib/vutuv_web/live/admin/user_live.ex:343
+#: lib/vutuv_web/live/admin/user_live.ex:412
 #, elixir-autogen, elixir-format
 msgid "Mark this member's identity as verified? They will be emailed."
 msgstr ""
@@ -8083,12 +8086,12 @@ msgstr ""
 msgid "No accounts match your search."
 msgstr "Keine Konten entsprechen Ihrer Suche."
 
-#: lib/vutuv_web/live/admin/user_live.ex:283
+#: lib/vutuv_web/live/admin/user_live.ex:352
 #, elixir-autogen, elixir-format
 msgid "No members match your filters."
 msgstr "Keine Mitglieder entsprechen Ihren Filtern."
 
-#: lib/vutuv_web/live/admin/user_live.ex:242
+#: lib/vutuv_web/live/admin/user_live.ex:308
 #, elixir-autogen, elixir-format
 msgid "Not confirmed"
 msgstr "Nicht bestätigt"
@@ -8098,23 +8101,23 @@ msgstr "Nicht bestätigt"
 msgid "Open the member browser"
 msgstr "Mitgliederübersicht öffnen"
 
-#: lib/vutuv/accounts.ex:1546
+#: lib/vutuv/accounts.ex:1554
 #: lib/vutuv_web/gettext_extraction_anchors.ex:43
 #, elixir-autogen, elixir-format
 msgid "PIN expired"
 msgstr "PIN abgelaufen"
 
-#: lib/vutuv_web/live/admin/user_live.ex:240
+#: lib/vutuv_web/live/admin/user_live.ex:306
 #, elixir-autogen, elixir-format
 msgid "PIN registered"
 msgstr "PIN-registriert"
 
-#: lib/vutuv_web/components/ui.ex:4782
+#: lib/vutuv_web/components/ui.ex:4792
 #, elixir-autogen, elixir-format
 msgid "Page %{page} of %{pages}"
 msgstr "Seite %{page} von %{pages}"
 
-#: lib/vutuv_web/live/admin/user_live.ex:237
+#: lib/vutuv_web/live/admin/user_live.ex:303
 #, elixir-autogen, elixir-format
 msgid "Registration"
 msgstr "Registrierung"
@@ -8124,7 +8127,7 @@ msgstr "Registrierung"
 msgid "Search and delete"
 msgstr "Suchen und löschen"
 
-#: lib/vutuv_web/live/admin/user_live.ex:188
+#: lib/vutuv_web/live/admin/user_live.ex:254
 #, elixir-autogen, elixir-format
 msgid "Search by name, @handle or email, filter and sort. The list updates as you type, and the default shows PIN-registered members, newest first."
 msgstr ""
@@ -8149,18 +8152,18 @@ msgstr ""
 "löschende Konto zu finden."
 
 #: lib/vutuv_web/live/admin/user_detail_live.ex:88
-#: lib/vutuv_web/live/admin/user_live.ex:322
+#: lib/vutuv_web/live/admin/user_live.ex:391
 #, elixir-autogen, elixir-format
 msgid "Unconfirmed"
 msgstr "Unbestätigt"
 
-#: lib/vutuv_web/live/admin/member_badges.ex:28
-#: lib/vutuv_web/live/admin/user_live.ex:273
+#: lib/vutuv_web/live/admin/member_badges.ex:29
+#: lib/vutuv_web/live/admin/user_live.ex:342
 #, elixir-autogen, elixir-format
 msgid "Unreachable"
 msgstr "Nicht erreichbar"
 
-#: lib/vutuv_web/live/admin/member_badges.ex:23
+#: lib/vutuv_web/live/admin/member_badges.ex:24
 #: lib/vutuv_web/live/organization_live/domains.ex:215
 #: lib/vutuv_web/templates/social_media_account/card_list.html.heex:32
 #, elixir-autogen, elixir-format
@@ -8169,7 +8172,7 @@ msgstr "Verifiziert"
 
 #: lib/vutuv_web/live/admin/activity_live.ex:184
 #: lib/vutuv_web/live/admin/user_delete_live.ex:127
-#: lib/vutuv_web/live/admin/user_live.ex:228
+#: lib/vutuv_web/live/admin/user_live.ex:294
 #: lib/vutuv_web/templates/admin/account/index.html.heex:32
 #, elixir-autogen, elixir-format
 msgid "name, @handle or email"
@@ -8236,7 +8239,7 @@ msgstr[1] "%{count} Berufserfahrungen"
 
 #: lib/vutuv_web/templates/education/manage.html.heex:8
 #: lib/vutuv_web/templates/education/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:750
+#: lib/vutuv_web/templates/user/show.html.heex:757
 #, elixir-autogen, elixir-format
 msgid "Add education"
 msgstr "Ausbildung hinzufügen"
@@ -8248,7 +8251,7 @@ msgstr "Abschluss"
 
 #: lib/vutuv_web/agent_docs/markdown.ex:44
 #: lib/vutuv_web/agent_docs/text.ex:40
-#: lib/vutuv_web/components/ui.ex:5848
+#: lib/vutuv_web/components/ui.ex:5858
 #: lib/vutuv_web/controllers/education_controller.ex:43
 #: lib/vutuv_web/controllers/education_controller.ex:60
 #: lib/vutuv_web/controllers/education_controller.ex:140
@@ -8260,7 +8263,7 @@ msgstr "Abschluss"
 #: lib/vutuv_web/templates/education/new.html.heex:4
 #: lib/vutuv_web/templates/education/show.html.heex:6
 #: lib/vutuv_web/templates/import/new.html.heex:10
-#: lib/vutuv_web/templates/user/show.html.heex:747
+#: lib/vutuv_web/templates/user/show.html.heex:754
 #: lib/vutuv_web/views/import_html.ex:70
 #: lib/vutuv_web/views/job_reference_html.ex:265
 #, elixir-autogen, elixir-format
@@ -8308,7 +8311,7 @@ msgstr ""
 " was Sie nicht übernehmen möchten. Einträge, die bereits in Ihrem Profil "
 "stehen, sind für Sie abgewählt."
 
-#: lib/vutuv_web/components/ui.ex:6055
+#: lib/vutuv_web/components/ui.ex:6065
 #, elixir-autogen, elixir-format
 msgid "Import"
 msgstr "Import"
@@ -8338,7 +8341,7 @@ msgstr "%{items} importiert."
 msgid "Nothing new to import."
 msgstr "Nichts Neues zu importieren."
 
-#: lib/vutuv_web/components/ui.ex:5886
+#: lib/vutuv_web/components/ui.ex:5896
 #: lib/vutuv_web/controllers/phone_number_controller.ex:22
 #: lib/vutuv_web/controllers/phone_number_controller.ex:36
 #: lib/vutuv_web/controllers/phone_number_controller.ex:86
@@ -8397,8 +8400,8 @@ msgid "The file could not be read. Please try again."
 msgstr "Die Datei konnte nicht gelesen werden. Bitte versuchen Sie es erneut."
 
 #: lib/vutuv_web/controllers/import_controller.ex:114
-#: lib/vutuv_web/controllers/publication_controller.ex:118
-#: lib/vutuv_web/controllers/publication_controller.ex:125
+#: lib/vutuv_web/controllers/publication_controller.ex:123
+#: lib/vutuv_web/controllers/publication_controller.ex:130
 #, elixir-autogen, elixir-format
 msgid "The import could not be completed. Please try again."
 msgstr ""
@@ -8433,12 +8436,12 @@ msgstr ""
 "importieren."
 
 #: lib/vutuv_web/controllers/import_controller.ex:170
-#: lib/vutuv_web/controllers/publication_controller.ex:147
+#: lib/vutuv_web/controllers/publication_controller.ex:152
 #, elixir-autogen, elixir-format
 msgid "Too many imports. Please try again in a little while."
 msgstr "Zu viele Importe. Bitte versuchen Sie es in Kürze erneut."
 
-#: lib/vutuv_web/components/ui.ex:5048
+#: lib/vutuv_web/components/ui.ex:5058
 #: lib/vutuv_web/controllers/admin/pref_controller.ex:29
 #: lib/vutuv_web/controllers/admin/user_pref_controller.ex:46
 #: lib/vutuv_web/controllers/admin/user_pref_controller.ex:52
@@ -8453,7 +8456,7 @@ msgid "Loading posts"
 msgstr "Beiträge werden geladen"
 
 #: lib/vutuv_web/templates/settings/privacy.html.heex:141
-#: lib/vutuv_web/templates/user/show.html.heex:1544
+#: lib/vutuv_web/templates/user/show.html.heex:1551
 #, elixir-autogen, elixir-format
 msgid "Social media posts"
 msgstr "Social-Media-Beiträge"
@@ -8533,13 +8536,13 @@ msgid "Drag your ZIP file here, or click to choose one."
 msgstr ""
 "Ziehen Sie Ihre ZIP-Datei hierher oder klicken Sie, um eine auszuwählen."
 
-#: lib/vutuv_web/components/ui.ex:5825
+#: lib/vutuv_web/components/ui.ex:5835
 #: lib/vutuv_web/templates/user/edit.html.heex:8
 #, elixir-autogen, elixir-format
 msgid "Basics & photos"
 msgstr "Basisdaten & Fotos"
 
-#: lib/vutuv_web/components/ui.ex:5980
+#: lib/vutuv_web/components/ui.ex:5990
 #: lib/vutuv_web/controllers/settings_controller.ex:131
 #: lib/vutuv_web/templates/settings/preferences.html.heex:5
 #, elixir-autogen, elixir-format
@@ -8551,7 +8554,7 @@ msgstr "Sprache & Anzeige"
 msgid "More profile sections"
 msgstr "Weitere Profil-Bereiche"
 
-#: lib/vutuv_web/components/ui.ex:6046
+#: lib/vutuv_web/components/ui.ex:6056
 #: lib/vutuv_web/controllers/settings_controller.ex:114
 #: lib/vutuv_web/live/account_activity_live.ex:306
 #: lib/vutuv_web/templates/login_code/index.html.heex:5
@@ -8561,7 +8564,7 @@ msgstr "Weitere Profil-Bereiche"
 msgid "Sign-in & security"
 msgstr "Anmeldung & Sicherheit"
 
-#: lib/vutuv_web/components/ui.ex:6059
+#: lib/vutuv_web/components/ui.ex:6069
 #: lib/vutuv_web/controllers/export_controller.ex:19
 #: lib/vutuv_web/templates/export/index.html.heex:6
 #, elixir-autogen, elixir-format
@@ -8606,7 +8609,7 @@ msgstr ""
 "Diese Datei ist zu groß. Bitte laden Sie eine ZIP-Datei mit höchstens 50 MB "
 "hoch."
 
-#: lib/vutuv_web/views/error_html.ex:168
+#: lib/vutuv_web/views/error_html.ex:178
 #, elixir-autogen, elixir-format
 msgid "The file you sent is too large."
 msgstr "Die gesendete Datei ist zu groß."
@@ -8676,21 +8679,21 @@ msgid "The member directory's %{letter} page, sorted by last name."
 msgstr ""
 "Die Seite %{letter} des Mitgliederverzeichnisses, sortiert nach Nachnamen."
 
-#: lib/vutuv_web/components/ui.ex:1707
+#: lib/vutuv_web/components/ui.ex:1717
 #, elixir-autogen, elixir-format
 msgid "This profile is not offered as a Markdown, text, JSON or XML export."
 msgstr ""
 "Dieses Profil wird nicht als Markdown-, Text-, JSON- oder XML-Export "
 "angeboten."
 
-#: lib/vutuv_web/views/error_html.ex:182
+#: lib/vutuv_web/views/error_html.ex:192
 #, elixir-autogen, elixir-format
 msgid "Admin rights are granted by the operator of this vutuv instance, from the server's command line:"
 msgstr ""
 "Admin-Rechte vergibt der Betreiber dieser vutuv-Instanz, über die "
 "Kommandozeile des Servers:"
 
-#: lib/vutuv_web/templates/admin/legal_page/edit.html.heex:20
+#: lib/vutuv_web/templates/admin/legal_page/edit.html.heex:33
 #, elixir-autogen, elixir-format
 msgid "Content"
 msgstr "Inhalt"
@@ -8734,7 +8737,7 @@ msgstr "Zuletzt bearbeitet"
 msgid "Legal pages"
 msgstr "Rechtstexte"
 
-#: lib/vutuv_web/templates/admin/legal_page/edit.html.heex:28
+#: lib/vutuv_web/templates/admin/legal_page/edit.html.heex:41
 #, elixir-autogen, elixir-format
 msgid "Markdown is supported (headings, bold, lists, links). The page is published the moment you save it."
 msgstr ""
@@ -8752,7 +8755,7 @@ msgstr "Noch nicht verfasst"
 msgid "Page"
 msgstr "Seite"
 
-#: lib/vutuv_web/templates/admin/legal_page/edit.html.heex:35
+#: lib/vutuv_web/templates/admin/legal_page/edit.html.heex:48
 #, elixir-autogen, elixir-format
 msgid "Publish page"
 msgstr "Seite veröffentlichen"
@@ -8787,8 +8790,8 @@ msgstr "Unter Admin › Rechtstexte verfassen"
 #: lib/vutuv_web/agent_docs/text.ex:675
 #: lib/vutuv_web/agent_docs/text.ex:679
 #: lib/vutuv_web/components/organization_components.ex:285
-#: lib/vutuv_web/components/ui.ex:1908
-#: lib/vutuv_web/components/ui.ex:6036
+#: lib/vutuv_web/components/ui.ex:1918
+#: lib/vutuv_web/components/ui.ex:6046
 #: lib/vutuv_web/controllers/admin/fediverse_controller.ex:38
 #: lib/vutuv_web/controllers/settings_controller.ex:369
 #: lib/vutuv_web/controllers/settings_controller.ex:436
@@ -8801,7 +8804,7 @@ msgstr "Unter Admin › Rechtstexte verfassen"
 #: lib/vutuv_web/templates/admin/fediverse/index.html.heex:8
 #: lib/vutuv_web/templates/settings/fediverse.html.heex:12
 #: lib/vutuv_web/templates/settings/fediverse_confirm.html.heex:9
-#: lib/vutuv_web/templates/user/show.html.heex:1449
+#: lib/vutuv_web/templates/user/show.html.heex:1456
 #, elixir-autogen, elixir-format
 msgid "Fediverse"
 msgstr "Fediverse"
@@ -8841,7 +8844,7 @@ msgstr "Social-Media-Konten verwalten"
 msgid "Your Fediverse handle"
 msgstr "Ihr Fediverse-Handle"
 
-#: lib/vutuv/accounts.ex:1541
+#: lib/vutuv/accounts.ex:1549
 #: lib/vutuv_web/gettext_extraction_anchors.ex:44
 #, elixir-autogen, elixir-format
 msgid "This PIN has already been used."
@@ -8893,7 +8896,7 @@ msgstr "Berufserfahrung"
 #: lib/vutuv_web/views/work_experience_html.ex:29
 #: lib/vutuv_web/views/work_experience_html.ex:37
 #, elixir-autogen, elixir-format
-msgid "Volunteering & hobbies"
+msgid "Volunteering & Hobbies"
 msgstr "Ehrenamt, Hobby & Freiwilligenarbeit"
 
 #: lib/vutuv_web/live/search_live.ex:924
@@ -8901,8 +8904,8 @@ msgstr "Ehrenamt, Hobby & Freiwilligenarbeit"
 msgid "Not available while the search uses a people filter."
 msgstr "Nicht verfügbar, solange die Suche einen Personen-Filter verwendet."
 
+#: lib/vutuv_web/cv/html.ex:57
 #: lib/vutuv_web/cv/html.ex:58
-#: lib/vutuv_web/cv/html.ex:59
 #: lib/vutuv_web/cv/latex.ex:46
 #: lib/vutuv_web/cv/latex.ex:47
 #: lib/vutuv_web/live/cv_live.ex:236
@@ -8942,7 +8945,7 @@ msgstr "Die folgenden Tags werden erstellt:"
 msgid "Tip:"
 msgstr "Tipp:"
 
-#: lib/vutuv_web/cv/html.ex:63
+#: lib/vutuv_web/cv/html.ex:62
 #, elixir-autogen, elixir-format
 msgid "This is the print view of this CV. Use your browser's print dialog (Ctrl+P or Cmd+P) and choose \"Save as PDF\" to get a PDF file."
 msgstr ""
@@ -8950,7 +8953,7 @@ msgstr ""
 "Ihres Browsers (Strg+P oder Cmd+P) und wählen Sie \"Als PDF speichern\", um "
 "eine PDF-Datei zu erhalten."
 
-#: lib/vutuv_web/components/ui.ex:2005
+#: lib/vutuv_web/components/ui.ex:2015
 #, elixir-autogen, elixir-format
 msgid "CV download"
 msgstr "Lebenslauf-Download"
@@ -8988,7 +8991,7 @@ msgstr "Jeder Download enthält genau die ausgewählten Teile."
 msgid "Header"
 msgstr "Kopfzeile"
 
-#: lib/vutuv_web/components/ui.ex:2041
+#: lib/vutuv_web/components/ui.ex:2051
 #: lib/vutuv_web/templates/export/index.html.heex:27
 #, elixir-autogen, elixir-format
 msgid "Open CV"
@@ -9027,12 +9030,12 @@ msgstr ""
 "Besuchers enthält nur, was er dort ohnehin sehen kann, und private E-Mail-"
 "Adressen erscheinen nur in Ihrem eigenen."
 
-#: lib/vutuv_web/components/ui.ex:2017
+#: lib/vutuv_web/components/ui.ex:2027
 #, elixir-autogen, elixir-format
 msgid "CV preview"
 msgstr "Lebenslauf-Vorschau"
 
-#: lib/vutuv_web/components/ui.ex:2032
+#: lib/vutuv_web/components/ui.ex:2042
 #, elixir-autogen, elixir-format
 msgid "This profile as a CV for job applications: pick what to include, anonymize, print or download."
 msgstr "Dieses Profil als Lebenslauf für Bewerbungen: auswählen, anonymisieren, drucken oder herunterladen."
@@ -9070,7 +9073,7 @@ msgstr "Freiberuflich / Selbstständig"
 msgid "Other activities"
 msgstr "Sonstige Tätigkeiten"
 
-#: lib/vutuv_web/live/cv_live.ex:498
+#: lib/vutuv_web/live/cv_live.ex:504
 #, elixir-autogen, elixir-format
 msgid "For a PDF, open the print view and choose \"Save as PDF\" in your browser's print dialog. Word and OpenDocument are editable; LaTeX is the typesetting source; JSON Resume is the open %{link} format."
 msgstr ""
@@ -9204,8 +9207,8 @@ msgstr "Dieses Tag kann nur von einem Admin entfernt werden."
 msgid "Yes"
 msgstr "Ja"
 
-#: lib/vutuv_web/components/ui.ex:2577
-#: lib/vutuv_web/components/ui.ex:2578
+#: lib/vutuv_web/components/ui.ex:2587
+#: lib/vutuv_web/components/ui.ex:2588
 #: lib/vutuv_web/templates/admin/tag/index.html.heex:65
 #: lib/vutuv_web/templates/admin/tag/show.html.heex:40
 #, elixir-autogen, elixir-format
@@ -9226,7 +9229,7 @@ msgstr "Ehren-Tag"
 #: lib/vutuv_web/live/feed_languages_live.ex:317
 #: lib/vutuv_web/templates/language/manage.html.heex:8
 #: lib/vutuv_web/templates/language/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:821
+#: lib/vutuv_web/templates/user/show.html.heex:828
 #, elixir-autogen, elixir-format
 msgid "Add a language"
 msgstr "Sprache hinzufügen"
@@ -9421,7 +9424,7 @@ msgstr "Sprache erfolgreich aktualisiert."
 #: lib/vutuv_web/controllers/language_controller.ex:32
 #: lib/vutuv_web/controllers/language_controller.ex:47
 #: lib/vutuv_web/cv/docx.ex:193
-#: lib/vutuv_web/cv/html.ex:188
+#: lib/vutuv_web/cv/html.ex:187
 #: lib/vutuv_web/cv/latex.ex:152
 #: lib/vutuv_web/cv/odt.ex:164
 #: lib/vutuv_web/live/cv_live.ex:397
@@ -9430,7 +9433,7 @@ msgstr "Sprache erfolgreich aktualisiert."
 #: lib/vutuv_web/templates/language/manage.html.heex:4
 #: lib/vutuv_web/templates/language/new.html.heex:4
 #: lib/vutuv_web/templates/language/show.html.heex:6
-#: lib/vutuv_web/templates/user/show.html.heex:818
+#: lib/vutuv_web/templates/user/show.html.heex:825
 #: lib/vutuv_web/views/import_html.ex:72
 #, elixir-autogen, elixir-format
 msgid "Languages"
@@ -9613,7 +9616,7 @@ msgstr "Yoruba"
 msgid "Employment status"
 msgstr "Beschäftigungsstatus"
 
-#: lib/vutuv/accounts/user.ex:1293
+#: lib/vutuv/accounts/user.ex:1301
 #: lib/vutuv_web/gettext_extraction_anchors.ex:47
 #, elixir-autogen, elixir-format
 msgid "Looking for a job"
@@ -9624,7 +9627,7 @@ msgstr "Auf Jobsuche"
 msgid "Not open to work"
 msgstr "Nicht offen für Angebote"
 
-#: lib/vutuv/accounts/user.ex:1290
+#: lib/vutuv/accounts/user.ex:1298
 #: lib/vutuv_web/gettext_extraction_anchors.ex:46
 #, elixir-autogen, elixir-format
 msgid "Open to offers"
@@ -9717,7 +9720,7 @@ msgstr[0] "%{count} Zertifikat oder Lizenz"
 msgstr[1] "%{count} Zertifikate oder Lizenzen"
 
 #: lib/vutuv_web/templates/qualification/manage.html.heex:8
-#: lib/vutuv_web/templates/user/show.html.heex:974
+#: lib/vutuv_web/templates/user/show.html.heex:981
 #, elixir-autogen, elixir-format
 msgid "Add a certificate or license"
 msgstr "Zertifikat oder Lizenz hinzufügen"
@@ -9750,12 +9753,12 @@ msgstr "Zertifikate"
 
 #: lib/vutuv_web/agent_docs/markdown.ex:48
 #: lib/vutuv_web/agent_docs/text.ex:44
-#: lib/vutuv_web/components/ui.ex:5852
+#: lib/vutuv_web/components/ui.ex:5862
 #: lib/vutuv_web/controllers/qualification_controller.ex:46
 #: lib/vutuv_web/controllers/qualification_controller.ex:65
 #: lib/vutuv_web/controllers/qualification_controller.ex:132
 #: lib/vutuv_web/cv/docx.ex:184
-#: lib/vutuv_web/cv/html.ex:172
+#: lib/vutuv_web/cv/html.ex:171
 #: lib/vutuv_web/cv/latex.ex:143
 #: lib/vutuv_web/cv/odt.ex:155
 #: lib/vutuv_web/live/cv_live.ex:372
@@ -9765,21 +9768,21 @@ msgstr "Zertifikate"
 #: lib/vutuv_web/templates/qualification/manage.html.heex:4
 #: lib/vutuv_web/templates/qualification/new.html.heex:4
 #: lib/vutuv_web/templates/qualification/show.html.heex:6
-#: lib/vutuv_web/templates/user/show.html.heex:968
+#: lib/vutuv_web/templates/user/show.html.heex:975
 #: lib/vutuv_web/views/import_html.ex:71
 #: lib/vutuv_web/views/job_reference_html.ex:266
 #, elixir-autogen, elixir-format
-msgid "Certificates & licenses"
+msgid "Certificates & Licenses"
 msgstr "Zertifikate & Lizenzen"
 
 #: lib/vutuv_web/templates/qualification/index.html.heex:6
 #, elixir-autogen, elixir-format
-msgid "Certificates & licenses of "
+msgid "Certificates & Licenses of "
 msgstr "Zertifikate & Lizenzen von "
 
 #: lib/vutuv_web/agent_docs/section_docs.ex:103
 #, elixir-autogen, elixir-format
-msgid "Certificates & licenses of %{name}"
+msgid "Certificates & Licenses of %{name}"
 msgstr "Zertifikate & Lizenzen von %{name}"
 
 #: lib/vutuv_web/templates/qualification/form_content.html.heex:65
@@ -9888,14 +9891,14 @@ msgstr "Bevorzugt"
 msgid "Preferred contact language"
 msgstr "Bevorzugte Kontaktsprache"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1371
-#: lib/vutuv_web/templates/user/show.html.heex:1372
+#: lib/vutuv_web/templates/user/show.html.heex:1378
+#: lib/vutuv_web/templates/user/show.html.heex:1379
 #, elixir-autogen, elixir-format
 msgid "+%{code} is the calling code of %{region}"
 msgstr "+%{code} ist die Ländervorwahl von %{region}"
 
 #: lib/vutuv_web/cv/docx.ex:137
-#: lib/vutuv_web/cv/html.ex:86
+#: lib/vutuv_web/cv/html.ex:85
 #: lib/vutuv_web/cv/latex.ex:72
 #: lib/vutuv_web/cv/odt.ex:110
 #: lib/vutuv_web/live/cv_live.ex:172
@@ -9946,18 +9949,18 @@ msgstr "Keine Angabe"
 msgid "Permanent profile link"
 msgstr "Dauerhafter Profillink"
 
-#: lib/vutuv_web/templates/user/show.html.heex:452
-#: lib/vutuv_web/templates/user/show.html.heex:453
+#: lib/vutuv_web/templates/user/show.html.heex:459
+#: lib/vutuv_web/templates/user/show.html.heex:460
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
 msgstr "Schließen"
 
-#: lib/vutuv_web/components/ui.ex:4394
+#: lib/vutuv_web/components/ui.ex:4404
 #, elixir-autogen, elixir-format
 msgid "Copied"
 msgstr "Kopiert"
 
-#: lib/vutuv_web/components/ui.ex:4400
+#: lib/vutuv_web/components/ui.ex:4410
 #, elixir-autogen, elixir-format
 msgid "Copy"
 msgstr "Kopieren"
@@ -10078,23 +10081,23 @@ msgstr ""
 "markiert es als Spam und ist über die Mitgliederliste umkehrbar; das Löschen"
 " ist endgültig."
 
-#: lib/vutuv_web/live/admin/user_live.ex:276
+#: lib/vutuv_web/live/admin/user_live.ex:345
 #, elixir-autogen, elixir-format
 msgid "Removed as spam"
 msgstr "Als Spam entfernt"
 
-#: lib/vutuv_web/live/admin/user_live.ex:355
+#: lib/vutuv_web/live/admin/user_live.ex:447
 #, elixir-autogen, elixir-format
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: lib/vutuv_web/live/admin/user_live.ex:353
+#: lib/vutuv_web/live/admin/user_live.ex:445
 #, elixir-autogen, elixir-format
 msgid "Restore this account so the member can sign in again?"
 msgstr ""
 "Dieses Konto wiederherstellen, damit sich das Mitglied wieder anmelden kann?"
 
-#: lib/vutuv_web/live/admin/member_badges.ex:26
+#: lib/vutuv_web/live/admin/member_badges.ex:27
 #, elixir-autogen, elixir-format
 msgid "Spam"
 msgstr "Spam"
@@ -10151,17 +10154,17 @@ msgstr ""
 msgid "Authenticator app turned off."
 msgstr "Authenticator-App ausgeschaltet."
 
-#: lib/vutuv_web/components/ui.ex:548
+#: lib/vutuv_web/components/ui.ex:554
 #, elixir-autogen, elixir-format
 msgid "Bold"
 msgstr "Fett"
 
-#: lib/vutuv_web/components/ui.ex:600
+#: lib/vutuv_web/components/ui.ex:606
 #, elixir-autogen, elixir-format
 msgid "Bullet list"
 msgstr "Aufzählung"
 
-#: lib/vutuv_web/components/ui.ex:603
+#: lib/vutuv_web/components/ui.ex:609
 #, elixir-autogen, elixir-format
 msgid "Code block"
 msgstr "Codeblock"
@@ -10177,13 +10180,13 @@ msgid "Delete your code list? All its codes stop working immediately."
 msgstr ""
 "Kennwortliste löschen? Alle Codes darauf funktionieren sofort nicht mehr."
 
-#: lib/vutuv_web/components/ui.ex:532
+#: lib/vutuv_web/components/ui.ex:538
 #, elixir-autogen, elixir-format
 msgid "Formatting"
 msgstr "Formatierung"
 
-#: lib/vutuv_web/components/ui.ex:677
-#: lib/vutuv_web/components/ui.ex:678
+#: lib/vutuv_web/components/ui.ex:683
+#: lib/vutuv_web/components/ui.ex:684
 #, elixir-autogen, elixir-format
 msgid "Full screen"
 msgstr "Vollbild"
@@ -10198,29 +10201,29 @@ msgstr "Neue Liste erstellen"
 msgid "Generate code list"
 msgstr "Kennwortliste erstellen"
 
-#: lib/vutuv_web/components/ui.ex:541
-#: lib/vutuv_web/components/ui.ex:598
+#: lib/vutuv_web/components/ui.ex:547
+#: lib/vutuv_web/components/ui.ex:604
 #, elixir-autogen, elixir-format
 msgid "Heading 1"
 msgstr "Überschrift 1"
 
-#: lib/vutuv_web/components/ui.ex:544
-#: lib/vutuv_web/components/ui.ex:599
+#: lib/vutuv_web/components/ui.ex:550
+#: lib/vutuv_web/components/ui.ex:605
 #, elixir-autogen, elixir-format
 msgid "Heading 2"
 msgstr "Überschrift 2"
 
-#: lib/vutuv_web/components/ui.ex:557
+#: lib/vutuv_web/components/ui.ex:563
 #, elixir-autogen, elixir-format
 msgid "Inline code"
 msgstr "Inline-Code"
 
-#: lib/vutuv_web/components/ui.ex:551
+#: lib/vutuv_web/components/ui.ex:557
 #, elixir-autogen, elixir-format
 msgid "Italic"
 msgstr "Kursiv"
 
-#: lib/vutuv_web/components/ui.ex:488
+#: lib/vutuv_web/components/ui.ex:494
 #, elixir-autogen, elixir-format
 msgid "Link URL"
 msgstr "Link-URL"
@@ -10236,7 +10239,7 @@ msgstr "Anmelde-Codes"
 msgid "Not set up."
 msgstr "Nicht eingerichtet."
 
-#: lib/vutuv_web/components/ui.ex:601
+#: lib/vutuv_web/components/ui.ex:607
 #, elixir-autogen, elixir-format
 msgid "Numbered list"
 msgstr "Nummerierte Liste"
@@ -10253,7 +10256,7 @@ msgstr ""
 "Drucken Sie diese Seite aus oder schreiben Sie die Codes ab. "
 "Durchgestrichene Codes wurden bereits verwendet."
 
-#: lib/vutuv_web/components/ui.ex:602
+#: lib/vutuv_web/components/ui.ex:608
 #, elixir-autogen, elixir-format
 msgid "Quote"
 msgstr "Zitat"
@@ -10278,7 +10281,7 @@ msgstr ""
 msgid "Set up"
 msgstr "Einrichten"
 
-#: lib/vutuv_web/components/ui.ex:554
+#: lib/vutuv_web/components/ui.ex:560
 #, elixir-autogen, elixir-format
 msgid "Strikethrough"
 msgstr "Durchgestrichen"
@@ -10422,7 +10425,7 @@ msgstr[1] "%{formatted} Sterne"
 #: lib/vutuv_web/agent_docs/markdown.ex:78
 #: lib/vutuv_web/agent_docs/text.ex:72
 #: lib/vutuv_web/templates/admin/discount_code/index.html.heex:127
-#: lib/vutuv_web/templates/user/show.html.heex:1518
+#: lib/vutuv_web/templates/user/show.html.heex:1525
 #, elixir-autogen, elixir-format
 msgid "Code"
 msgstr "Code"
@@ -10824,7 +10827,7 @@ msgid "Preference defaults"
 msgstr "Voreinstellungen"
 
 #: lib/vutuv_web/live/admin/user_detail_live.ex:150
-#: lib/vutuv_web/live/admin/user_live.ex:336
+#: lib/vutuv_web/live/admin/user_live.ex:405
 #: lib/vutuv_web/templates/admin/user_pref/show.html.heex:10
 #, elixir-autogen, elixir-format
 msgid "Preferences"
@@ -11040,19 +11043,19 @@ msgstr ""
 " Konto anlegen kann. Wählen Sie „Niemand“, um den Status zu speichern, ohne "
 "ihn anzuzeigen."
 
-#: lib/vutuv/accounts/user.ex:1331
+#: lib/vutuv/accounts/user.ex:1339
 #: lib/vutuv_web/gettext_extraction_anchors.ex:50
 #, elixir-autogen, elixir-format
 msgid "Everyone, including logged-out visitors"
 msgstr "Alle, auch nicht angemeldete Besucher"
 
-#: lib/vutuv/accounts/user.ex:1336
+#: lib/vutuv/accounts/user.ex:1344
 #: lib/vutuv_web/gettext_extraction_anchors.ex:52
 #, elixir-autogen, elixir-format
 msgid "No one"
 msgstr "Niemand"
 
-#: lib/vutuv/accounts/user.ex:1334
+#: lib/vutuv/accounts/user.ex:1342
 #: lib/vutuv_web/gettext_extraction_anchors.ex:51
 #: lib/vutuv_web/live/job_posting_live/form.ex:823
 #, elixir-autogen, elixir-format
@@ -11107,7 +11110,7 @@ msgstr ""
 msgid "Per"
 msgstr "Pro"
 
-#: lib/vutuv_web/templates/user/show.html.heex:341
+#: lib/vutuv_web/templates/user/show.html.heex:348
 #, elixir-autogen, elixir-format
 msgid "Salary expectation from %{amount} %{currency} per %{period}"
 msgstr "Gehaltsvorstellung ab %{amount} %{currency} pro %{period}"
@@ -11352,12 +11355,12 @@ msgstr "Stellen Sie diese Datei bereit unter:"
 msgid "State / region (optional)"
 msgstr "Bundesland / Region (optional)"
 
-#: lib/vutuv_web/components/ui.ex:5135
+#: lib/vutuv_web/components/ui.ex:5145
 #, elixir-autogen, elixir-format
 msgid "That file type is not allowed."
 msgstr "Dieser Dateityp ist nicht erlaubt."
 
-#: lib/vutuv_web/components/ui.ex:5137
+#: lib/vutuv_web/components/ui.ex:5147
 #, elixir-autogen, elixir-format
 msgid "The upload failed."
 msgstr "Der Upload ist fehlgeschlagen."
@@ -11792,7 +11795,7 @@ msgstr ""
 "Der Linktext ist beliebig. Ein verstecktes <link rel=\"me\"> im Seitenkopf "
 "funktioniert ebenfalls."
 
-#: lib/vutuv_web/components/ui.ex:1221
+#: lib/vutuv_web/components/ui.ex:1231
 #: lib/vutuv_web/live/section_reorder_live.ex:196
 #, elixir-autogen, elixir-format
 msgid "Verified webpage"
@@ -12078,7 +12081,7 @@ msgstr "Organisation wieder freigegeben."
 #: lib/vutuv_web/agent_docs/markdown.ex:553
 #: lib/vutuv_web/agent_docs/organization_doc.ex:138
 #: lib/vutuv_web/agent_docs/text.ex:490
-#: lib/vutuv_web/components/ui.ex:6063
+#: lib/vutuv_web/components/ui.ex:6073
 #: lib/vutuv_web/controllers/settings_controller.ex:224
 #: lib/vutuv_web/live/organization_live/index.ex:32
 #: lib/vutuv_web/live/organization_live/index.ex:62
@@ -12404,7 +12407,7 @@ msgstr "Hervorgehobene Tags passen zu Ihrem Profil."
 msgid "How to apply"
 msgstr "So bewerben Sie sich"
 
-#: lib/vutuv/accounts/user.ex:1305
+#: lib/vutuv/accounts/user.ex:1313
 #: lib/vutuv/jobs/job_posting.ex:165
 #, elixir-autogen, elixir-format
 msgid "Hybrid"
@@ -12523,7 +12526,7 @@ msgstr "Hier ist noch nichts. Jobs, die Ihnen gefallen, erscheinen hier."
 msgid "Offer the machine-readable formats (.md/.txt/.json/.xml) to AI agents."
 msgstr "Die maschinenlesbaren Formate (.md/.txt/.json/.xml) für KI-Agenten anbieten."
 
-#: lib/vutuv/accounts/user.ex:1304
+#: lib/vutuv/accounts/user.ex:1312
 #: lib/vutuv/jobs/job_posting.ex:164
 #, elixir-autogen, elixir-format
 msgid "On-site"
@@ -12606,9 +12609,9 @@ msgstr "Anzeige nicht gefunden."
 msgid "Publish"
 msgstr "Veröffentlichen"
 
-#: lib/vutuv/accounts/user.ex:1306
+#: lib/vutuv/accounts/user.ex:1314
 #: lib/vutuv/jobs/job_posting.ex:166
-#: lib/vutuv/notifications/emailer.ex:613
+#: lib/vutuv/notifications/emailer.ex:682
 #: lib/vutuv_web/agent_docs/markdown.ex:592
 #: lib/vutuv_web/agent_docs/markdown.ex:594
 #: lib/vutuv_web/agent_docs/text.ex:575
@@ -12743,12 +12746,12 @@ msgstr "Arbeitsort"
 msgid "You already have the maximum number of published postings."
 msgstr "Sie haben bereits die maximale Anzahl veröffentlichter Anzeigen."
 
-#: lib/vutuv/notifications/emailer.ex:1459
+#: lib/vutuv/notifications/emailer.ex:1528
 #, elixir-autogen, elixir-format
 msgid "Your job posting on vutuv expires soon"
 msgstr "Ihre Stellenanzeige auf vutuv läuft bald ab"
 
-#: lib/vutuv/notifications/emailer.ex:1207
+#: lib/vutuv/notifications/emailer.ex:1276
 #, elixir-autogen, elixir-format
 msgid "A domain of your organization page on vutuv is about to be dropped"
 msgstr "Eine Domain Ihrer Organisationsseite auf vutuv entfällt bald"
@@ -12768,12 +12771,12 @@ msgstr "Nachweis fehlt"
 msgid "We could not read this domain's proof on the last check. Restore it and check again, or the domain loses its verification."
 msgstr "Der Nachweis dieser Domain war bei der letzten Prüfung nicht abrufbar. Stellen Sie ihn wieder her und prüfen Sie erneut, sonst verliert die Domain ihre Verifizierung."
 
-#: lib/vutuv/notifications/emailer.ex:1204
+#: lib/vutuv/notifications/emailer.ex:1273
 #, elixir-autogen, elixir-format
 msgid "Your organization page on vutuv is about to lose its verification"
 msgstr "Ihre Organisationsseite auf vutuv verliert bald ihre Verifizierung"
 
-#: lib/vutuv/notifications/emailer.ex:1250
+#: lib/vutuv/notifications/emailer.ex:1319
 #, elixir-autogen, elixir-format
 msgid "Your organization page on vutuv is no longer public"
 msgstr "Ihre Organisationsseite auf vutuv ist nicht mehr öffentlich"
@@ -13220,7 +13223,7 @@ msgstr "verifizierte Organisationsseite"
 msgid "—"
 msgstr "—"
 
-#: lib/vutuv/notifications/emailer.ex:562
+#: lib/vutuv/notifications/emailer.ex:631
 #, elixir-autogen, elixir-format
 msgid "%{count} new match for your saved searches"
 msgid_plural "%{count} new matches for your saved searches"
@@ -13311,7 +13314,7 @@ msgstr "Suche speichern"
 msgid "Saved search deleted."
 msgstr "Gespeicherte Suche gelöscht."
 
-#: lib/vutuv_web/components/ui.ex:5965
+#: lib/vutuv_web/components/ui.ex:5975
 #: lib/vutuv_web/controllers/settings_controller.ex:632
 #: lib/vutuv_web/templates/settings/saved_searches.html.heex:1
 #: lib/vutuv_web/templates/settings/saved_searches.html.heex:3
@@ -13588,7 +13591,7 @@ msgstr "%{pending} Bild(er) in der Warteschlange; %{rejected} in den letzten 7 T
 
 #: lib/vutuv_web/templates/user/edit.html.heex:53
 #: lib/vutuv_web/templates/user/edit.html.heex:138
-#: lib/vutuv_web/templates/user/show.html.heex:95
+#: lib/vutuv_web/templates/user/show.html.heex:102
 #, elixir-autogen, elixir-format
 msgid "Image awaiting review, visible only to you"
 msgstr "Bild wird geprüft, nur für Sie sichtbar"
@@ -13604,7 +13607,7 @@ msgstr "Bildprüfung"
 msgid "No images waiting for the AI scan. %{formatted} rejected in the last 7 days."
 msgstr "Keine Bilder in der KI-Prüfung. %{formatted} in den letzten 7 Tagen abgelehnt."
 
-#: lib/vutuv_web/templates/user/show.html.heex:228
+#: lib/vutuv_web/templates/user/show.html.heex:235
 #, elixir-autogen, elixir-format
 msgid "Profile picture awaiting review, visible only to you"
 msgstr "Profilbild wird geprüft, nur für Sie sichtbar"
@@ -13634,7 +13637,7 @@ msgstr "Screenshot entfernt."
 msgid "This screenshot was captured automatically from the link in your post. If it turned out wrong (for example a cookie banner covering the page), you can remove it."
 msgstr "Dieser Screenshot wurde automatisch aus dem Link in Ihrem Beitrag erstellt. Falls er unbrauchbar ist (zum Beispiel weil ein Cookie-Banner die Seite verdeckt), können Sie ihn entfernen."
 
-#: lib/vutuv/accounts/user.ex:1349
+#: lib/vutuv/accounts/user.ex:1357
 #: lib/vutuv_web/gettext_extraction_anchors.ex:56
 #, elixir-autogen, elixir-format
 msgid "Age only, without the date"
@@ -13645,19 +13648,19 @@ msgstr "Nur das Alter, ohne das Datum"
 msgid "Choose how much of your birthday your profile shows. \"Age only\" hides the exact date, \"Day and month\" hides the year (and your age), and \"Do not show\" keeps it saved but off your profile."
 msgstr "Wählen Sie, wie viel von Ihrem Geburtstag Ihr Profil zeigt. „Nur das Alter“ verbirgt das genaue Datum, „Tag und Monat“ verbirgt das Jahr (und Ihr Alter), und „Nicht anzeigen“ speichert ihn weiterhin, hält ihn aber von Ihrem Profil fern."
 
-#: lib/vutuv/accounts/user.ex:1352
+#: lib/vutuv/accounts/user.ex:1360
 #: lib/vutuv_web/gettext_extraction_anchors.ex:57
 #, elixir-autogen, elixir-format
 msgid "Day and month, without the year"
 msgstr "Tag und Monat, ohne das Jahr"
 
-#: lib/vutuv/accounts/user.ex:1355
+#: lib/vutuv/accounts/user.ex:1363
 #: lib/vutuv_web/gettext_extraction_anchors.ex:58
 #, elixir-autogen, elixir-format
 msgid "Do not show my birthday"
 msgstr "Geburtstag nicht anzeigen"
 
-#: lib/vutuv/accounts/user.ex:1346
+#: lib/vutuv/accounts/user.ex:1354
 #: lib/vutuv_web/gettext_extraction_anchors.ex:55
 #, elixir-autogen, elixir-format
 msgid "Full date and age"
@@ -13697,22 +13700,22 @@ msgstr[1] "Wir haben %{formatted} Beiträge aktualisiert, die Ihren alten Handle
 msgid "changed their handle from @%{old} to @%{new}."
 msgstr "hat den Handle von @%{old} auf @%{new} geändert."
 
-#: lib/vutuv_web/components/ui.ex:577
+#: lib/vutuv_web/components/ui.ex:583
 #, elixir-autogen, elixir-format
 msgid "Center"
 msgstr "Zentriert"
 
-#: lib/vutuv_web/components/ui.ex:574
+#: lib/vutuv_web/components/ui.ex:580
 #, elixir-autogen, elixir-format
 msgid "Float left"
 msgstr "Linksbündig (Text umfließt)"
 
-#: lib/vutuv_web/components/ui.ex:580
+#: lib/vutuv_web/components/ui.ex:586
 #, elixir-autogen, elixir-format
 msgid "Float right"
 msgstr "Rechtsbündig (Text umfließt)"
 
-#: lib/vutuv_web/components/ui.ex:571
+#: lib/vutuv_web/components/ui.ex:577
 #, elixir-autogen, elixir-format
 msgid "Full width"
 msgstr "Volle Breite"
@@ -13774,7 +13777,7 @@ msgstr ""
 "Personen tauchen in Ihren Vorschlägen auf. Einem Tag folgen Sie auf seiner "
 "Seite."
 
-#: lib/vutuv_web/components/ui.ex:5948
+#: lib/vutuv_web/components/ui.ex:5958
 #: lib/vutuv_web/controllers/settings_controller.ex:646
 #: lib/vutuv_web/live/post_live/feed.ex:746
 #: lib/vutuv_web/templates/settings/followed_tags.html.heex:1
@@ -13822,7 +13825,7 @@ msgstr "Signal und WhatsApp akzeptieren eine Telefonnummer oder einen Benutzerna
 
 #: lib/vutuv_web/templates/messenger/manage.html.heex:8
 #: lib/vutuv_web/templates/messenger/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:1484
+#: lib/vutuv_web/templates/user/show.html.heex:1491
 #, elixir-autogen, elixir-format
 msgid "Add a messenger"
 msgstr "Messenger hinzufügen"
@@ -13851,7 +13854,7 @@ msgstr "Messenger wurde geändert."
 
 #: lib/vutuv_web/agent_docs/markdown.ex:75
 #: lib/vutuv_web/agent_docs/text.ex:69
-#: lib/vutuv_web/components/ui.ex:5905
+#: lib/vutuv_web/components/ui.ex:5915
 #: lib/vutuv_web/controllers/messenger_controller.ex:21
 #: lib/vutuv_web/controllers/messenger_controller.ex:36
 #: lib/vutuv_web/templates/messenger/edit.html.heex:4
@@ -13859,7 +13862,7 @@ msgstr "Messenger wurde geändert."
 #: lib/vutuv_web/templates/messenger/manage.html.heex:4
 #: lib/vutuv_web/templates/messenger/new.html.heex:4
 #: lib/vutuv_web/templates/messenger/show.html.heex:6
-#: lib/vutuv_web/templates/user/show.html.heex:1482
+#: lib/vutuv_web/templates/user/show.html.heex:1489
 #, elixir-autogen, elixir-format
 msgid "Messengers"
 msgstr "Messenger"
@@ -13879,14 +13882,14 @@ msgstr "Messenger von %{name}"
 msgid "Select a messenger"
 msgstr "Messenger auswählen"
 
-#: lib/vutuv_web/components/ui.ex:5220
+#: lib/vutuv_web/components/ui.ex:5230
 #, elixir-autogen, elixir-format
 msgid "Tell my follower about this"
 msgid_plural "Tell my %{formatted} followers about this"
 msgstr[0] "Meinen Follower darüber informieren"
 msgstr[1] "Meine %{formatted} Follower darüber informieren"
 
-#: lib/vutuv_web/components/ui.ex:5230
+#: lib/vutuv_web/components/ui.ex:5240
 #, elixir-autogen, elixir-format
 msgid "They see one notification linking to this entry. No email is sent, and it only ever happens for a new entry."
 msgstr "Die Benachrichtigung enthält einen Link zu diesem Eintrag. Es wird keine E-Mail verschickt, und das passiert nur bei neuen Einträgen."
@@ -14011,21 +14014,21 @@ msgstr[0] "%{formatted} Seite"
 msgstr[1] "%{formatted} Seiten"
 
 #: lib/vutuv_web/components/post_components.ex:7069
-#: lib/vutuv_web/components/ui.ex:4141
-#: lib/vutuv_web/components/ui.ex:4192
+#: lib/vutuv_web/components/ui.ex:4151
+#: lib/vutuv_web/components/ui.ex:4202
 #, elixir-autogen, elixir-format
 msgid "%{hours} h"
 msgstr "%{hours} Std."
 
 #: lib/vutuv_web/components/post_components.ex:7070
-#: lib/vutuv_web/components/ui.ex:4193
+#: lib/vutuv_web/components/ui.ex:4203
 #, elixir-autogen, elixir-format
 msgid "%{hours} h %{minutes} min"
 msgstr "%{hours} Std. %{minutes} Min."
 
 #: lib/vutuv_web/components/post_components.ex:7068
-#: lib/vutuv_web/components/ui.ex:4139
-#: lib/vutuv_web/components/ui.ex:4185
+#: lib/vutuv_web/components/ui.ex:4149
+#: lib/vutuv_web/components/ui.ex:4195
 #, elixir-autogen, elixir-format
 msgid "%{minutes} min"
 msgstr "%{minutes} Min."
@@ -14070,7 +14073,7 @@ msgstr "Mit Qualifikation: %{name}"
 msgid "Publisher:"
 msgstr "Verlag:"
 
-#: lib/vutuv_web/components/ui.ex:3932
+#: lib/vutuv_web/components/ui.ex:3942
 #, elixir-autogen, elixir-format
 msgid "%{month} %{day}, %{year}"
 msgstr "%{day}. %{month} %{year}"
@@ -14085,12 +14088,12 @@ msgstr "Zurückfolgen"
 msgid "by:"
 msgstr "von:"
 
-#: lib/vutuv_web/components/ui.ex:2711
+#: lib/vutuv_web/components/ui.ex:2721
 #, elixir-autogen, elixir-format
 msgid "Endorsed by %{name}"
 msgstr "Empfohlen von %{name}"
 
-#: lib/vutuv_web/components/ui.ex:2715
+#: lib/vutuv_web/components/ui.ex:2725
 #, elixir-autogen, elixir-format
 msgid "Endorsed by %{name} and %{formatted} other"
 msgid_plural "Endorsed by %{name} and %{formatted} others"
@@ -14266,7 +14269,7 @@ msgstr "Bevorzugte Arbeitsform"
 msgid "Availability"
 msgstr "Verfügbarkeit"
 
-#: lib/vutuv/notifications/emailer.ex:1413
+#: lib/vutuv/notifications/emailer.ex:1482
 #, elixir-autogen, elixir-format
 msgid "An automated check removed an image from your vutuv account"
 msgstr "Eine automatische Prüfung hat ein Bild aus Ihrem vutuv-Konto entfernt"
@@ -14433,7 +14436,7 @@ msgid_plural "Show %{formatted} more replies"
 msgstr[0] "%{formatted} weitere Antwort anzeigen"
 msgstr[1] "%{formatted} weitere Antworten anzeigen"
 
-#: lib/vutuv_web/views/error_html.ex:102
+#: lib/vutuv_web/views/error_html.ex:101
 #, elixir-autogen, elixir-format
 msgid "This page is no longer available."
 msgstr "Diese Seite ist nicht mehr verfügbar."
@@ -14443,7 +14446,7 @@ msgstr "Diese Seite ist nicht mehr verfügbar."
 msgid "This post is part of a conversation with %{formatted} posts."
 msgstr "Dieser Beitrag ist Teil einer Unterhaltung mit %{formatted} Beiträgen."
 
-#: lib/vutuv_web/views/error_html.ex:153
+#: lib/vutuv_web/views/error_html.ex:159
 #, elixir-autogen, elixir-format
 msgid "This profile is currently unavailable."
 msgstr "Dieses Profil ist zurzeit nicht verfügbar."
@@ -14610,7 +14613,7 @@ msgstr "Blenden Sie Beiträge aus Ihrem Feed aus, die ein Tag tragen oder ein Wo
 msgid "Match whole words only (word/phrase)"
 msgstr "Nur ganze Wörter treffen (Wort/Phrase)"
 
-#: lib/vutuv_web/components/ui.ex:5919
+#: lib/vutuv_web/components/ui.ex:5929
 #: lib/vutuv_web/controllers/settings_controller.ex:776
 #: lib/vutuv_web/templates/settings/filters.html.heex:1
 #: lib/vutuv_web/templates/settings/filters.html.heex:3
@@ -15184,7 +15187,7 @@ msgstr "Tags hinzufügen"
 msgid "Edit application"
 msgstr "Anwendung bearbeiten"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1186
+#: lib/vutuv_web/templates/user/show.html.heex:1193
 #, elixir-autogen, elixir-format
 msgid "%{name} moved this Fediverse account. Follow the new address instead:"
 msgstr "%{name} hat dieses Fediverse-Konto umgezogen. Folgen Sie stattdessen der neuen Adresse:"
@@ -15240,252 +15243,252 @@ msgstr "Ihr Server"
 msgid "moved to %{address}"
 msgstr "umgezogen nach %{address}"
 
-#: lib/vutuv_web/components/ui.ex:5826
+#: lib/vutuv_web/components/ui.ex:5836
 #, elixir-autogen, elixir-format
 msgid "Name, photo, cover picture, tagline"
 msgstr "Name, Foto, Titelbild, Kurzbeschreibung"
 
-#: lib/vutuv_web/components/ui.ex:5831
+#: lib/vutuv_web/components/ui.ex:5841
 #, elixir-autogen, elixir-format
 msgid "handle nickname rename slug profile address url mention"
 msgstr "handle spitzname nutzername umbenennen slug profiladresse url erwähnung"
 
-#: lib/vutuv_web/components/ui.ex:5845
+#: lib/vutuv_web/components/ui.ex:5855
 #, elixir-autogen, elixir-format
 msgid "The jobs and roles on your CV"
 msgstr "Die Stationen in Ihrem Lebenslauf"
 
-#: lib/vutuv_web/components/ui.ex:5846
+#: lib/vutuv_web/components/ui.ex:5856
 #, elixir-autogen, elixir-format
 msgid "cv resume career employer position title company"
 msgstr "lebenslauf cv karriere beruf arbeitgeber position stelle job firma"
 
-#: lib/vutuv_web/components/ui.ex:5849
+#: lib/vutuv_web/components/ui.ex:5859
 #, elixir-autogen, elixir-format
 msgid "Schools, universities, degrees"
 msgstr "Schulen, Hochschulen, Abschlüsse"
 
-#: lib/vutuv_web/components/ui.ex:5850
+#: lib/vutuv_web/components/ui.ex:5860
 #, elixir-autogen, elixir-format
 msgid "cv resume study studies school university degree"
 msgstr "lebenslauf studium schule universität hochschule abschluss ausbildung"
 
-#: lib/vutuv_web/components/ui.ex:5853
+#: lib/vutuv_web/components/ui.ex:5863
 #, elixir-autogen, elixir-format
 msgid "Credentials, with proof documents"
 msgstr "Nachweise, mit Belegdokumenten"
 
-#: lib/vutuv_web/components/ui.ex:5854
+#: lib/vutuv_web/components/ui.ex:5864
 #, elixir-autogen, elixir-format
 msgid "certificate licence diploma credential award proof document"
 msgstr "zertifikat lizenz urkunde diplom nachweis beleg auszeichnung dokument"
 
-#: lib/vutuv_web/components/ui.ex:5861
+#: lib/vutuv_web/components/ui.ex:5871
 #, elixir-autogen, elixir-format
 msgid "Language skills"
 msgstr "Sprachkenntnisse"
 
-#: lib/vutuv_web/components/ui.ex:5862
+#: lib/vutuv_web/components/ui.ex:5872
 #, elixir-autogen, elixir-format
 msgid "The languages you speak"
 msgstr "Die Sprachen, die Sie sprechen"
 
-#: lib/vutuv_web/components/ui.ex:5863
+#: lib/vutuv_web/components/ui.ex:5873
 #, elixir-autogen, elixir-format
 msgid "language speak spoken fluent native mother tongue"
 msgstr "sprache sprachen sprechen fließend muttersprache verhandlungssicher"
 
-#: lib/vutuv_web/components/ui.ex:5876
+#: lib/vutuv_web/components/ui.ex:5886
 #, elixir-autogen, elixir-format
 msgid "The topics you are known for"
 msgstr "Die Themen, für die Sie bekannt sind"
 
-#: lib/vutuv_web/components/ui.ex:5877
+#: lib/vutuv_web/components/ui.ex:5887
 #, elixir-autogen, elixir-format
 msgid "skill topic keyword expertise endorsement"
 msgstr "fähigkeit kenntnis thema stichwort schlagwort expertise empfehlung"
 
-#: lib/vutuv_web/components/ui.ex:6064
+#: lib/vutuv_web/components/ui.ex:6074
 #, elixir-autogen, elixir-format
 msgid "Company pages you run"
 msgstr "Organisationsseiten, die Sie verwalten"
 
-#: lib/vutuv_web/components/ui.ex:6065
+#: lib/vutuv_web/components/ui.ex:6075
 #, elixir-autogen, elixir-format
 msgid "company employer firm business organisation page"
 msgstr "firma unternehmen arbeitgeber betrieb organisation seite"
 
-#: lib/vutuv_web/components/ui.ex:5880
+#: lib/vutuv_web/components/ui.ex:5890
 #, elixir-autogen, elixir-format
 msgid "Contact details"
 msgstr "Kontaktdaten"
 
-#: lib/vutuv_web/components/ui.ex:5883
+#: lib/vutuv_web/components/ui.ex:5893
 #, elixir-autogen, elixir-format
 msgid "Where we reach you, and which address is public"
 msgstr "Wo wir Sie erreichen, und welche Adresse öffentlich ist"
 
-#: lib/vutuv_web/components/ui.ex:5884
+#: lib/vutuv_web/components/ui.ex:5894
 #, elixir-autogen, elixir-format
 msgid "mail e-mail address primary"
 msgstr "mail e-mail email adresse hauptadresse primär"
 
-#: lib/vutuv_web/components/ui.ex:5887
+#: lib/vutuv_web/components/ui.ex:5897
 #, elixir-autogen, elixir-format
 msgid "Landline, mobile, fax"
 msgstr "Festnetz, Mobil, Fax"
 
-#: lib/vutuv_web/components/ui.ex:5888
+#: lib/vutuv_web/components/ui.ex:5898
 #, elixir-autogen, elixir-format
 msgid "telephone mobile cell fax number"
 msgstr "telefon handy mobil festnetz fax nummer rufnummer"
 
-#: lib/vutuv_web/components/ui.ex:5891
+#: lib/vutuv_web/components/ui.ex:5901
 #, elixir-autogen, elixir-format
 msgid "Postal addresses on your profile"
 msgstr "Postanschriften auf Ihrem Profil"
 
-#: lib/vutuv_web/components/ui.ex:5892
+#: lib/vutuv_web/components/ui.ex:5902
 #, elixir-autogen, elixir-format
 msgid "street city postcode zip country post map"
 msgstr "straße stadt ort postleitzahl plz land anschrift karte"
 
-#: lib/vutuv_web/components/ui.ex:5894
+#: lib/vutuv_web/components/ui.ex:5904
 #, elixir-autogen, elixir-format
 msgid "Websites & links"
 msgstr "Webseiten & Links"
 
-#: lib/vutuv_web/components/ui.ex:5895
+#: lib/vutuv_web/components/ui.ex:5905
 #, elixir-autogen, elixir-format
 msgid "Your homepage and other links"
 msgstr "Ihre Homepage und weitere Links"
 
-#: lib/vutuv_web/components/ui.ex:5896
+#: lib/vutuv_web/components/ui.ex:5906
 #, elixir-autogen, elixir-format
 msgid "url website homepage blog link verify rel=me"
 msgstr "url webseite website homepage blog link verifizieren bestätigen rel=me"
 
-#: lib/vutuv_web/components/ui.ex:5898
+#: lib/vutuv_web/components/ui.ex:5908
 #, elixir-autogen, elixir-format
 msgid "Social media profiles"
 msgstr "Social-Media-Profile"
 
-#: lib/vutuv_web/components/ui.ex:5899
+#: lib/vutuv_web/components/ui.ex:5909
 #, elixir-autogen, elixir-format
 msgid "Mastodon, Bluesky, GitHub and the rest"
 msgstr "Mastodon, Bluesky, GitHub und die anderen"
 
-#: lib/vutuv_web/components/ui.ex:5901
+#: lib/vutuv_web/components/ui.ex:5911
 #, elixir-autogen, elixir-format
 msgid "mastodon bluesky pixelfed github gitlab codeberg linkedin x twitter instagram social"
 msgstr "mastodon bluesky pixelfed github gitlab codeberg linkedin x twitter instagram soziale netzwerke"
 
-#: lib/vutuv_web/components/ui.ex:5906
+#: lib/vutuv_web/components/ui.ex:5916
 #, elixir-autogen, elixir-format
 msgid "Signal, Threema, Matrix and the rest"
 msgstr "Signal, Threema, Matrix und die anderen"
 
-#: lib/vutuv_web/components/ui.ex:5907
+#: lib/vutuv_web/components/ui.ex:5917
 #, elixir-autogen, elixir-format
 msgid "signal threema matrix xmpp jabber telegram whatsapp chat messenger"
 msgstr "signal threema matrix xmpp jabber telegram whatsapp chat messenger nachrichten"
 
-#: lib/vutuv_web/components/ui.ex:5910
+#: lib/vutuv_web/components/ui.ex:5920
 #, elixir-autogen, elixir-format
 msgid "Notifications & feed"
 msgstr "Mitteilungen & Feed"
 
-#: lib/vutuv_web/components/ui.ex:5913
+#: lib/vutuv_web/components/ui.ex:5923
 #, elixir-autogen, elixir-format
 msgid "Which emails we send, and what the bell tells you"
 msgstr "Welche E-Mails wir schicken, und was die Glocke meldet"
 
-#: lib/vutuv_web/components/ui.ex:5920
+#: lib/vutuv_web/components/ui.ex:5930
 #, elixir-autogen, elixir-format
 msgid "Keep posts out of your feed"
 msgstr "Beiträge aus Ihrem Feed heraushalten"
 
-#: lib/vutuv_web/components/ui.ex:5921
+#: lib/vutuv_web/components/ui.ex:5931
 #, elixir-autogen, elixir-format
 msgid "mute block hide filter keyword word tag feed"
 msgstr "stummschalten ausblenden verbergen filter wort begriff tag feed blockieren"
 
-#: lib/vutuv_web/components/ui.ex:5949
+#: lib/vutuv_web/components/ui.ex:5959
 #, elixir-autogen, elixir-format
 msgid "Topics whose posts reach your feed"
 msgstr "Themen, deren Beiträge in Ihrem Feed landen"
 
-#: lib/vutuv_web/components/ui.ex:5950
+#: lib/vutuv_web/components/ui.ex:5960
 #, elixir-autogen, elixir-format
 msgid "tag topic subscribe follow feed"
 msgstr "tag thema abonnieren folgen feed"
 
-#: lib/vutuv_web/components/ui.ex:5966
+#: lib/vutuv_web/components/ui.ex:5976
 #, elixir-autogen, elixir-format
 msgid "Job and people searches that email you new matches"
 msgstr "Job- und Personensuchen, die Ihnen neue Treffer mailen"
 
-#: lib/vutuv_web/components/ui.ex:5967
+#: lib/vutuv_web/components/ui.ex:5977
 #, elixir-autogen, elixir-format
 msgid "job alert search agent watchlist"
 msgstr "job stelle stellenangebot suchauftrag suche alarm benachrichtigung merkliste"
 
-#: lib/vutuv_web/components/ui.ex:6021
+#: lib/vutuv_web/components/ui.ex:6031
 #, elixir-autogen, elixir-format
 msgid "Search engines, AI, online status"
 msgstr "Suchmaschinen, KI, Online-Status"
 
-#: lib/vutuv_web/components/ui.ex:6022
+#: lib/vutuv_web/components/ui.ex:6032
 #, elixir-autogen, elixir-format
 msgid "privacy google search engine ai llm crawler noindex online dot public"
 msgstr "privatsphäre datenschutz google suchmaschine ki ai llm crawler noindex online punkt öffentlich sichtbar"
 
-#: lib/vutuv_web/components/ui.ex:6025
+#: lib/vutuv_web/components/ui.ex:6035
 #, elixir-autogen, elixir-format
 msgid "People who cannot interact with you"
 msgstr "Personen, die nicht mit Ihnen interagieren können"
 
-#: lib/vutuv_web/components/ui.ex:6026
+#: lib/vutuv_web/components/ui.ex:6036
 #, elixir-autogen, elixir-format
 msgid "block ban mute report abuse harassment stalker"
 msgstr "blockieren sperren bannen stummschalten melden missbrauch belästigung"
 
-#: lib/vutuv_web/components/ui.ex:6047
+#: lib/vutuv_web/components/ui.ex:6057
 #, elixir-autogen, elixir-format
 msgid "Passkeys, signed-in devices, login codes"
 msgstr "Passkeys, angemeldete Geräte, Anmeldecodes"
 
-#: lib/vutuv_web/components/ui.ex:6048
+#: lib/vutuv_web/components/ui.ex:6058
 #, elixir-autogen, elixir-format
 msgid "password login sign in log out session device passkey totp 2fa pin"
 msgstr "passwort kennwort anmelden abmelden login logout sitzung gerät passkey totp 2fa pin sicherheit"
 
-#: lib/vutuv_web/components/ui.ex:6056
+#: lib/vutuv_web/components/ui.ex:6066
 #, elixir-autogen, elixir-format
 msgid "Take your data over from LinkedIn"
 msgstr "Ihre Daten von LinkedIn übernehmen"
 
-#: lib/vutuv_web/components/ui.ex:6057
+#: lib/vutuv_web/components/ui.ex:6067
 #, elixir-autogen, elixir-format
 msgid "linkedin upload zip migrate transfer"
 msgstr "linkedin hochladen zip übernehmen importieren umzug"
 
-#: lib/vutuv_web/components/ui.ex:6060
+#: lib/vutuv_web/components/ui.ex:6070
 #, elixir-autogen, elixir-format
 msgid "Download everything we store about you"
 msgstr "Alles herunterladen, was wir über Sie speichern"
 
-#: lib/vutuv_web/components/ui.ex:6061
+#: lib/vutuv_web/components/ui.ex:6071
 #, elixir-autogen, elixir-format
 msgid "download gdpr dsgvo data backup json cv"
 msgstr "herunterladen download dsgvo gdpr daten sicherung json lebenslauf auskunft"
 
-#: lib/vutuv_web/components/ui.ex:6075
+#: lib/vutuv_web/components/ui.ex:6085
 #, elixir-autogen, elixir-format
 msgid "Remove your account and everything on it"
 msgstr "Ihr Konto und alles darauf entfernen"
 
-#: lib/vutuv_web/components/ui.ex:6076
+#: lib/vutuv_web/components/ui.ex:6086
 #, elixir-autogen, elixir-format
 msgid "delete remove close quit cancel leave erase"
 msgstr "löschen entfernen schließen kündigen beenden verlassen"
@@ -15830,7 +15833,7 @@ msgstr "Bitte bestätigen Sie die Änderung, bevor wir Ihr Konto umbenennen."
 msgid "This confirmation expired. Please start again."
 msgstr "Diese Bestätigung ist abgelaufen. Bitte beginnen Sie von vorn."
 
-#: lib/vutuv/notifications/emailer.ex:319
+#: lib/vutuv/notifications/emailer.ex:363
 #, elixir-autogen, elixir-format
 msgid "Confirm your new username"
 msgstr "Bestätigen Sie Ihren neuen Benutzernamen"
@@ -15963,7 +15966,7 @@ msgstr "API-Token erstellt"
 msgid "Access token revoked"
 msgstr "API-Token widerrufen"
 
-#: lib/vutuv_web/components/ui.ex:6050
+#: lib/vutuv_web/components/ui.ex:6060
 #: lib/vutuv_web/live/account_activity_live.ex:42
 #: lib/vutuv_web/live/account_activity_live.ex:114
 #: lib/vutuv_web/live/account_activity_live.ex:115
@@ -16309,7 +16312,7 @@ msgstr "Was sich an einem Konto geändert hat, wann, von wo und wie es bestätig
 msgid "What changed on your account, and exactly when."
 msgstr "Was sich an Ihrem Konto geändert hat, und wann genau."
 
-#: lib/vutuv_web/components/ui.ex:6051
+#: lib/vutuv_web/components/ui.ex:6061
 #, elixir-autogen, elixir-format
 msgid "What changed on your account, and when"
 msgstr "Was sich an Ihrem Konto geändert hat, und wann"
@@ -16345,7 +16348,7 @@ msgstr "durch den Betreiber"
 msgid "from a signed-in session"
 msgstr "aus einer angemeldeten Sitzung"
 
-#: lib/vutuv_web/components/ui.ex:6053
+#: lib/vutuv_web/components/ui.ex:6063
 #, elixir-autogen, elixir-format
 msgid "log history audit trail security was that me who changed when protocol"
 msgstr "protokoll verlauf historie chronik audit sicherheit war ich das wer hat wann geaendert geändert log"
@@ -16417,19 +16420,19 @@ msgstr "Vom Profil lösen"
 msgid "Only one post can be pinned to your profile. Pin this one and release the other?"
 msgstr "Es lässt sich nur ein Beitrag an Ihr Profil anheften. Diesen anheften und den anderen lösen?"
 
-#: lib/vutuv_web/controllers/post_controller.ex:396
+#: lib/vutuv_web/controllers/post_controller.ex:400
 #, elixir-autogen, elixir-format
 msgid "Pinned to the top of your profile."
 msgstr "Oben an Ihr Profil angeheftet."
 
-#: lib/vutuv_web/controllers/post_controller.ex:392
+#: lib/vutuv_web/controllers/post_controller.ex:396
 #, elixir-autogen, elixir-format
 msgid "Pinned to the top of your profile. The post pinned before it is a normal post again."
 msgstr ""
 "Oben an Ihr Profil angeheftet. Der zuvor angeheftete Beitrag ist wieder ein "
 "normaler Beitrag."
 
-#: lib/vutuv_web/controllers/post_controller.ex:413
+#: lib/vutuv_web/controllers/post_controller.ex:417
 #, elixir-autogen, elixir-format
 msgid "Unpinned. The post is a normal post again."
 msgstr "Nicht mehr angeheftet. Der Beitrag ist wieder ein normaler Beitrag."
@@ -16442,7 +16445,7 @@ msgstr "angehefteter Beitrag"
 #: lib/vutuv_web/agent_docs/markdown.ex:686
 #: lib/vutuv_web/agent_docs/text.ex:639
 #: lib/vutuv_web/templates/user/edit.html.heex:239
-#: lib/vutuv_web/templates/user/show.html.heex:312
+#: lib/vutuv_web/templates/user/show.html.heex:319
 #: lib/vutuv_web/views/account_event_text.ex:215
 #, elixir-autogen, elixir-format
 msgid "Name pronunciation"
@@ -16506,7 +16509,7 @@ msgstr "Beschreiben Sie das Foto für Menschen, die es nicht sehen können"
 
 #: lib/vutuv_web/agent_docs/markdown.ex:1522
 #: lib/vutuv_web/agent_docs/text.ex:955
-#: lib/vutuv_web/components/ui.ex:3465
+#: lib/vutuv_web/components/ui.ex:3475
 #, elixir-autogen, elixir-format
 msgid "Download the original"
 msgstr "Original herunterladen"
@@ -16531,7 +16534,7 @@ msgstr "Volle Auflösung, direkt aus dem Beitrag."
 msgid "Just the picture"
 msgstr "Nur das Bild"
 
-#: lib/vutuv_web/components/ui.ex:3464
+#: lib/vutuv_web/components/ui.ex:3474
 #, elixir-autogen, elixir-format
 msgid "Next photo"
 msgstr "Nächstes Foto"
@@ -16573,7 +16576,7 @@ msgstr "Foto-Einstellungen"
 msgid "Photos:"
 msgstr "Fotos:"
 
-#: lib/vutuv_web/components/ui.ex:3463
+#: lib/vutuv_web/components/ui.ex:3473
 #, elixir-autogen, elixir-format
 msgid "Previous photo"
 msgstr "Vorheriges Foto"
@@ -16868,7 +16871,7 @@ msgstr "Ein Konto in einem anderen Netzwerk"
 msgid "Cancel request"
 msgstr "Anfrage zurückziehen"
 
-#: lib/vutuv_web/components/ui.ex:6037
+#: lib/vutuv_web/components/ui.ex:6047
 #, elixir-autogen, elixir-format
 msgid "Follow accounts on Mastodon, and be followed from there"
 msgstr "Konten auf Mastodon folgen, und von dort gefolgt werden"
@@ -17072,7 +17075,7 @@ msgstr "Sie haben Ihre Fediverse-Follower auf ein anderes Konto umgeleitet, desh
 msgid "Your account is on hold at the moment, so nothing of yours goes out to other networks and you cannot follow anybody there. This lifts by itself once the hold ends."
 msgstr "Ihr Konto ist derzeit gesperrt, deshalb geht nichts von Ihnen an andere Netzwerke und Sie können dort niemandem folgen. Das endet von selbst, sobald die Sperre abläuft."
 
-#: lib/vutuv_web/components/ui.ex:6039
+#: lib/vutuv_web/components/ui.ex:6049
 #, elixir-autogen, elixir-format
 msgid "mastodon activitypub federation follower following follow move migrate remote account"
 msgstr "mastodon activitypub foederation federation follower folgen folge umzug migration entferntes konto"
@@ -17330,12 +17333,12 @@ msgstr ""
 "Ihr Feed zeigt die Beiträge der Mitglieder, denen Sie folgen. Folgen Sie ein "
 "paar Mitgliedern, um ihn zu füllen."
 
-#: lib/vutuv_web/components/ui.ex:276
+#: lib/vutuv_web/components/ui.ex:282
 #, elixir-autogen, elixir-format
 msgid "Add another tag"
 msgstr "Weiteren Tag hinzufügen"
 
-#: lib/vutuv_web/components/ui.ex:324
+#: lib/vutuv_web/components/ui.ex:330
 #: lib/vutuv_web/live/registration_live.ex:833
 #, elixir-autogen, elixir-format
 msgid "Remove the tag %{name}"
@@ -17462,7 +17465,7 @@ msgstr "Ihr Benutzername ist hier Ihre öffentliche Identität. Er ändert sich 
 msgid "Your username is your public identity here. It changes only once you confirm with your passkey or a valid code below."
 msgstr "Ihr Benutzername ist hier Ihre öffentliche Identität. Er ändert sich erst, wenn Sie unten mit Ihrem Passkey oder einem gültigen Code bestätigen."
 
-#: lib/vutuv_web/components/ui.ex:712
+#: lib/vutuv_web/components/ui.ex:718
 #, elixir-autogen, elixir-format
 msgid "Markdown help"
 msgstr "Markdown-Hilfe"
@@ -17697,22 +17700,22 @@ msgstr "Beitrag oder Nachricht absenden, während Sie schreiben"
 msgid "The single-key shortcuts pause while you type, and are off on phones and tablets."
 msgstr "Die Einzeltasten-Kürzel pausieren, während Sie tippen, und sind auf Telefonen und Tablets aus."
 
-#: lib/vutuv_web/views/error_html.ex:47
+#: lib/vutuv_web/views/error_html.ex:46
 #, elixir-autogen, elixir-format
 msgid "Please go back, reload the page, and send the form again."
 msgstr "Bitte gehen Sie zurück, laden Sie die Seite neu und senden Sie das Formular noch einmal."
 
-#: lib/vutuv_web/views/error_html.ex:44
+#: lib/vutuv_web/views/error_html.ex:43
 #, elixir-autogen, elixir-format
 msgid "Your browser sent a request we could not read."
 msgstr "Ihr Browser hat eine Anfrage gesendet, die wir nicht lesen konnten."
 
-#: lib/vutuv_web/views/error_html.ex:50
+#: lib/vutuv_web/views/error_html.ex:49
 #, elixir-autogen, elixir-format
 msgid "If this keeps happening, please tell us with a bug report at"
 msgstr "Wenn das wiederholt passiert, sagen Sie es uns bitte mit einer Fehlermeldung unter"
 
-#: lib/vutuv_web/views/error_html.ex:56
+#: lib/vutuv_web/views/error_html.ex:55
 #, elixir-autogen, elixir-format
 msgid "The most helpful detail in such a report is the exact time of the error. Right now it is %{time}."
 msgstr "Das hilfreichste Detail in so einer Meldung ist die genaue Uhrzeit des Fehlers. Gerade ist es %{time}."
@@ -17984,8 +17987,8 @@ msgstr "Mehr von %{name}"
 msgid "This is vutuv's copy of a post published on %{host}. It is kept while somebody here follows its author."
 msgstr "Das ist die Kopie, die vutuv von einem auf %{host} veröffentlichten Beitrag hat. Sie bleibt erhalten, solange hier jemand diesem Konto folgt."
 
-#: lib/vutuv_web/components/ui.ex:1759
-#: lib/vutuv_web/components/ui.ex:1760
+#: lib/vutuv_web/components/ui.ex:1769
+#: lib/vutuv_web/components/ui.ex:1770
 #, elixir-autogen, elixir-format
 msgid "Subscribe to this feed in your RSS reader"
 msgstr "Diesen Feed in Ihrem RSS-Reader abonnieren"
@@ -17995,7 +17998,7 @@ msgstr "Diesen Feed in Ihrem RSS-Reader abonnieren"
 msgid "Source code"
 msgstr "Quellcode"
 
-#: lib/vutuv_web/components/ui.ex:330
+#: lib/vutuv_web/components/ui.ex:336
 #, elixir-autogen, elixir-format
 msgid "At most %{max} tags. Remove one to add another."
 msgstr "Höchstens %{max} Tags. Entfernen Sie eines, um ein anderes hinzuzufügen."
@@ -18084,7 +18087,7 @@ msgstr "Für dieses Zeugnis läuft bereits eine Prüfung."
 #: lib/vutuv_web/controllers/job_reference_controller.ex:150
 #: lib/vutuv_web/templates/job_reference/manage.html.heex:18
 #: lib/vutuv_web/templates/job_reference/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:902
+#: lib/vutuv_web/templates/user/show.html.heex:909
 #, elixir-autogen, elixir-format
 msgid "Add an employment reference"
 msgstr "Arbeitszeugnis hinzufügen"
@@ -18151,7 +18154,7 @@ msgstr "Arbeitszeugnis aktualisiert."
 
 #: lib/vutuv_web/agent_docs/markdown.ex:56
 #: lib/vutuv_web/agent_docs/text.ex:50
-#: lib/vutuv_web/components/ui.ex:5856
+#: lib/vutuv_web/components/ui.ex:5866
 #: lib/vutuv_web/controllers/job_reference_controller.ex:57
 #: lib/vutuv_web/controllers/job_reference_controller.ex:95
 #: lib/vutuv_web/templates/job_reference/check.html.heex:11
@@ -18161,7 +18164,7 @@ msgstr "Arbeitszeugnis aktualisiert."
 #: lib/vutuv_web/templates/job_reference/new.html.heex:4
 #: lib/vutuv_web/templates/job_reference/show.html.heex:12
 #: lib/vutuv_web/templates/job_reference/view.html.heex:11
-#: lib/vutuv_web/templates/user/show.html.heex:899
+#: lib/vutuv_web/templates/user/show.html.heex:906
 #, elixir-autogen, elixir-format
 msgid "Employment references"
 msgstr "Arbeitszeugnisse"
@@ -18348,7 +18351,7 @@ msgstr "In der Warteschlange, Ihres ist als Nächstes dran."
 msgid "You changed the text after this review. It describes the earlier version."
 msgstr "Sie haben den Text nach dieser Prüfung geändert. Sie beschreibt die frühere Fassung."
 
-#: lib/vutuv_web/components/ui.ex:5857
+#: lib/vutuv_web/components/ui.ex:5867
 #, elixir-autogen, elixir-format
 msgid "Your Arbeitszeugnisse, private unless you publish them"
 msgstr "Ihre Arbeitszeugnisse, privat bis Sie sie veröffentlichen"
@@ -18359,7 +18362,7 @@ msgstr "Ihre Arbeitszeugnisse, privat bis Sie sie veröffentlichen"
 msgid "Zwischenzeugnis"
 msgstr "Zwischenzeugnis"
 
-#: lib/vutuv_web/components/ui.ex:5859
+#: lib/vutuv_web/components/ui.ex:5869
 #, elixir-autogen, elixir-format
 msgid "arbeitszeugnis reference letter testimonial employer evaluation review"
 msgstr "arbeitszeugnis zeugnis referenz beurteilung arbeitgeber bewertung prüfung"
@@ -18525,7 +18528,7 @@ msgid_plural "%{count} minutes"
 msgstr[0] "%{count} Minute"
 msgstr[1] "%{count} Minuten"
 
-#: lib/vutuv_web/components/ui.ex:4176
+#: lib/vutuv_web/components/ui.ex:4186
 #: lib/vutuv_web/live/reference_check_live.ex:152
 #, elixir-autogen, elixir-format
 msgid "%{count} second"
@@ -18600,7 +18603,7 @@ msgstr "Wenn die Prüfung eines Ihrer Arbeitszeugnisse fertig ist. Das dauert ei
 msgid "Your employment reference has been reviewed."
 msgstr "Ihr Arbeitszeugnis wurde geprüft."
 
-#: lib/vutuv/notifications/emailer.ex:526
+#: lib/vutuv/notifications/emailer.ex:595
 #, elixir-autogen, elixir-format
 msgid "Your reference “%{title}” has been reviewed"
 msgstr "Ihr Zeugnis „%{title}“ wurde geprüft"
@@ -18615,7 +18618,7 @@ msgstr "Datei hierher ziehen oder eine auswählen"
 msgid "PDF, JPG, PNG or WebP, up to %{limit}"
 msgstr "PDF, JPG, PNG oder WebP, bis %{limit}"
 
-#: lib/vutuv_web/components/ui.ex:5121
+#: lib/vutuv_web/components/ui.ex:5131
 #: lib/vutuv_web/live/press_kit_live.ex:528
 #: lib/vutuv_web/templates/job_reference/form_content.html.heex:173
 #, elixir-autogen, elixir-format
@@ -18677,7 +18680,7 @@ msgstr "Nur nötig, wenn Sie keine Datei zum Hochladen haben."
 msgid "Upload the PDF or the scan. We read the text out of it, and the review always reads that text, never the file itself."
 msgstr "Laden Sie das PDF oder den Scan hoch. Wir lesen den Text daraus aus, und die Prüfung liest immer diesen Text, nie die Datei selbst."
 
-#: lib/vutuv/notifications/emailer.ex:486
+#: lib/vutuv/notifications/emailer.ex:555
 #, elixir-autogen, elixir-format
 msgid "%{count} new notification on vutuv"
 msgid_plural "%{count} new notifications on vutuv"
@@ -18796,7 +18799,7 @@ msgstr "Ihr vutuv-Benutzername steht fest."
 msgid "by the lawyer Tom Braegelmann"
 msgstr "von Rechtsanwalt Tom Braegelmann"
 
-#: lib/vutuv_web/templates/user/show.html.heex:943
+#: lib/vutuv_web/templates/user/show.html.heex:950
 #, elixir-autogen, elixir-format
 msgid "Documents:"
 msgstr "Belegt:"
@@ -18897,36 +18900,36 @@ msgstr "6-stellige PIN"
 msgid "Enter the PIN from the email"
 msgstr "PIN aus der E-Mail eingeben"
 
-#: lib/vutuv_web/components/ui.ex:946
+#: lib/vutuv_web/components/ui.ex:956
 #, elixir-autogen, elixir-format
 msgid "If you have added other addresses to your vutuv account, try logging in with one of those instead."
 msgstr ""
 "Wenn Sie Ihrem vutuv-Konto weitere Adressen hinzugefügt haben, melden Sie "
 "sich stattdessen mit einer davon an."
 
-#: lib/vutuv_web/components/ui.ex:974
+#: lib/vutuv_web/components/ui.ex:984
 #, elixir-autogen, elixir-format
 msgid "Cancel registration"
 msgstr "Registrierung abbrechen"
 
-#: lib/vutuv_web/components/ui.ex:929
+#: lib/vutuv_web/components/ui.ex:939
 #, elixir-autogen, elixir-format
 msgid "PIN not arriving? Is the email address {email} correct? Have you checked your spam folder?"
 msgstr ""
 "Kommt keine PIN an? Ist die E-Mail-Adresse {email} korrekt? Haben Sie einmal "
 "in Ihren Spam-Ordner geschaut?"
 
-#: lib/vutuv/accounts/user.ex:1452
+#: lib/vutuv/accounts/user.ex:1460
 #, elixir-autogen, elixir-format
 msgid "Diverse"
 msgstr "Divers"
 
-#: lib/vutuv/accounts/user.ex:1450
+#: lib/vutuv/accounts/user.ex:1458
 #, elixir-autogen, elixir-format
 msgid "Female"
 msgstr "Weiblich"
 
-#: lib/vutuv/accounts/user.ex:1451
+#: lib/vutuv/accounts/user.ex:1459
 #, elixir-autogen, elixir-format
 msgid "Male"
 msgstr "Männlich"
@@ -18938,7 +18941,7 @@ msgstr ""
 "Anteile bezogen auf die %{answered} Mitglieder mit Angabe. %{unanswered} ohne "
 "Angabe."
 
-#: lib/vutuv_web/components/ui.ex:5827
+#: lib/vutuv_web/components/ui.ex:5837
 #, elixir-autogen, elixir-format
 msgid "avatar portrait picture image birthday gender about me"
 msgstr "avatar profilbild portrait foto bild geburtstag geburtsdatum geschlecht über mich"
@@ -18953,8 +18956,8 @@ msgstr "%{model} nachschlagen"
 msgid "We use {model}, a freely available language model. Anyone can download it and run the same review themselves, which is also why we are able to run it on our own machines at all."
 msgstr "Wir benutzen {model}, ein frei verfügbares Sprachmodell. Jeder kann es herunterladen und dieselbe Prüfung selbst laufen lassen. Genau deshalb können wir es überhaupt auf unseren eigenen Rechnern betreiben."
 
-#: lib/vutuv_web/components/ui.ex:4143
-#: lib/vutuv_web/components/ui.ex:4205
+#: lib/vutuv_web/components/ui.ex:4153
+#: lib/vutuv_web/components/ui.ex:4215
 #: lib/vutuv_web/views/settings_html.ex:64
 #, elixir-autogen, elixir-format
 msgid "%{count} day"
@@ -19036,7 +19039,7 @@ msgstr "Ebenfalls löschen"
 msgid "Always keep"
 msgstr "Immer behalten"
 
-#: lib/vutuv_web/components/ui.ex:6030
+#: lib/vutuv_web/components/ui.ex:6040
 #: lib/vutuv_web/controllers/settings_controller.ex:258
 #: lib/vutuv_web/controllers/settings_controller.ex:337
 #: lib/vutuv_web/controllers/settings_controller.ex:350
@@ -19133,7 +19136,7 @@ msgstr "Fotobeiträge behalten"
 msgid "Keep posts that did well"
 msgstr "Beiträge behalten, die gut liefen"
 
-#: lib/vutuv_web/components/ui.ex:6032
+#: lib/vutuv_web/components/ui.ex:6042
 #, elixir-autogen, elixir-format
 msgid "Let your posts age out after a time you set"
 msgstr "Ihre Beiträge nach einer selbst gewählten Zeit auslaufen lassen"
@@ -19242,7 +19245,7 @@ msgstr "Sie können vorher alles herunterladen, was Sie hier haben:"
 msgid "Your rule"
 msgstr "Ihre Regel"
 
-#: lib/vutuv_web/components/ui.ex:6034
+#: lib/vutuv_web/components/ui.ex:6044
 #, elixir-autogen, elixir-format
 msgid "delete remove erase posts age old expire automatic cleanup retention purge"
 msgstr "löschen entfernen beiträge alter alt ablaufen verfallen automatisch aufräumen aufbewahrung"
@@ -19774,7 +19777,7 @@ msgstr[1] "%{formatted} neu"
 msgid "%{name} mentioned this page."
 msgstr "%{name} hat diese Seite erwähnt."
 
-#: lib/vutuv_web/templates/user/show.html.heex:204
+#: lib/vutuv_web/templates/user/show.html.heex:211
 #, elixir-autogen, elixir-format
 msgid "%{name} follows"
 msgstr "%{name} folgt"
@@ -19784,7 +19787,7 @@ msgstr "%{name} folgt"
 msgid "Feed – %{name}"
 msgstr "Feed – %{name}"
 
-#: lib/vutuv_web/templates/user/show.html.heex:205
+#: lib/vutuv_web/templates/user/show.html.heex:212
 #, elixir-autogen, elixir-format
 msgid "Follow as %{name}"
 msgstr "Als %{name} folgen"
@@ -19890,7 +19893,7 @@ msgstr "Diese Seite folgt noch niemandem auf einem anderen Netzwerk."
 msgid "Too many attempts for now. Try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später erneut."
 
-#: lib/vutuv/notifications/emailer.ex:375
+#: lib/vutuv/notifications/emailer.ex:444
 #, elixir-autogen, elixir-format
 msgid "New message from %{sender} on vutuv"
 msgstr "Neue Nachricht von %{sender} auf vutuv"
@@ -20034,22 +20037,22 @@ msgstr "Neu registrieren"
 msgid "The PIN has expired."
 msgstr "Die PIN ist abgelaufen."
 
-#: lib/vutuv_web/components/ui.ex:1050
+#: lib/vutuv_web/components/ui.ex:1060
 #, elixir-autogen, elixir-format
 msgid "The PIN is valid for one more minute."
 msgstr "Die PIN ist noch eine Minute gültig."
 
-#: lib/vutuv_web/components/ui.ex:1052
+#: lib/vutuv_web/components/ui.ex:1062
 #, elixir-autogen, elixir-format
 msgid "The PIN is valid for one more second."
 msgstr "Die PIN ist noch eine Sekunde gültig."
 
-#: lib/vutuv_web/components/ui.ex:1051
+#: lib/vutuv_web/components/ui.ex:1061
 #, elixir-autogen, elixir-format
 msgid "The PIN is valid for {n} more minutes."
 msgstr "Die PIN ist noch {n} Minuten gültig."
 
-#: lib/vutuv_web/components/ui.ex:1053
+#: lib/vutuv_web/components/ui.ex:1063
 #, elixir-autogen, elixir-format
 msgid "The PIN is valid for {n} more seconds."
 msgstr "Die PIN ist noch {n} Sekunden gültig."
@@ -20251,7 +20254,7 @@ msgstr "Wir haben diese Adresse abgerufen:"
 msgid "What is published there right now:"
 msgstr "Was dort im Moment veröffentlicht ist:"
 
-#: lib/vutuv/notifications/emailer.ex:1230
+#: lib/vutuv/notifications/emailer.ex:1299
 #, elixir-autogen, elixir-format
 msgid "Your organization page on vutuv is verified"
 msgstr "Ihre Organisationsseite auf vutuv ist verifiziert"
@@ -20531,7 +20534,7 @@ msgid "Feed language settings reset to the site defaults."
 msgstr "Feed-Spracheinstellungen auf die Website-Vorgaben zurückgesetzt."
 
 #: lib/vutuv_web/components/post_components.ex:6346
-#: lib/vutuv_web/components/ui.ex:5941
+#: lib/vutuv_web/components/ui.ex:5951
 #: lib/vutuv_web/live/feed_languages_live.ex:65
 #: lib/vutuv_web/live/feed_languages_live.ex:200
 #: lib/vutuv_web/templates/settings/preferences.html.heex:162
@@ -20742,7 +20745,7 @@ msgstr "Damit können Sie sich von einer Mastodon-kompatiblen App aus bei diesem
 msgid "Mastodon app access changed"
 msgstr "Mastodon-App-Zugriff geändert"
 
-#: lib/vutuv_web/components/ui.ex:6068
+#: lib/vutuv_web/components/ui.ex:6078
 #, elixir-autogen, elixir-format
 msgid "Mastodon apps, connected apps and access tokens"
 msgstr "Mastodon-Apps, verbundene Apps und Zugriffstoken"
@@ -20788,7 +20791,7 @@ msgstr "Wer etwas geschrieben hat, wird weiter festgehalten, das Team kann also 
 msgid "Your account is then %{handle}."
 msgstr "Ihr Konto heißt dann %{handle}."
 
-#: lib/vutuv_web/components/ui.ex:6070
+#: lib/vutuv_web/components/ui.ex:6080
 #, elixir-autogen, elixir-format
 msgid "api token oauth developer connected third party mastodon app phone client ivory tusky ice cubes sign in"
 msgstr "api token oauth entwickler verbunden drittanbieter schnittstelle mastodon app handy telefon client ivory tusky ice cubes anmelden"
@@ -20823,7 +20826,7 @@ msgstr "Bekannte aus LinkedIn finden"
 msgid "Find your LinkedIn contacts"
 msgstr "Ihre LinkedIn-Kontakte finden"
 
-#: lib/vutuv_web/components/ui.ex:5957
+#: lib/vutuv_web/components/ui.ex:5967
 #: lib/vutuv_web/live/import_connections_live.ex:64
 #: lib/vutuv_web/templates/import/new.html.heex:37
 #, elixir-autogen, elixir-format
@@ -20931,7 +20934,7 @@ msgstr "Nach Namen suchen"
 msgid "See which of them are already on vutuv"
 msgstr "Sehen Sie, wer davon schon auf vutuv ist"
 
-#: lib/vutuv_web/components/ui.ex:5959
+#: lib/vutuv_web/components/ui.ex:5969
 #, elixir-autogen, elixir-format
 msgid "See which of your LinkedIn contacts are already on vutuv"
 msgstr "Sehen, wer aus Ihren LinkedIn-Kontakten schon auf vutuv ist"
@@ -21003,7 +21006,7 @@ msgstr "Ihre Kontakte auf vutuv"
 msgid "Your export also lists your LinkedIn contacts."
 msgstr "Ihr Export enthält auch Ihre LinkedIn-Kontakte."
 
-#: lib/vutuv_web/components/ui.ex:5961
+#: lib/vutuv_web/components/ui.ex:5971
 #, elixir-autogen, elixir-format
 msgid "linkedin contacts connections address book find people know colleagues follow zip kontakte bekannte kollegen finden"
 msgstr "linkedin kontakte verbindungen adressbuch bekannte kollegen finden folgen zip import netzwerk"
@@ -21261,7 +21264,7 @@ msgstr "Wenn etwas eintrifft, während vutuv in einem Tab offen ist, den Sie ger
 msgid "You switched browser notifications on. This browser has not been asked for permission yet."
 msgstr "Sie haben Browser-Benachrichtigungen eingeschaltet. Dieser Browser wurde noch nicht um Erlaubnis gebeten."
 
-#: lib/vutuv_web/components/ui.ex:5915
+#: lib/vutuv_web/components/ui.ex:5925
 #, elixir-autogen, elixir-format
 msgid "email mail unsubscribe newsletter bell alert quiet fewer browser desktop popup push benachrichtigung like likes limit mute"
 msgstr "e-mail email mail abbestellen abmelden newsletter glocke benachrichtigung weniger ruhe browser desktop popup push hinweis mitteilung like likes limit grenze stummschalten"
@@ -21322,43 +21325,43 @@ msgstr "Andere Mitglieder begrüßen"
 msgid "New here"
 msgstr "Neu dabei"
 
-#: lib/vutuv_web/components/ui.ex:1928
+#: lib/vutuv_web/components/ui.ex:1938
 #, elixir-autogen, elixir-format
 msgid "New public posts arrive in any feed reader. No account needed either."
 msgstr "Neue öffentliche Beiträge landen in jedem Feed-Reader. Auch dafür brauchen Sie kein Konto."
 
-#: lib/vutuv_web/components/ui.ex:1924
+#: lib/vutuv_web/components/ui.ex:1934
 #, elixir-autogen, elixir-format
 msgid "Or with an RSS reader"
 msgstr "Oder mit einem RSS-Reader"
 
-#: lib/vutuv_web/components/ui.ex:1804
-#: lib/vutuv_web/components/ui.ex:1873
+#: lib/vutuv_web/components/ui.ex:1814
+#: lib/vutuv_web/components/ui.ex:1883
 #, elixir-autogen, elixir-format
 msgid "Subscribe"
 msgstr "Abonnieren"
 
-#: lib/vutuv_web/components/ui.ex:1925
+#: lib/vutuv_web/components/ui.ex:1935
 #, elixir-autogen, elixir-format
 msgid "With an RSS reader"
 msgstr "Mit einem RSS-Reader"
 
-#: lib/vutuv_web/components/ui.ex:1885
+#: lib/vutuv_web/components/ui.ex:1895
 #, elixir-autogen, elixir-format
 msgid "Create a free account"
 msgstr "Kostenloses Konto erstellen"
 
-#: lib/vutuv_web/components/ui.ex:1900
+#: lib/vutuv_web/components/ui.ex:1910
 #, elixir-autogen, elixir-format
 msgid "No vutuv account? These ways work too:"
 msgstr "Kein vutuv-Konto? Das geht auch:"
 
-#: lib/vutuv_web/components/ui.ex:1878
+#: lib/vutuv_web/components/ui.ex:1888
 #, elixir-autogen, elixir-format
 msgid "The best way: follow %{name} here. New posts land in your feed, and you can reply and join in."
 msgstr "Der beste Weg: Folgen Sie %{name} hier. Neue Beiträge landen in Ihrem Feed, und Sie können antworten und mitreden."
 
-#: lib/vutuv_web/components/ui.ex:1876
+#: lib/vutuv_web/components/ui.ex:1886
 #, elixir-autogen, elixir-format
 msgid "With a vutuv account"
 msgstr "Mit einem vutuv-Konto"
@@ -21493,26 +21496,26 @@ msgstr "Wird in Ihrem Feed ausgeblendet."
 msgid "Shown in the language it was written in."
 msgstr "Wird in der Sprache gezeigt, in der es geschrieben wurde."
 
-#: lib/vutuv_web/components/ui.ex:5942
+#: lib/vutuv_web/components/ui.ex:5952
 #, elixir-autogen, elixir-format
 msgid "Which languages reach you, and what happens to the rest"
 msgstr "Welche Sprachen Sie erreichen und was mit dem Rest geschieht"
 
-#: lib/vutuv_web/components/ui.ex:5944
+#: lib/vutuv_web/components/ui.ex:5954
 #, elixir-autogen, elixir-format
 msgid "language translate translation german english original hide foreign rank order sprache übersetzen fremdsprache reihenfolge"
 msgstr ""
 "sprache übersetzen übersetzung deutsch englisch original ausblenden "
 "fremdsprache reihenfolge rang feed language translate"
 
-#: lib/vutuv_web/components/ui.ex:5982
+#: lib/vutuv_web/components/ui.ex:5992
 #, elixir-autogen, elixir-format
 msgid "Interface language, date format and time zone, maps, how posts are shortened"
 msgstr ""
 "Anzeigesprache, Datumsformat und Zeitzone, Karten, wie Beiträge gekürzt "
 "werden"
 
-#: lib/vutuv_web/components/ui.ex:5986
+#: lib/vutuv_web/components/ui.ex:5996
 #, elixir-autogen, elixir-format
 msgid "german english locale map font length hyphenation übersetzen sprache zeitzone timezone time zone utc datum date uhrzeit clock 24 hour datumsformat"
 msgstr ""
@@ -21621,7 +21624,7 @@ msgstr "Schnell."
 msgid "No paid premium accounts."
 msgstr "Keine bezahlten Premium-Accounts."
 
-#: lib/vutuv_web/components/ui.ex:1291
+#: lib/vutuv_web/components/ui.ex:1301
 #, elixir-autogen, elixir-format
 msgid "Being checked"
 msgstr "Wird geprüft"
@@ -21842,7 +21845,7 @@ msgstr "Mehr Ihrer %{formatted} Konten"
 msgid "Move %{card}"
 msgstr "%{card} verschieben"
 
-#: lib/vutuv_web/components/ui.ex:492
+#: lib/vutuv_web/components/ui.ex:498
 #: lib/vutuv_web/live/post_live/filter_band.ex:584
 #, elixir-autogen, elixir-format
 msgid "No account found."
@@ -22007,7 +22010,7 @@ msgstr ""
 "Ihre Organisationsseite wurde aktualisiert, aber dieses Bild konnte nicht als "
 "Logo verwendet werden. Bitte wählen Sie ein anderes."
 
-#: lib/vutuv_web/components/ui.ex:5127
+#: lib/vutuv_web/components/ui.ex:5137
 #, elixir-autogen, elixir-format
 msgid "You can upload one file at a time."
 msgid_plural "You can upload at most %{count} files at a time."
@@ -22170,12 +22173,12 @@ msgstr "Zitiert %{name}: %{url}"
 msgid "Quotes %{url}"
 msgstr "Zitiert %{url}"
 
-#: lib/vutuv_web/components/ui.ex:491
+#: lib/vutuv_web/components/ui.ex:497
 #, elixir-autogen, elixir-format
 msgid "Mention an account"
 msgstr "Ein Konto erwähnen"
 
-#: lib/vutuv_web/components/ui.ex:495
+#: lib/vutuv_web/components/ui.ex:501
 #, elixir-autogen, elixir-format
 msgid "{used} of {max} mentions"
 msgstr "{used} von {max} Erwähnungen"
@@ -22206,7 +22209,7 @@ msgstr "Bleibt das Account-Feld leer, gilt die Regel für alle; %{example} grenz
 msgid "Only these accounts (empty = all) …"
 msgstr "Nur diese Accounts (leer = alle) …"
 
-#: lib/vutuv_web/components/ui.ex:3783
+#: lib/vutuv_web/components/ui.ex:3793
 #, elixir-autogen, elixir-format
 msgid "only %{account}"
 msgstr "nur %{account}"
@@ -22224,17 +22227,17 @@ msgstr "Ausblenden"
 msgid "Post without text"
 msgstr "Beitrag ohne Text"
 
-#: lib/vutuv_web/components/ui.ex:656
+#: lib/vutuv_web/components/ui.ex:662
 #, elixir-autogen, elixir-format
 msgid "Editor view"
 msgstr "Ansicht"
 
-#: lib/vutuv_web/components/ui.ex:594
+#: lib/vutuv_web/components/ui.ex:600
 #, elixir-autogen, elixir-format
 msgid "Insert a block"
 msgstr "Block einfügen"
 
-#: lib/vutuv_web/components/ui.ex:605
+#: lib/vutuv_web/components/ui.ex:611
 #, elixir-autogen, elixir-format
 msgid "Nothing matches."
 msgstr "Nichts gefunden."
@@ -22415,7 +22418,7 @@ msgstr "Von diesem Beitrag bleibt nichts übrig."
 msgid "Replace with"
 msgstr "Ersetzen durch"
 
-#: lib/vutuv_web/components/ui.ex:5934
+#: lib/vutuv_web/components/ui.ex:5944
 #, elixir-autogen, elixir-format
 msgid "Rewrite what an account's posts say, for you alone"
 msgstr "Text in den Beiträgen eines Kontos umschreiben, nur für Sie"
@@ -22433,7 +22436,7 @@ msgstr "Regeln, die den Text der Beiträge eines Kontos umschreiben, bevor Sie i
 #: lib/vutuv_web/components/post_components.ex:1467
 #: lib/vutuv_web/components/post_components.ex:3509
 #: lib/vutuv_web/components/post_components.ex:4936
-#: lib/vutuv_web/components/ui.ex:5933
+#: lib/vutuv_web/components/ui.ex:5943
 #: lib/vutuv_web/live/post_rewrites_live.ex:76
 #: lib/vutuv_web/live/post_rewrites_live.ex:262
 #: lib/vutuv_web/live/post_rewrites_live.ex:264
@@ -22489,12 +22492,12 @@ msgstr "Ihre gespeicherten Regeln ändern diesen Beitrag von %{who} wie gezeigt.
 msgid "\\1 puts back what the first (…) group matched, \\0 the whole match."
 msgstr "\\1 setzt ein, was die erste (…)-Gruppe getroffen hat, \\0 den ganzen Treffer."
 
-#: lib/vutuv_web/components/ui.ex:5935
+#: lib/vutuv_web/components/ui.ex:5945
 #, elixir-autogen, elixir-format
 msgid "regex regular expression rewrite replace footer signature strip"
 msgstr "regex regulärer ausdruck umschreiben ersetzen fußzeile signatur entfernen suchen"
 
-#: lib/vutuv_web/components/ui.ex:6004
+#: lib/vutuv_web/components/ui.ex:6014
 #, elixir-autogen, elixir-format
 msgid "Smaller pictures and a plain composer on a slow connection"
 msgstr "Kleinere Bilder und ein einfacher Editor bei langsamer Verbindung"
@@ -22504,12 +22507,12 @@ msgstr "Kleinere Bilder und ein einfacher Editor bei langsamer Verbindung"
 msgid "That endorsement is not possible."
 msgstr "Diese Empfehlung ist nicht möglich."
 
-#: lib/vutuv_web/components/ui.ex:6006
+#: lib/vutuv_web/components/ui.ex:6016
 #, elixir-autogen, elixir-format
 msgid "bandwidth slow internet mobile data saving saver volume metered compression pictures images screenshots editor langsam daten sparen datensparmodus volumen schmalband komprimierung bilder"
 msgstr "bandbreite langsam internet mobil daten sparen datensparmodus volumen schmalband komprimierung bilder fotos screenshots editor bandwidth slow data saving"
 
-#: lib/vutuv_web/components/ui.ex:5978
+#: lib/vutuv_web/components/ui.ex:5988
 #, elixir-autogen, elixir-format
 msgid "Appearance"
 msgstr "Darstellung"
@@ -22639,7 +22642,7 @@ msgstr "Sie können jetzt veröffentlichen: Der Beitrag erscheint, sobald das Vi
 msgid "Less"
 msgstr "Weniger"
 
-#: lib/vutuv_web/components/ui.ex:1494
+#: lib/vutuv_web/components/ui.ex:1504
 #, elixir-autogen, elixir-format
 msgid "Standard quality. Load this picture in HD."
 msgstr "Standardqualität. Dieses Bild in HD laden."
@@ -22888,7 +22891,7 @@ msgstr "Ein Fediverse-Konto, das hier mehreren Profilen folgt, zählt trotzdem a
 msgid "Accounts whose posts stay out of your feed, and accounts whose reposts do. This list is yours alone: it is never shared and nobody is told they are on it."
 msgstr "Konten, deren Beiträge nicht in Ihrem Feed erscheinen, und Konten, deren Reposts Sie ausgeblendet haben. Diese Liste gehört Ihnen allein: sie wird nie geteilt, und niemand erfährt, dass er darauf steht."
 
-#: lib/vutuv_web/components/ui.ex:5927
+#: lib/vutuv_web/components/ui.ex:5937
 #, elixir-autogen, elixir-format
 msgid "Accounts you have silenced, and whose reposts you hide"
 msgstr "Konten, die Sie stummgeschaltet haben, und deren Reposts Sie ausblenden"
@@ -22914,7 +22917,7 @@ msgstr "Suchen Sie stattdessen nach Wörtern, Wendungen oder Tags?"
 msgid "Mute everything"
 msgstr "Ganz stummschalten"
 
-#: lib/vutuv_web/components/ui.ex:5926
+#: lib/vutuv_web/components/ui.ex:5936
 #: lib/vutuv_web/controllers/settings_controller.ex:716
 #: lib/vutuv_web/templates/settings/mutes.html.heex:1
 #: lib/vutuv_web/templates/settings/mutes.html.heex:3
@@ -22958,7 +22961,7 @@ msgstr "Sie haben noch niemanden stummgeschaltet."
 msgid "You mute an account where you meet it: the ⋯ menu on any of its posts, or its own page. Muting works whether or not you follow them."
 msgstr "Stummschalten können Sie ein Konto dort, wo Sie ihm begegnen: im ⋯-Menü eines seiner Beiträge oder auf seiner eigenen Seite. Das geht auch bei Konten, denen Sie nicht folgen."
 
-#: lib/vutuv_web/components/ui.ex:5929
+#: lib/vutuv_web/components/ui.ex:5939
 #, elixir-autogen, elixir-format
 msgid "mute unmute hide account reposts boosts feed stumm stummschalten ausblenden konto"
 msgstr "stumm stummschalten stummschaltung ausblenden verbergen konto account reposts boosts feed"
@@ -23058,7 +23061,7 @@ msgstr "Die Länge Ihres Feeds folgt wieder der Voreinstellung."
 msgid "Feed settings saved."
 msgstr "Feed-Einstellungen gespeichert."
 
-#: lib/vutuv_web/components/ui.ex:5997
+#: lib/vutuv_web/components/ui.ex:6007
 #, elixir-autogen, elixir-format
 msgid "How many load at once, and how many “Load more” adds"
 msgstr "Wie viele auf einmal geladen werden und wie viele „Mehr laden“ ergänzt"
@@ -23068,7 +23071,7 @@ msgstr "Wie viele auf einmal geladen werden und wie viele „Mehr laden“ ergä
 msgid "How many posts your feed shows before the “Load more” button, and how many that button adds. More posts mean a longer wait for the page."
 msgstr "Wie viele Beiträge Ihr Feed vor dem Knopf „Mehr laden“ zeigt und wie viele dieser Knopf ergänzt. Mehr Beiträge bedeuten eine längere Wartezeit auf die Seite."
 
-#: lib/vutuv_web/components/ui.ex:5996
+#: lib/vutuv_web/components/ui.ex:6006
 #: lib/vutuv_web/controllers/settings_controller.ex:989
 #: lib/vutuv_web/templates/settings/feed.html.heex:12
 #, elixir-autogen, elixir-format
@@ -23091,7 +23094,7 @@ msgstr "Beiträge pro Seite"
 msgid "You can change this under the feed itself as well, right below the “Load more” button."
 msgstr "Sie können das auch direkt im Feed ändern, gleich unter „Mehr laden“."
 
-#: lib/vutuv_web/components/ui.ex:5999
+#: lib/vutuv_web/components/ui.ex:6009
 #, elixir-autogen, elixir-format
 msgid "feed length page size posts number amount load more scroll paging seite länge anzahl beiträge nachladen mehr laden umfang"
 msgstr "feed länge seitengröße beiträge anzahl menge mehr laden scrollen blättern seite umfang page size posts number load more"
@@ -23154,17 +23157,17 @@ msgstr "dieses Wort"
 msgid "only %{server}"
 msgstr "nur %{server}"
 
-#: lib/vutuv_web/views/error_html.ex:293
+#: lib/vutuv_web/views/error_html.ex:303
 #, elixir-autogen, elixir-format
 msgid "%{host} cannot be reached"
 msgstr "%{host} ist nicht erreichbar"
 
-#: lib/vutuv_web/views/error_html.ex:296
+#: lib/vutuv_web/views/error_html.ex:306
 #, elixir-autogen, elixir-format
 msgid "Error %{code} on %{host}, %{time}"
 msgstr "Fehler %{code} auf %{host}, %{time}"
 
-#: lib/vutuv_web/views/error_html.ex:285
+#: lib/vutuv_web/views/error_html.ex:295
 #, elixir-autogen, elixir-format
 msgid "Please quote the error code %{code} and the time %{time}."
 msgstr "Nennen Sie dabei bitte den Fehlercode %{code} und die Uhrzeit %{time}."
@@ -23174,29 +23177,29 @@ msgstr "Nennen Sie dabei bitte den Fehlercode %{code} und die Uhrzeit %{time}."
 msgid "This page could not be loaded. Whether that is your connection or our server cannot be told from here. Please try again in a few minutes."
 msgstr "Diese Seite konnte nicht geladen werden. Ob das an Ihrer Verbindung liegt oder an unserem Server, lässt sich von hier aus nicht sagen. Bitte versuchen Sie es in ein paar Minuten noch einmal."
 
-#: lib/vutuv_web/views/error_html.ex:278
+#: lib/vutuv_web/views/error_html.ex:288
 #, elixir-autogen, elixir-format
 msgid "If it takes longer, please write to:"
 msgstr "Dauert es länger, schreiben Sie bitte an:"
 
-#: lib/vutuv_web/views/error_html.ex:127
+#: lib/vutuv_web/views/error_html.ex:126
 #, elixir-autogen, elixir-format
 msgid "Installing a new version takes up to one minute."
 msgid_plural "Installing a new version takes up to %{count} minutes."
 msgstr[0] "Eine neue Version einzuspielen dauert bis zu einer Minute."
 msgstr[1] "Eine neue Version einzuspielen dauert bis zu %{count} Minuten."
 
-#: lib/vutuv_web/views/error_html.ex:122
+#: lib/vutuv_web/views/error_html.ex:121
 #, elixir-autogen, elixir-format
 msgid "That is either a fault in the software or a new version being installed. Either way the site is away only briefly."
 msgstr "Das ist entweder ein Fehler in der Software oder eine neue Version, die gerade eingespielt wird. In beiden Fällen ist die Website nur kurz weg."
 
-#: lib/vutuv_web/views/error_html.ex:120
+#: lib/vutuv_web/views/error_html.ex:119
 #, elixir-autogen, elixir-format
 msgid "This site is offline right now."
 msgstr "Diese Website ist gerade offline."
 
-#: lib/vutuv_web/views/error_html.ex:81
+#: lib/vutuv_web/views/error_html.ex:80
 #, elixir-autogen, elixir-format
 msgid "The site itself is running, this address just is not one of ours. The link is probably old, or it carries a typo."
 msgstr "Die Website läuft, nur diese Adresse gibt es hier nicht. Wahrscheinlich ist der Link alt oder enthält einen Tippfehler."
@@ -23327,12 +23330,12 @@ msgstr "Weder Ihr Profilbild noch Ihr Titelbild wurde ersetzt: Eine Meldung dazu
 msgid "Profile picture"
 msgstr "Profilbild"
 
-#: lib/vutuv_web/templates/user/show.html.heex:286
+#: lib/vutuv_web/templates/user/show.html.heex:293
 #, elixir-autogen, elixir-format
 msgid "Report the cover photo"
 msgstr "Titelbild melden"
 
-#: lib/vutuv_web/templates/user/show.html.heex:279
+#: lib/vutuv_web/templates/user/show.html.heex:286
 #, elixir-autogen, elixir-format
 msgid "Report the profile picture"
 msgstr "Profilbild melden"
@@ -23467,7 +23470,7 @@ msgstr "Ich versichere nach bestem Wissen, dass meine Angaben zutreffen und dass
 msgid "Is content published here yours, or does it break the law? You can tell us without an account."
 msgstr "Gehört ein hier veröffentlichter Inhalt Ihnen, oder verstößt er gegen das Gesetz? Sie können uns das ohne Konto mitteilen."
 
-#: lib/vutuv/notifications/emailer.ex:1586
+#: lib/vutuv/notifications/emailer.ex:1655
 #, elixir-autogen, elixir-format
 msgid "Moderation: something was reported"
 msgstr "Moderation: Ein Inhalt wurde gemeldet"
@@ -23492,7 +23495,7 @@ msgstr "Unsere Admins sehen Ihren Namen und Ihre Adresse, um sich bei Ihnen meld
 msgid "Outside reporter confirmed their address"
 msgstr "Externer Melder hat seine Adresse bestätigt"
 
-#: lib/vutuv/notifications/emailer.ex:1502
+#: lib/vutuv/notifications/emailer.ex:1571
 #: lib/vutuv_web/templates/public_report/sent.html.heex:4
 #, elixir-autogen, elixir-format
 msgid "Please confirm your report"
@@ -23682,7 +23685,7 @@ msgstr "Ein Mensch hat Ihre Meldung gelesen und ihr stattgegeben. Danke dafür."
 msgid "Report decision"
 msgstr "Entscheidung über Ihre Meldung"
 
-#: lib/vutuv/notifications/emailer.ex:1384
+#: lib/vutuv/notifications/emailer.ex:1453
 #, elixir-autogen, elixir-format
 msgid "The content you reported was deleted"
 msgstr "Der von Ihnen gemeldete Inhalt wurde gelöscht"
@@ -23697,12 +23700,12 @@ msgstr "Der von Ihnen gemeldete Inhalt wurde gelöscht; der Fall ist abgeschloss
 msgid "The owner revised the content you reported; it is visible again."
 msgstr "Der Besitzer hat den von Ihnen gemeldeten Inhalt überarbeitet; er ist wieder sichtbar."
 
-#: lib/vutuv/notifications/emailer.ex:1387
+#: lib/vutuv/notifications/emailer.ex:1456
 #, elixir-autogen, elixir-format
 msgid "Your report was not upheld"
 msgstr "Wir konnten Ihrer Meldung nicht stattgeben"
 
-#: lib/vutuv/notifications/emailer.ex:1386
+#: lib/vutuv/notifications/emailer.ex:1455
 #, elixir-autogen, elixir-format
 msgid "Your report was upheld"
 msgstr "Wir haben Ihrer Meldung stattgegeben"
@@ -23862,7 +23865,7 @@ msgstr "das Meldeformular"
 msgid "“%{note}”"
 msgstr "„%{note}“"
 
-#: lib/vutuv_web/components/ui.ex:2028
+#: lib/vutuv_web/components/ui.ex:2038
 #, elixir-autogen, elixir-format
 msgid "Show the CV larger"
 msgstr "Lebenslauf vergrößern"
@@ -23939,7 +23942,7 @@ msgstr "Bildnachweis"
 msgid "Dark"
 msgstr "Dunkel"
 
-#: lib/vutuv_web/components/ui.ex:5838
+#: lib/vutuv_web/components/ui.ex:5848
 #, elixir-autogen, elixir-format
 msgid "Files a journalist may download and print"
 msgstr "Dateien, die eine Redaktion herunterladen und drucken darf"
@@ -24086,7 +24089,7 @@ msgstr "Ihr Logo als Datei, eine Kachel je Variante. Eine Druckerei fragt nach e
 msgid "Ready-made buttons and badges"
 msgstr "Fertige Buttons und Badges"
 
-#: lib/vutuv_web/components/ui.ex:3849
+#: lib/vutuv_web/components/ui.ex:3859
 #, elixir-autogen, elixir-format
 msgid "%{count} byte"
 msgid_plural "%{count} bytes"
@@ -24156,24 +24159,24 @@ msgid "What a journalist writing about this page may download: photos in print q
 msgstr "Was eine Redaktion, die über diese Seite schreibt, herunterladen darf: Fotos in Druckqualität und das Logo als Datei. Alles hier ist öffentlich und zur redaktionellen Nutzung frei, solange der Bildnachweis genannt wird."
 
 #: lib/vutuv_web/components/press_kit_components.ex:607
-#: lib/vutuv_web/components/ui.ex:3466
+#: lib/vutuv_web/components/ui.ex:3476
 #, elixir-autogen, elixir-format
 msgid "Report this picture"
 msgstr "Dieses Bild melden"
 
-#: lib/vutuv_web/components/ui.ex:4206
+#: lib/vutuv_web/components/ui.ex:4216
 #, elixir-autogen, elixir-format
 msgid "%{count} d %{hours} h"
 msgid_plural "%{count} d %{hours} h"
 msgstr[0] "%{count} Tag %{hours} Std."
 msgstr[1] "%{count} Tage %{hours} Std."
 
-#: lib/vutuv_web/components/ui.ex:4170
+#: lib/vutuv_web/components/ui.ex:4180
 #, elixir-autogen, elixir-format
 msgid "%{count} ms"
 msgstr "%{count} ms"
 
-#: lib/vutuv_web/components/ui.ex:4186
+#: lib/vutuv_web/components/ui.ex:4196
 #, elixir-autogen, elixir-format
 msgid "%{minutes} min %{seconds} s"
 msgstr "%{minutes} Min. %{seconds} Sek."
@@ -24269,7 +24272,7 @@ msgstr "Das ganze Media Kit"
 #: lib/vutuv_web/agent_docs/text.ex:264
 #: lib/vutuv_web/components/organization_components.ex:262
 #: lib/vutuv_web/components/press_kit_components.ex:100
-#: lib/vutuv_web/components/ui.ex:5837
+#: lib/vutuv_web/components/ui.ex:5847
 #: lib/vutuv_web/live/organization_live/show.ex:168
 #: lib/vutuv_web/live/press_kit_live.ex:136
 #: lib/vutuv_web/views/press_kit_html.ex:28
@@ -24304,7 +24307,7 @@ msgstr "Media Kit einrichten"
 msgid "You cannot add a picture to this Media Kit."
 msgstr "Sie können diesem Media Kit kein Bild hinzufügen."
 
-#: lib/vutuv_web/components/ui.ex:5840
+#: lib/vutuv_web/components/ui.ex:5850
 #, elixir-autogen, elixir-format
 msgid "press kit media journalist photographer download original print logo svg credit copyright presse pressefotos pressemappe medienkit mediakit fotos logo herunterladen bildnachweis"
 msgstr "media kit medienkit mediakit pressemappe presse medien redaktion journalist fotograf download original druck logo svg bildnachweis urheberrecht pressefotos herunterladen press kit"
@@ -24315,7 +24318,7 @@ msgstr "media kit medienkit mediakit pressemappe presse medien redaktion journal
 msgid "Copy link to post"
 msgstr "Link zum Beitrag kopieren"
 
-#: lib/vutuv_web/components/ui.ex:2202
+#: lib/vutuv_web/components/ui.ex:2212
 #, elixir-autogen, elixir-format
 msgid "Link copied"
 msgstr "Link kopiert"
@@ -24905,7 +24908,7 @@ msgstr "Ein Inhalt von %{page} wurde nach einer Meldung verborgen. Im Fall steht
 msgid "Content on %{page} was reported"
 msgstr "Ein Inhalt von %{page} wurde gemeldet"
 
-#: lib/vutuv/notifications/emailer.ex:1301
+#: lib/vutuv/notifications/emailer.ex:1370
 #, elixir-autogen, elixir-format
 msgid "Content on %{page} was reported and is hidden"
 msgstr "Ein Inhalt von %{page} wurde gemeldet und ist verborgen"
@@ -25109,14 +25112,14 @@ msgstr "An diesem Beitrag beteiligte Server"
 
 #: lib/vutuv_web/components/post_components.ex:4820
 #: lib/vutuv_web/components/post_components.ex:4884
-#: lib/vutuv_web/controllers/post_controller.ex:51
-#: lib/vutuv_web/controllers/post_controller.ex:52
+#: lib/vutuv_web/controllers/post_controller.ex:55
+#: lib/vutuv_web/controllers/post_controller.ex:56
 #: lib/vutuv_web/templates/post/analytics.html.heex:5
 #, elixir-autogen, elixir-format
 msgid "Reach analysis"
 msgstr "Reichweitenanalyse"
 
-#: lib/vutuv_web/controllers/post_controller.ex:54
+#: lib/vutuv_web/controllers/post_controller.ex:58
 #, elixir-autogen, elixir-format
 msgid "See the known readership, visible responses and network reach of this public post."
 msgstr "Bekannte Leser, sichtbare Reaktionen und die Reichweite dieses öffentlichen Beitrags."
@@ -25438,7 +25441,7 @@ msgstr "Ein Wort aus der Notiz, ein Name oder ein Handle"
 #: lib/vutuv_web/components/personal_note_components.ex:361
 #: lib/vutuv_web/live/fediverse_account_live.ex:473
 #: lib/vutuv_web/live/organization_live/show.ex:707
-#: lib/vutuv_web/templates/user/show.html.heex:260
+#: lib/vutuv_web/templates/user/show.html.heex:267
 #, elixir-autogen, elixir-format
 msgid "Add a personal note"
 msgstr "Persönliche Notiz hinzufügen"
@@ -25592,7 +25595,7 @@ msgstr[1] "Sie können bis zu %{formatted} weitere Server auswählen. Um einen a
 msgid "vutuv is always on. Every other server brings the posts on #%{tag} that it sees in the fediverse."
 msgstr "vutuv ist immer dabei. Jeder weitere Server liefert die Beiträge zu #%{tag}, die er im Fediverse sieht."
 
-#: lib/vutuv/notifications/emailer.ex:984
+#: lib/vutuv/notifications/emailer.ex:1053
 #: lib/vutuv_web/views/ad_html.ex:129
 #: lib/vutuv_web/views/ad_html.ex:144
 #, elixir-autogen, elixir-format
@@ -25637,7 +25640,7 @@ msgid_plural "%{formatted} matches"
 msgstr[0] "%{formatted} Treffer"
 msgstr[1] "%{formatted} Treffer"
 
-#: lib/vutuv/notifications/emailer.ex:972
+#: lib/vutuv/notifications/emailer.ex:1041
 #: lib/vutuv_web/views/ad_html.ex:115
 #, elixir-autogen, elixir-format
 msgid "%{from} to %{to}"
@@ -25965,6 +25968,7 @@ msgstr "Bitte beginnen Sie die Adresse mit https:// oder http://"
 msgid "Reason"
 msgstr "Grund"
 
+#: lib/vutuv_web/live/admin/user_live.ex:437
 #: lib/vutuv_web/views/admin/ad_html.ex:99
 #, elixir-autogen, elixir-format
 msgid "Reject"
@@ -26117,12 +26121,12 @@ msgstr "Messe, Oktober"
 msgid "Valid until"
 msgstr "Gültig bis"
 
-#: lib/vutuv/notifications/emailer.ex:930
+#: lib/vutuv/notifications/emailer.ex:999
 #, elixir-autogen, elixir-format
 msgid "We cannot run your ad for %{day}"
 msgstr "Wir können Ihre Anzeige für den %{day} nicht schalten"
 
-#: lib/vutuv/notifications/emailer.ex:931
+#: lib/vutuv/notifications/emailer.ex:1000
 #, elixir-autogen, elixir-format
 msgid "We cannot run your ad for %{period}"
 msgstr "Wir können Ihre Anzeige für %{period} nicht schalten"
@@ -26214,17 +26218,17 @@ msgstr "Sie sehen höchstens eine Anzeige pro Stunde und für den Rest des Tages
 msgid "Your ad"
 msgstr "Ihre Anzeige"
 
-#: lib/vutuv/notifications/emailer.ex:922
+#: lib/vutuv/notifications/emailer.ex:991
 #, elixir-autogen, elixir-format
 msgid "Your ad for %{day} is approved"
 msgstr "Ihre Anzeige für den %{day} ist freigeschaltet"
 
-#: lib/vutuv/notifications/emailer.ex:914
+#: lib/vutuv/notifications/emailer.ex:983
 #, elixir-autogen, elixir-format
 msgid "Your ad for %{day} is booked"
 msgstr "Ihre Anzeige für den %{day} ist gebucht"
 
-#: lib/vutuv/notifications/emailer.ex:938
+#: lib/vutuv/notifications/emailer.ex:1007
 #, elixir-autogen, elixir-format
 msgid "Your ad for %{day} is cancelled"
 msgstr "Ihre Anzeige für den %{day} ist storniert"
@@ -26239,17 +26243,17 @@ msgstr "Ihre Anzeige für den %{day} ist storniert, und der Tag ist wieder frei.
 msgid "Your ad for %{day} is off the site. The invoice stands."
 msgstr "Ihre Anzeige für den %{day} ist heruntergenommen. Die Rechnung bleibt bestehen."
 
-#: lib/vutuv/notifications/emailer.ex:923
+#: lib/vutuv/notifications/emailer.ex:992
 #, elixir-autogen, elixir-format
 msgid "Your ad for %{period} is approved"
 msgstr "Ihre Anzeige für %{period} ist freigeschaltet"
 
-#: lib/vutuv/notifications/emailer.ex:915
+#: lib/vutuv/notifications/emailer.ex:984
 #, elixir-autogen, elixir-format
 msgid "Your ad for %{period} is booked"
 msgstr "Ihre Anzeige für %{period} ist gebucht"
 
-#: lib/vutuv/notifications/emailer.ex:939
+#: lib/vutuv/notifications/emailer.ex:1008
 #, elixir-autogen, elixir-format
 msgid "Your ad for %{period} is cancelled"
 msgstr "Ihre Anzeige für %{period} ist storniert"
@@ -26723,22 +26727,22 @@ msgstr "nur Personen, die dort arbeiten oder gearbeitet haben, kombinierbar: mü
 msgid "school:tum"
 msgstr "schule:tum"
 
-#: lib/vutuv_web/components/ui.ex:4001
+#: lib/vutuv_web/components/ui.ex:4011
 #, elixir-autogen, elixir-format
 msgid "%{rating} out of 5 stars"
 msgstr "%{rating} von 5 Sternen"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1719
+#: lib/vutuv_web/templates/user/show.html.heex:1726
 #, elixir-autogen, elixir-format
 msgid "All reviews on %{host}"
 msgstr "Alle Rezensionen auf %{host}"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1646
+#: lib/vutuv_web/templates/user/show.html.heex:1653
 #, elixir-autogen, elixir-format
 msgid "Book reviews"
 msgstr "Buchrezensionen"
 
-#: lib/vutuv_web/templates/user/show.html.heex:1649
+#: lib/vutuv_web/templates/user/show.html.heex:1656
 #, elixir-autogen, elixir-format
 msgid "via BookWyrm"
 msgstr "über BookWyrm"
@@ -26768,12 +26772,12 @@ msgstr "Wenn Sie zu einem Beitrag gar nichts mehr hören möchten, weder Likes n
 msgid "Unmute notifications"
 msgstr "Mitteilungen wieder einschalten"
 
-#: lib/vutuv_web/controllers/post_controller.ex:374
+#: lib/vutuv_web/controllers/post_controller.ex:378
 #, elixir-autogen, elixir-format
 msgid "You will be notified about this post again."
 msgstr "Sie erhalten wieder Mitteilungen zu diesem Beitrag."
 
-#: lib/vutuv_web/controllers/post_controller.ex:365
+#: lib/vutuv_web/controllers/post_controller.ex:369
 #, elixir-autogen, elixir-format
 msgid "You will no longer be notified about this post."
 msgstr "Sie erhalten keine Mitteilungen mehr zu diesem Beitrag."
@@ -27237,20 +27241,20 @@ msgstr "teilt"
 msgid "vutuv is a service provided by %{operator}."
 msgstr "vutuv ist ein Dienst von %{operator}."
 
-#: lib/vutuv_web/components/ui.ex:315
-#: lib/vutuv_web/components/ui.ex:317
+#: lib/vutuv_web/components/ui.ex:321
+#: lib/vutuv_web/components/ui.ex:323
 #, elixir-autogen, elixir-format
 msgid "%{formatted} member"
 msgid_plural "%{formatted} members"
 msgstr[0] "%{formatted} Mitglied"
 msgstr[1] "%{formatted} Mitglieder"
 
-#: lib/vutuv_web/components/ui.ex:311
+#: lib/vutuv_web/components/ui.ex:317
 #, elixir-autogen, elixir-format
 msgid "Add “%{name}” as a new tag"
 msgstr "„%{name}“ als neues Tag"
 
-#: lib/vutuv_web/components/ui.ex:312
+#: lib/vutuv_web/components/ui.ex:318
 #, elixir-autogen, elixir-format
 msgid "Already added"
 msgstr "Schon hinzugefügt"
@@ -27261,7 +27265,7 @@ msgstr "Schon hinzugefügt"
 msgid "Press Enter after each tag. A tag may be several words long, like Ruby on Rails."
 msgstr "Drücken Sie nach jedem Tag Enter. Ein Tag darf aus mehreren Wörtern bestehen, zum Beispiel Ruby on Rails."
 
-#: lib/vutuv_web/components/ui.ex:313
+#: lib/vutuv_web/components/ui.ex:319
 #, elixir-autogen, elixir-format
 msgid "also “%{name}”"
 msgstr "auch „%{name}“"
@@ -27482,7 +27486,7 @@ msgstr "Dieser Server hat bei der letzten Messung nicht geantwortet."
 msgid "Up and running"
 msgstr "Läuft"
 
-#: lib/vutuv_web/components/ui.ex:6012
+#: lib/vutuv_web/components/ui.ex:6022
 #: lib/vutuv_web/controllers/settings_controller.ex:961
 #: lib/vutuv_web/templates/settings/beta.html.heex:5
 #, elixir-autogen, elixir-format
@@ -27509,12 +27513,12 @@ msgstr "Gerade gibt es keine Beta-Funktionen."
 msgid "Try it before everybody else"
 msgstr "Vor allen anderen ausprobieren"
 
-#: lib/vutuv_web/components/ui.ex:6013
+#: lib/vutuv_web/components/ui.ex:6023
 #, elixir-autogen, elixir-format
 msgid "Try new features before everybody gets them"
 msgstr "Neue Funktionen ausprobieren, bevor alle sie bekommen"
 
-#: lib/vutuv_web/components/ui.ex:6015
+#: lib/vutuv_web/components/ui.ex:6025
 #, elixir-autogen, elixir-format
 msgid "beta preview experimental test new feature labs ausprobieren neu testen"
 msgstr "beta vorschau experimentell test neue funktion labs ausprobieren neu testen preview experimental"
@@ -27676,7 +27680,7 @@ msgstr[1] "%{count} Publikationen"
 
 #: lib/vutuv_web/templates/publication/manage.html.heex:9
 #: lib/vutuv_web/templates/publication/new.html.heex:5
-#: lib/vutuv_web/templates/user/show.html.heex:858
+#: lib/vutuv_web/templates/user/show.html.heex:865
 #, elixir-autogen, elixir-format
 msgid "Add a publication"
 msgstr "Publikation hinzufügen"
@@ -27702,33 +27706,33 @@ msgstr "Publikation bearbeiten"
 msgid "Manage the publications on your vutuv profile."
 msgstr "Verwalten Sie die Publikationen auf Ihrem vutuv-Profil."
 
-#: lib/vutuv_web/components/ui.ex:5869
+#: lib/vutuv_web/components/ui.ex:5879
 #, elixir-autogen, elixir-format
 msgid "Papers, books and articles you wrote"
 msgstr "Aufsätze, Bücher und Artikel, die Sie geschrieben haben"
 
-#: lib/vutuv_web/controllers/publication_controller.ex:176
+#: lib/vutuv_web/controllers/publication_controller.ex:181
 #, elixir-autogen, elixir-format
 msgid "Publication added successfully."
 msgstr "Publikation erfolgreich hinzugefügt."
 
-#: lib/vutuv_web/controllers/publication_controller.ex:218
+#: lib/vutuv_web/controllers/publication_controller.ex:223
 #, elixir-autogen, elixir-format
 msgid "Publication deleted successfully."
 msgstr "Publikation erfolgreich gelöscht."
 
-#: lib/vutuv_web/controllers/publication_controller.ex:209
+#: lib/vutuv_web/controllers/publication_controller.ex:214
 #, elixir-autogen, elixir-format
 msgid "Publication updated successfully."
 msgstr "Publikation erfolgreich aktualisiert."
 
 #: lib/vutuv_web/agent_docs/markdown.ex:64
 #: lib/vutuv_web/agent_docs/text.ex:58
-#: lib/vutuv_web/components/ui.ex:5868
+#: lib/vutuv_web/components/ui.ex:5878
 #: lib/vutuv_web/controllers/publication_controller.ex:41
 #: lib/vutuv_web/controllers/publication_controller.ex:59
 #: lib/vutuv_web/cv/docx.ex:203
-#: lib/vutuv_web/cv/html.ex:204
+#: lib/vutuv_web/cv/html.ex:203
 #: lib/vutuv_web/cv/latex.ex:162
 #: lib/vutuv_web/cv/odt.ex:173
 #: lib/vutuv_web/live/cv_live.ex:421
@@ -27738,7 +27742,7 @@ msgstr "Publikation erfolgreich aktualisiert."
 #: lib/vutuv_web/templates/publication/new.html.heex:4
 #: lib/vutuv_web/templates/publication/orcid_import.html.heex:36
 #: lib/vutuv_web/templates/publication/show.html.heex:6
-#: lib/vutuv_web/templates/user/show.html.heex:855
+#: lib/vutuv_web/templates/user/show.html.heex:862
 #: lib/vutuv_web/views/import_html.ex:73
 #, elixir-autogen, elixir-format
 msgid "Publications"
@@ -27776,12 +27780,12 @@ msgstr "Zeitschrift, Konferenz, Buch oder Verlag, z. B. Nature 612"
 msgid "added a new publication to their CV: %{entry}"
 msgstr "hat eine neue Publikation im Lebenslauf: %{entry}"
 
-#: lib/vutuv_web/components/ui.ex:5871
+#: lib/vutuv_web/components/ui.ex:5881
 #, elixir-autogen, elixir-format
 msgid "publication paper article book chapter journal doi research author veröffentlichung"
 msgstr "publikation veröffentlichung aufsatz artikel buch kapitel zeitschrift doi forschung autor paper"
 
-#: lib/vutuv_web/controllers/publication_controller.ex:133
+#: lib/vutuv_web/controllers/publication_controller.ex:138
 #, elixir-autogen, elixir-format
 msgid "%{count} publication imported from ORCID."
 msgid_plural "%{count} publications imported from ORCID."
@@ -27793,7 +27797,7 @@ msgstr[1] "%{count} Publikationen aus ORCID importiert."
 msgid "Add your ORCID iD"
 msgstr "ORCID iD hinzufügen"
 
-#: lib/vutuv_web/controllers/publication_controller.ex:79
+#: lib/vutuv_web/controllers/publication_controller.ex:81
 #, elixir-autogen, elixir-format
 msgid "Add your ORCID iD to your profile first, then import from it."
 msgstr "Tragen Sie zuerst Ihre ORCID iD in Ihr Profil ein, dann können Sie daraus importieren."
@@ -27820,7 +27824,7 @@ msgstr "Konferenzbeitrag"
 msgid "Import from ORCID"
 msgstr "Aus ORCID importieren"
 
-#: lib/vutuv_web/controllers/publication_controller.ex:84
+#: lib/vutuv_web/controllers/publication_controller.ex:87
 #, elixir-autogen, elixir-format
 msgid "Importing from ORCID is disabled on this installation."
 msgstr "Der Import aus ORCID ist auf dieser Installation abgeschaltet."
@@ -27830,17 +27834,17 @@ msgstr "Der Import aus ORCID ist auf dieser Installation abgeschaltet."
 msgid "Journal article"
 msgstr "Zeitschriftenartikel"
 
-#: lib/vutuv_web/controllers/publication_controller.ex:130
+#: lib/vutuv_web/controllers/publication_controller.ex:135
 #, elixir-autogen, elixir-format
 msgid "Nothing new to import: every selected publication was already on your profile."
 msgstr "Nichts Neues zu importieren: Jede ausgewählte Publikation war schon auf Ihrem Profil."
 
-#: lib/vutuv_web/controllers/publication_controller.ex:97
+#: lib/vutuv_web/controllers/publication_controller.ex:102
 #, elixir-autogen, elixir-format
 msgid "ORCID did not answer. Please try again in a moment."
 msgstr "ORCID hat nicht geantwortet. Bitte versuchen Sie es gleich noch einmal."
 
-#: lib/vutuv_web/controllers/publication_controller.ex:91
+#: lib/vutuv_web/controllers/publication_controller.ex:94
 #, elixir-autogen, elixir-format
 msgid "ORCID knows no public record under this iD. Please check the iD on your profile."
 msgstr "ORCID kennt keinen öffentlichen Datensatz unter dieser iD. Bitte prüfen Sie die iD in Ihrem Profil."
@@ -27894,3 +27898,106 @@ msgstr "Ihr öffentlicher ORCID-Datensatz listet noch keine Arbeiten auf."
 #, elixir-autogen, elixir-format
 msgid "Technical report"
 msgstr "Technischer Bericht"
+
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:17
+#, elixir-autogen, elixir-format
+msgid "Admission & privacy"
+msgstr ""
+
+#: lib/vutuv_web/live/admin/user_live.ex:421
+#, elixir-autogen, elixir-format
+msgid "Approve this registration? The member's profile becomes visible and they are emailed."
+msgstr ""
+
+#: lib/vutuv_web/live/admin/member_badges.ex:22
+#: lib/vutuv_web/live/admin/user_live.ex:311
+#, elixir-autogen, elixir-format, fuzzy
+msgid "Awaiting approval"
+msgstr "Wartet auf Freischaltung"
+
+#: lib/vutuv_web/live/admin/user_live.ex:125
+#, elixir-autogen, elixir-format
+msgid "Could not approve this registration."
+msgstr ""
+
+#: lib/vutuv_web/live/admin/user_live.ex:147
+#, elixir-autogen, elixir-format
+msgid "Could not reject this registration."
+msgstr ""
+
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:52
+#, elixir-autogen, elixir-format
+msgid "Hide profiles from visitors who are not logged in"
+msgstr ""
+
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "How this vutuv installation admits members and what its pages show to visitors who are not logged in. Changes take effect immediately. The API and the CV exports stay open to everyone either way."
+msgstr ""
+
+#: lib/vutuv_web/controllers/admin/settings_controller.ex:16
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:5
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:6
+#, elixir-autogen, elixir-format
+msgid "Instance settings"
+msgstr ""
+
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:28
+#, elixir-autogen, elixir-format
+msgid "New accounts stay hidden from everyone but their owner and the admins until you approve or reject them under Members. Members who are already on the installation are not affected."
+msgstr ""
+
+#: lib/vutuv_web/views/error_html.ex:161
+#, elixir-autogen, elixir-format
+msgid "On this installation, profiles are only visible to logged-in members."
+msgstr ""
+
+#: lib/vutuv_web/templates/user/show.html.heex:40
+#, elixir-autogen, elixir-format
+msgid "Only you can see your profile right now - an admin still has to approve your registration. You will get an email as soon as it is decided."
+msgstr ""
+
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:55
+#, elixir-autogen, elixir-format
+msgid "Profiles, their pages and feeds answer logged-out visitors with a members-only notice. The CV exports and the API stay reachable, and ActivityPub dereferences keep working."
+msgstr ""
+
+#: lib/vutuv_web/live/admin/user_live.ex:121
+#, elixir-autogen, elixir-format
+msgid "Registration approved. The member is visible now and has been emailed."
+msgstr ""
+
+#: lib/vutuv_web/live/admin/user_live.ex:141
+#, elixir-autogen, elixir-format
+msgid "Registration rejected. The account is deactivated and the member has been emailed."
+msgstr ""
+
+#: lib/vutuv_web/live/admin/user_live.ex:433
+#, elixir-autogen, elixir-format
+msgid "Reject this registration? The account is deactivated and the member is emailed."
+msgstr ""
+
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:25
+#, elixir-autogen, elixir-format
+msgid "Require admin approval for new registrations"
+msgstr ""
+
+#: lib/vutuv_web/templates/admin/settings/index.html.heex:75
+#, elixir-autogen, elixir-format, fuzzy
+msgid "Save settings"
+msgstr "Seiteneinstellungen"
+
+#: lib/vutuv_web/controllers/admin/settings_controller.ex:28
+#, elixir-autogen, elixir-format
+msgid "The instance settings have been saved."
+msgstr ""
+
+#: lib/vutuv/notifications/emailer.ex:401
+#, elixir-autogen, elixir-format
+msgid "Your vutuv registration is approved"
+msgstr ""
+
+#: lib/vutuv/notifications/emailer.ex:414
+#, elixir-autogen, elixir-format
+msgid "Your vutuv registration was not approved"
+msgstr ""

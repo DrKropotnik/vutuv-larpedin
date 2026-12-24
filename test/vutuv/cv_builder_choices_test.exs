@@ -1,0 +1,188 @@
+defmodule Vutuv.CvBuilderChoicesTest do
+  @moduledoc """
+  The CV builder's saved choices beyond include/exclude (todo #14/#15): which
+  contact row each kind exports, season-style dates, and the order of whole
+  sections. `VutuvWeb.CV.build/2` reads the pointers; `Vutuv.CvSelection`
+  writes them on the builder's explicit save.
+  """
+  use Vutuv.DataCase
+
+  alias Vutuv.Accounts.User
+  alias Vutuv.CvSelection
+  alias Vutuv.Repo
+  alias VutuvWeb.CV
+
+  defp set_user!(user, attrs), do: Repo.update!(Ecto.Changeset.change(user, attrs))
+
+  defp work(user, title, kind, start_month, start_year, end_month, end_year) do
+    insert(:work_experience,
+      user: user,
+      title: title,
+      organization: "#{title} Org",
+      kind: kind,
+      start_month: start_month,
+      start_year: start_year,
+      end_month: end_month,
+      end_year: end_year
+    )
+  end
+
+  describe "primary contacts" do
+    test "the saved email/phone/address pointers choose the exported contact" do
+      user = insert(:user)
+
+      first_email = insert(:email, user: user, value: "first@example.com")
+      second_email = insert(:email, user: user, value: "second@example.com")
+      _first_phone = insert(:phone_number, user: user, value: "+49 30 111111")
+      second_phone = insert(:phone_number, user: user, value: "+49 30 222222")
+      _first_address = insert(:address, user: user, city: "Berlin")
+      second_address = insert(:address, user: user, city: "Lisbon")
+
+      user =
+        set_user!(user, %{
+          cv_primary_email_id: second_email.id,
+          cv_primary_phone_id: second_phone.id,
+          cv_primary_address_id: second_address.id
+        })
+
+      cv = CV.build(Repo.preload(user, [:emails, :phone_numbers, :addresses]))
+
+      assert cv.email == "second@example.com"
+      assert cv.phone == "+49 (30) 222222"
+      assert cv.address_lines == ["Lisbon"]
+      # HTML still carries every visible contact; the pointer only chooses the
+      # single-value line and the first HTML entry.
+      assert length(cv.emails) == 2
+      assert hd(cv.emails).id == first_email.id
+    end
+
+    test "a pointer to a contact hidden for the viewer falls back to the first visible one" do
+      user = insert(:user)
+
+      _first = insert(:email, user: user, value: "first@example.com")
+
+      hidden =
+        insert(:email, user: user, value: "hidden@example.com", cv_anonymous_display: "hidden")
+
+      user = set_user!(user, %{cv_primary_email_id: hidden.id})
+      cv = CV.build(Repo.preload(user, :emails))
+
+      assert cv.email == "first@example.com"
+      refute Enum.any?(cv.emails, &(&1.value == "hidden@example.com"))
+    end
+
+    test "a foreign pointer is ignored" do
+      user = insert(:user)
+      insert(:email, user: user, value: "first@example.com")
+      other = insert(:user)
+      foreign = insert(:email, user: other, value: "foreign@example.com")
+
+      user = set_user!(user, %{cv_primary_email_id: foreign.id})
+
+      assert CV.build(Repo.preload(user, :emails)).email == "first@example.com"
+    end
+  end
+
+  describe "season dates" do
+    test "period: :seasons writes meteorological seasons instead of month ranges" do
+      user = insert(:user)
+      work(user, "Spring job", "employment", 3, 2018, 8, 2020)
+
+      months = CV.build(user)
+      seasons = CV.build(user, period: :seasons)
+
+      assert hd(months.sections) |> Map.fetch!(:entries) |> hd() |> Map.fetch!(:period) ==
+               "3/2018 - 8/2020"
+
+      assert hd(seasons.sections) |> Map.fetch!(:entries) |> hd() |> Map.fetch!(:period) ==
+               "Spring 2018 - Summer 2020"
+    end
+
+    test "an open end stays Present and a year-only endpoint stays a year" do
+      user = insert(:user)
+      work(user, "Open job", "employment", 12, 2019, nil, nil)
+      work(user, "Year job", "internship", nil, 2015, nil, 2017)
+
+      periods =
+        user
+        |> CV.build(period: :seasons)
+        |> Map.fetch!(:sections)
+        |> Enum.flat_map(& &1.entries)
+        |> Enum.map(& &1.period)
+        |> Enum.sort()
+
+      assert "Winter 2019 - Present" in periods
+      assert "2015 - 2017" in periods
+    end
+  end
+
+  describe "section order" do
+    test "the saved order moves whole sections across scopes" do
+      user = insert(:user)
+      work(user, "Developer", "employment", 1, 2020, nil, nil)
+      work(user, "Intern", "internship", 1, 2018, nil, nil)
+      user = set_user!(user, %{cv_section_order: ["internship", "employment"]})
+      cv = CV.build(user)
+
+      assert Enum.map(cv.sections, & &1.key) == ["internship", "employment"]
+    end
+
+    test "unknown keys are ignored and unlisted sections keep their relative order" do
+      user = insert(:user)
+      work(user, "Developer", "employment", 1, 2020, nil, nil)
+      work(user, "Intern", "internship", 1, 2018, nil, nil)
+      work(user, "Volunteer", "volunteer", 1, 2016, nil, nil)
+      user = set_user!(user, %{cv_section_order: ["volunteer", "deleted-category"]})
+      cv = CV.build(user)
+
+      assert Enum.map(cv.sections, & &1.key) == ["volunteer", "employment", "internship"]
+    end
+  end
+
+  describe "persist/4" do
+    test "saves the chosen contacts and the section order" do
+      user = insert(:user)
+      email = insert(:email, user: user, value: "chosen@example.com")
+      work(user, "Developer", "employment", 1, 2020, nil, nil)
+      work(user, "Intern", "internship", 1, 2018, nil, nil)
+      cv = CV.build(user)
+
+      assert {:ok, _user} =
+               CvSelection.persist(user, cv, MapSet.new(),
+                 primary_contacts: %{"email" => email.id},
+                 section_order: ["internship", "employment"]
+               )
+
+      reloaded = Repo.get!(User, user.id)
+      assert reloaded.cv_primary_email_id == email.id
+      assert reloaded.cv_section_order == ["internship", "employment"]
+    end
+
+    test "a foreign contact id is ignored rather than failing the save" do
+      user = insert(:user)
+      other = insert(:user)
+      foreign = insert(:email, user: other, value: "foreign@example.com")
+      cv = CV.build(user)
+
+      assert {:ok, _user} =
+               CvSelection.persist(user, cv, MapSet.new(),
+                 primary_contacts: %{"email" => foreign.id}
+               )
+
+      assert Repo.get!(User, user.id).cv_primary_email_id == nil
+    end
+
+    test "an order matching the current sections writes nothing" do
+      user = insert(:user)
+      work(user, "Developer", "employment", 1, 2020, nil, nil)
+      cv = CV.build(user)
+
+      assert {:ok, _user} =
+               CvSelection.persist(user, cv, MapSet.new(),
+                 section_order: Enum.map(cv.sections, & &1.key)
+               )
+
+      assert Repo.get!(User, user.id).cv_section_order == nil
+    end
+  end
+end

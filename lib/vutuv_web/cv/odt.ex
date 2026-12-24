@@ -16,11 +16,15 @@ defmodule VutuvWeb.CV.Odt do
 
   use Gettext, backend: VutuvWeb.Gettext
 
+  alias Vutuv.Phone
+  alias VutuvWeb.CV.LieExport
   alias VutuvWeb.CV.MarkdownBlocks
 
   @mimetype "application/vnd.oasis.opendocument.text"
 
   def render(cv) do
+    cv = LieExport.prepare(cv)
+
     files = [
       {~c"mimetype", @mimetype},
       {~c"META-INF/manifest.xml", manifest()},
@@ -76,7 +80,7 @@ defmodule VutuvWeb.CV.Odt do
 
     """
     <?xml version="1.0" encoding="UTF-8"?>
-    <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+    <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2">
     <office:automatic-styles>
     <style:style style:name="CVTitle" style:family="paragraph"><style:text-properties fo:font-size="22pt" fo:font-weight="bold"/></style:style>
     <style:style style:name="CVHeadline" style:family="paragraph"><style:text-properties fo:font-size="12pt" fo:color="#334155"/></style:style>
@@ -94,13 +98,19 @@ defmodule VutuvWeb.CV.Odt do
   end
 
   defp contact(cv) do
-    line =
-      [cv.email, cv.phone, cv.profile_url]
-      |> Enum.filter(& &1)
-      |> Enum.join(" | ")
+    parts =
+      [
+        cv.email && link("mailto:" <> cv.email, cv.email),
+        cv.phone && link("tel:" <> Phone.tel(cv.phone), cv.phone),
+        cv.profile_url && link(cv.profile_url, cv.profile_url)
+      ]
+      |> Enum.reject(&is_nil/1)
 
-    if line != "", do: p(line, "CVMuted")
+    if parts != [],
+      do: ~s(<text:p text:style-name="CVMuted">#{Enum.join(parts, " | ")}</text:p>)
   end
+
+  defp link(href, text), do: ~s(<text:a xlink:href="#{esc(href)}">#{esc(text)}</text:a>)
 
   defp address(%{address_lines: []}), do: nil
   defp address(cv), do: p(Enum.join(cv.address_lines, ", "), "CVMuted")
@@ -128,6 +138,7 @@ defmodule VutuvWeb.CV.Odt do
 
     [
       role_p,
+      Map.get(entry, :faculty) && p(entry.faculty, "CVMuted"),
       entry.period && p(entry.period, "CVMuted"),
       entry.description && description_paragraphs(entry.description)
     ]
@@ -152,7 +163,7 @@ defmodule VutuvWeb.CV.Odt do
 
   defp qualifications(qualifications) do
     [
-      heading(gettext("Certificates & licenses")),
+      heading(gettext("Certificates & Licenses")),
       p(Enum.map_join(qualifications, " | ", & &1.label))
     ]
   end
@@ -188,7 +199,8 @@ defmodule VutuvWeb.CV.Odt do
 
   defp social_media(accounts) do
     lines =
-      for account <- accounts, do: p("#{account.provider}: #{account.url || account.handle}")
+      for account <- accounts,
+          do: p("#{account[:network] || account.provider}: #{account.url || account.handle}")
 
     [heading(gettext("Profiles")) | lines]
   end

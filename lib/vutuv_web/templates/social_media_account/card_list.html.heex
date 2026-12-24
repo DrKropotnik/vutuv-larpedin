@@ -3,7 +3,7 @@
   <thead>
     <tr>
       <th><%= gettext "Username" %></th>
-      <th><%= gettext "Profile Provider" %></th>
+      <th><%= gettext "Network" %></th>
       <th></th>
     </tr>
   </thead>
@@ -19,7 +19,7 @@
           <.verified_mark :if={account.verified_at} title={gettext("Verified profile")} />
         </span>
       </td>
-      <td><%= account.provider %></td>
+      <td><%= Vutuv.Profiles.SocialMediaAccount.network_name(account) %></td>
       <td class="text-right">
         <div :if={@as_owner?} class="flex items-center justify-end gap-4 text-sm font-semibold">
           <%!-- Only the networks with a proof offer the affordance, so a

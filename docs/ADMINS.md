@@ -244,7 +244,7 @@ Everything else has a default (the vutuv.de production value):
 | `MEDIA_KIT_MAX_LOGOS` | `5` | Most logo variants one member or one page may offer, counted separately from the photos. Five covers the light, dark, monochrome and square marks a design manual names, with one spare |
 | `SAVED_SEARCHES_MAX_PER_MEMBER` | `10` | Most saved searches (with e-mail alerts) one member may store (anti-abuse). A member at the cap is asked to delete one first |
 | `GEO_COUNTRIES` | `DE,AT,CH` | Comma-separated ISO 3166-1 alpha-2 codes whose bundled GeoNames postal data is loaded for offline zip → coordinate resolution on job postings. To add a country, drop its GeoNames zip export (`download.geonames.org/export/zip/<CC>.zip` → extracted `<CC>.txt`, optionally gzipped to `<CC>.txt.gz`) into `priv/geo/` and add the code here. Fully offline — no outbound calls |
-| `IMAGE_MODERATION_ENABLED` | `true` | `false` turns AI image moderation off (images publish immediately, as before the feature). While enabled, **every** image — avatars, covers, post / job-posting / organization images and the automatic link and homepage screenshots — waits invisible to everyone but its owner until a local Ollama vision model approves it (a screenshot of a site on the admin's trusted list excepted, see "Trusted sites skip the image check"); an unsafe image is deleted on the spot and the owner notified. Fail-closed: with Ollama unreachable, new images queue up and are scanned automatically once it is back — nothing is ever auto-approved. Set `false` only on installations without Ollama |
+| `IMAGE_MODERATION_ENABLED` | `true` | `false` turns AI image moderation off (images publish immediately, as before the feature, and images still waiting in the queue are auto-approved by the image-scan worker at boot and on its hourly repair pass). While enabled, **every** image — avatars, covers, post / job-posting / organization images and the automatic link and homepage screenshots — waits invisible to everyone but its owner until a local Ollama vision model approves it (a screenshot of a site on the admin's trusted list excepted, see "Trusted sites skip the image check"); an unsafe image is deleted on the spot and the owner notified. Fail-closed: with Ollama unreachable, new images queue up and are scanned automatically once it is back — nothing is ever auto-approved. Set `false` only on installations without Ollama |
 | `AI_CHECK_STALL_SECONDS` | `1800` | How long the scanner may be unreachable before a post waiting on one of its verdicts stops telling its author that a check is in progress and says plainly that the check cannot run. It changes **words, not the queue**: nothing is refused, nothing is released early, the retry goes on at its usual five-minute pace, and the post publishes itself the moment a verdict lands. Raise it on an installation whose GPU box is routinely away for an hour, so a normal absence is not called a stall; the chip in the app bar stops counting such a post as work in flight either way |
 | `IMAGE_PIXELATION_WINDOW_SECONDS` | `3600` | How long a picture waiting for that verdict shows readers a **pixelated preview** of itself — a separately stored file reduced to 64 cells on its long edge, not the picture behind a blur filter, so what reaches a reader carries none of the detail. It keeps a post card whole while the scan runs, and the real picture replaces it live the moment the verdict lands. Past this window the card falls back to a grey "being checked" tile, so a derivative of an unvetted picture never sits on a public page indefinitely. `0` switches the pixelated preview off entirely, which is the strictest posture |
 | `OLLAMA_URL` | `http://localhost:11434` | Base URL of the Ollama instance every AI feature talks to (image scan, translations, tag merge assist, employment-reference analysis). May be a **comma-separated list** (`http://gpu-box:11434,http://second-gpu:11434,http://localhost:11434`), which is read two ways at once. For a single call it is a **priority list**: every instance but the last is tried with a 30 s budget and skipped on any failure, the last one is the patient fallback (120 s, covers a CPU cold load). For calls that overlap it is also a **pool**: the second one starts on the least busy instance, so a second GPU takes work rather than waiting for the first to break. Verdicts are identical either way — the list only buys speed |
@@ -307,6 +307,25 @@ the plain link it arrived as, and either way nothing happens while
 `FEDIVERSE_ENABLED` is false; the flag also runs the two-minute sweeper that
 picks up the resolutions a deploy or a crash interrupted), and
 `:serve_uploads_locally` (see nginx below).
+
+## Instance settings (admission & privacy)
+
+Two installation-level flags live in the database
+(`installation_settings`) and are toggled by an admin at **`/admin/settings`**
+— no environment variables, no restart: a save takes effect on the next
+request. A flag with no row is at its shipped default (both off), so a fresh
+installation starts public and open.
+
+| Flag | On | Off (the default) |
+|---|---|---|
+| `registration_requires_approval` | New registrations stay hidden from everyone but their owner and the admins until an admin rules on them under **Members** (registration filter "Awaiting approval" → Approve / Reject). Approving makes the profile visible like any member's and mints the member's ActivityPub actor at that moment — nothing about a pending member reaches the Fediverse before then. Rejecting deactivates the account for good (restorable like any removal). Both decisions email the member and land in their activity trail naming the deciding admin. Toggling the flag never retroactively affects members who are already on the installation | Registrations go live immediately |
+| `profiles_private` | Profiles and every other slug-routed member surface (profile pages, section pages, their agent-format siblings, the per-member feeds) answer a visitor who is not logged in with **403** and a members-only notice carrying the login link. The decided allowlist stays open to everyone: the API (`/api/2.0`), the CV exports (`/:slug/cv`, `/cv/print`, `/:slug/cv/download/:format`), ActivityPub dereferences and actor endpoints, writes that carry their own authorization, and — deliberately — the member directory, search, avatars and og-cards | Everything is public as before |
+
+An installation that must stay private even across a database reset can pin
+the defaults at the config level: `config :vutuv, :installation_setting_defaults`
+(a map, e.g. `%{"profiles_private" => true}`) in its secret or runtime config
+survives `ecto.reset` and wiped tables; an explicit admin toggle (a table
+row) always overrides the pin.
 
 ## systemd
 

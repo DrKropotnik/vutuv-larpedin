@@ -2,8 +2,10 @@ defmodule VutuvWeb.Plug.ContentSecurityPolicy do
   @moduledoc """
   The Content-Security-Policy header for every browser-pipeline response —
   the second line of defense should an XSS ever slip past the Markdown
-  sanitizer: no external or inline scripts run, forms cannot be re-targeted
-  off-site, nothing embeds the app.
+  sanitizer: no external or arbitrary inline scripts run, forms cannot be
+  re-targeted off-site, nothing embeds the app. The one inline-script
+  exception is `Vutuv.CvVisibility.javascript_boot_script/0`, pinned by its
+  exact SHA-256 hash in `script-src` (the anti-scrape CV contact reassembly).
 
   Almost everything the app serves is same-origin (scripts, styles, fonts,
   every image — avatars, covers, screenshots and post images are all stored and
@@ -64,6 +66,8 @@ defmodule VutuvWeb.Plug.ContentSecurityPolicy do
   """
 
   @behaviour Plug
+
+  alias Vutuv.CvVisibility
 
   @impl true
   def init(opts), do: opts
@@ -139,22 +143,22 @@ defmodule VutuvWeb.Plug.ContentSecurityPolicy do
   defp origin(scheme, host, port),
     do: URI.to_string(%URI{scheme: scheme, host: host, port: port})
 
-  # DEV-ONLY escape hatch. When true we add `script-src 'self' 'unsafe-eval'` so
+  # DEV-ONLY escape hatch. When true we add `'unsafe-eval'` to `script-src` so
   # Tidewave's `browser_eval` tool works locally: it injects JS and runs it with
   # `eval()` to drive and inspect the page (e.g. measuring element geometry to
-  # confirm a mobile layout isn't clipped). Under the strict `default-src 'self'`
-  # (no `script-src`) the browser refuses `eval` and the tool throws "Refused to
-  # evaluate a string as JavaScript".
+  # confirm a mobile layout isn't clipped). Under the strict policy the browser
+  # refuses `eval` and the tool throws "Refused to evaluate a string as
+  # JavaScript".
   #
   # WHY it is gated: `'unsafe-eval'` weakens the CSP, our second line of defense
   # behind the Markdown sanitizer, so it MUST NEVER reach production. It is read
   # with `compile_env`, and only config/dev.exs sets it, so a prod/test build
-  # (which never loads dev.exs) bakes in `false` and emits no `script-src` at all.
+  # (which never loads dev.exs) bakes in `false` and never emits `'unsafe-eval'`.
   #
   # TO UNDO / DISABLE: delete (or set to false) the `config :vutuv, csp: [...]`
-  # line in config/dev.exs and recompile. Nothing else reads this flag, and the
-  # policy falls back to the strict `default-src 'self'`. A regression test
-  # (content_security_policy_test.exs) keeps eval out of the non-dev policy.
+  # line in config/dev.exs and recompile. Nothing else reads this flag.
+  # A regression test (content_security_policy_test.exs) keeps eval out of the
+  # non-dev policy.
   @allow_eval Application.compile_env(:vutuv, [:csp, :allow_eval], false)
 
   # The static directives never vary, so they are pre-joined once at compile time
@@ -187,19 +191,20 @@ defmodule VutuvWeb.Plug.ContentSecurityPolicy do
         @static_suffix_before <>
         "; " <> form_action(form_action_sources) <> "; " <> @static_suffix_after
 
-    maybe_allow_eval(directives)
+    "script-src " <> script_sources() <> "; " <> directives
+  end
+
+  # Same-origin scripts plus the one fixed inline CV contact-reassembly script,
+  # pinned by its SHA-256 hash (so a `javascript`-mode CV contact can appear
+  # without opening the policy to arbitrary inline script). Dev adds
+  # `'unsafe-eval'` for Tidewave's browser tool.
+  defp script_sources do
+    sources = "'self' '" <> CvVisibility.javascript_boot_script_hash() <> "'"
+    if @allow_eval, do: sources <> " 'unsafe-eval'", else: sources
   end
 
   defp form_action(sources),
     do: Enum.reduce(sources, "form-action 'self'", &(&2 <> " " <> &1))
-
-  defp maybe_allow_eval(directives) do
-    if @allow_eval do
-      "script-src 'self' 'unsafe-eval'; " <> directives
-    else
-      directives
-    end
-  end
 
   # ws://host[:port] for http, wss://host[:port] for https. The port rides
   # along only when non-standard (dev's :4000); the production 443 must not

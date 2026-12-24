@@ -4,6 +4,7 @@ defmodule VutuvWeb.WorkExperienceHTML do
   import VutuvWeb.UserHelpers
 
   alias Vutuv.Organizations
+  alias Vutuv.Profiles.SectionKinds
   alias Vutuv.Profiles.WorkExperience
 
   @doc """
@@ -26,21 +27,55 @@ defmodule VutuvWeb.WorkExperienceHTML do
   # Issue #916: the volunteer category also welcomes hobbies and general
   # volunteer work (in IT especially, those are often not recognized as an
   # Ehrenamt), so the label names all three.
-  def kind_name("volunteer"), do: gettext("Volunteering & hobbies")
+  def kind_name("volunteer"), do: gettext("Volunteering & Hobbies")
   def kind_name("other"), do: gettext("Other activities")
+  def kind_name(kind) when is_binary(kind), do: kind
 
   @doc "A category's group heading on the list renderings."
   def kind_label("employment"), do: gettext("Professional Experience")
   def kind_label("civil_service"), do: gettext("Civil service")
   def kind_label("self_employed"), do: gettext("Freelance / Self-employed")
   def kind_label("internship"), do: gettext("Internships")
-  def kind_label("volunteer"), do: gettext("Volunteering & hobbies")
+  def kind_label("volunteer"), do: gettext("Volunteering & Hobbies")
   def kind_label("other"), do: gettext("Other activities")
+  def kind_label(kind) when is_binary(kind), do: kind
 
-  @doc "The `{label, value}` options for the form's category select."
-  def kind_options do
+  # Phase 4c: the member's label for a category when they set one (custom or
+  # renamed), else the built-in localized label (or the raw slug fallback).
+  def kind_heading(kind, %Vutuv.Accounts.User{id: user_id}), do: kind_heading(kind, user_id)
+
+  def kind_heading(kind, entries) when is_list(entries) do
+    user_id =
+      case entries do
+        [%{user_id: id} | _] -> id
+        _ -> nil
+      end
+
+    kind_heading(kind, user_id)
+  end
+
+  def kind_heading(kind, user_id) when is_binary(user_id) or is_nil(user_id) do
+    case SectionKinds.stored_label(user_id, "work", kind) do
+      label when is_binary(label) and label != "" -> label
+      _ -> kind_label(kind)
+    end
+  end
+
+  @doc "The `{label, value}` options for the form's category select (the member's own)."
+  def kind_options(user_id \\ nil)
+
+  def kind_options(user_id) when is_binary(user_id) do
+    for kind <- SectionKinds.visible(user_id, "work") do
+      {kind_label_or(kind), kind.slug}
+    end
+  end
+
+  def kind_options(_user_id) do
     for kind <- WorkExperience.kinds(), do: {kind_name(kind), kind}
   end
+
+  defp kind_label_or(%{label: label}) when is_binary(label) and label != "", do: label
+  defp kind_label_or(%{slug: slug}), do: kind_name(slug)
 
   # Everything but the plain job, which stays unmarked the way the jobs-only
   # timeline does. Derived from the schema, so a new kind is noteworthy by
@@ -582,6 +617,7 @@ defmodule VutuvWeb.WorkExperienceHTML do
   attr(:block, :map, required: true)
   attr(:user, :any, required: true)
   attr(:as_owner?, :boolean, default: false)
+  attr(:lie_mode, :atom, default: :mark)
   attr(:show_description?, :boolean, default: false)
   attr(:profile_work_experience_id, :any, default: nil)
   attr(:references, :map, default: %{})
@@ -677,6 +713,7 @@ defmodule VutuvWeb.WorkExperienceHTML do
                 <.markdown_prose
                   :if={@show_description? and role.job.description}
                   text={role.job.description}
+                  lie_mode={@lie_mode}
                   class="mt-1 text-sm text-slate-600 dark:text-slate-400"
                 />
                 <.role_owner_controls
@@ -706,6 +743,7 @@ defmodule VutuvWeb.WorkExperienceHTML do
             <.markdown_prose
               :if={@show_description? and role.job.description}
               text={role.job.description}
+              lie_mode={@lie_mode}
               class="mt-1 text-sm text-slate-600 dark:text-slate-400"
             />
             <.role_owner_controls
@@ -800,6 +838,10 @@ defmodule VutuvWeb.WorkExperienceHTML do
   def role_owner_controls(assigns) do
     ~H"""
     <.headline_pin_controls kind={:work} entry={@job} pinned_id={@profile_work_experience_id} />
+    <.resource_move_controls
+      action={~p"/settings/work_experiences/#{@job}/move"}
+      class="mt-2"
+    />
     <.row_actions
       align={:start}
       class="mt-2"

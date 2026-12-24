@@ -173,6 +173,21 @@ defmodule VutuvWeb.AgentFormatTest do
       assert body =~ "- Snapchat: ghosty"
     end
 
+    test "a member-set network name renames the network, not the handle", %{user: user} do
+      insert(:social_media_account,
+        user: user,
+        provider: "GitHub",
+        value: "octocat",
+        label: "Code forge"
+      )
+
+      body = get(build_conn(), "/agent_tester.md").resp_body
+      assert body =~ "- [Code forge](https://github.com/octocat)"
+
+      text = get(build_conn(), "/agent_tester.txt").resp_body
+      assert text =~ "* Code forge: https://github.com/octocat"
+    end
+
     # The Markdown renderer used to decide "is this linkable?" by testing the
     # URL for an "http" prefix, which silently dropped XMPP's `xmpp:` deep link
     # while the HTML profile rendered it. It asks `url != ""` now, which is the

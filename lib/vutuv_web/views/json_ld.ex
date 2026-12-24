@@ -26,7 +26,6 @@ defmodule VutuvWeb.JsonLd do
   alias Vutuv.Identity
   alias Vutuv.Jobs
   alias Vutuv.Jobs.JobPosting
-  alias Vutuv.Languages
   alias Vutuv.Organizations
   alias Vutuv.Organizations.Organization
   alias Vutuv.Organizations.OrganizationImage
@@ -35,6 +34,7 @@ defmodule VutuvWeb.JsonLd do
   alias Vutuv.Posts.PostImage
   alias Vutuv.Posts.PostReview
   alias Vutuv.PressKit
+  alias Vutuv.Profiles.Language
   alias Vutuv.Profiles.SocialMediaAccount
   alias Vutuv.SiteName
   alias Vutuv.Tags.Tag
@@ -42,6 +42,7 @@ defmodule VutuvWeb.JsonLd do
   alias VutuvWeb.AgentDocs
   alias VutuvWeb.AgentDocs.ProfileDoc
   alias VutuvWeb.Markdown
+  alias VutuvWeb.Markdown.Lie
   alias VutuvWeb.PostTeaser
   alias VutuvWeb.UserHelpers
 
@@ -60,7 +61,7 @@ defmodule VutuvWeb.JsonLd do
       "@context" => "https://schema.org",
       "@type" => "Organization",
       "name" => SiteName.get(),
-      "url" => VutuvWeb.Endpoint.url()
+      "url" => VutuvWeb.PublicHost.url()
     }
   end
 
@@ -118,7 +119,7 @@ defmodule VutuvWeb.JsonLd do
       # told crawlers the www form is a real name for the site, which kept it
       # surfacing in search results against the canonical signal — and it is wrong
       # for an installation whose host has no `www.` sibling (an intranet host).
-      "url" => VutuvWeb.Endpoint.url(),
+      "url" => VutuvWeb.PublicHost.url(),
       "potentialAction" => %{
         "@type" => "SearchAction",
         "target" => %{
@@ -190,7 +191,7 @@ defmodule VutuvWeb.JsonLd do
           "familyName" => user.last_name,
           "alternateName" => user.username,
           "identifier" => user.username,
-          "description" => UserHelpers.headline_text(user.headline),
+          "description" => UserHelpers.headline_text(visible_headline(user, extras)),
           "url" => url,
           "mainEntityOfPage" => url,
           "image" => ProfileDoc.avatar_url(user),
@@ -211,6 +212,17 @@ defmodule VutuvWeb.JsonLd do
     }
   end
 
+  # The member's headline as the viewer may read it: when profile visibility
+  # withholds exaggeration spans (phase 4g iv) they are stripped from the
+  # structured-data description too, so machine readers see the same profile.
+  defp visible_headline(user, extras) do
+    if VutuvWeb.LieVisibility.profile_mode(user, extras[:viewer]) == :hide do
+      Lie.hide(user.headline)
+    else
+      user.headline
+    end
+  end
+
   # ISO 8601 with an explicit UTC offset, the form the profile-page markup
   # expects (the naive timestamps are stored UTC).
   defp iso_utc(%NaiveDateTime{} = naive),
@@ -219,7 +231,7 @@ defmodule VutuvWeb.JsonLd do
   defp language_entity(language) do
     compact(%{
       "@type" => "Language",
-      "name" => Languages.name(language.language_code),
+      "name" => Language.display_name(language),
       "alternateName" => language.language_code
     })
   end
@@ -440,7 +452,7 @@ defmodule VutuvWeb.JsonLd do
       "about" => %{"@type" => "Thing", "name" => name},
       "isPartOf" => %{
         "@type" => "WebSite",
-        "url" => VutuvWeb.Endpoint.url(),
+        "url" => VutuvWeb.PublicHost.url(),
         "name" => SiteName.get()
       }
     })
@@ -541,7 +553,7 @@ defmodule VutuvWeb.JsonLd do
     home = %{
       "@type" => "ListItem",
       "position" => 1,
-      "item" => %{"@id" => VutuvWeb.Endpoint.url(), "name" => SiteName.get()}
+      "item" => %{"@id" => VutuvWeb.PublicHost.url(), "name" => SiteName.get()}
     }
 
     items =

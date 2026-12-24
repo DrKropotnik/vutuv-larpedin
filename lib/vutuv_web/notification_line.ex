@@ -571,6 +571,7 @@ defmodule VutuvWeb.NotificationLine do
       viewer == nil -> nil
       n[:image_kind] in ["avatar", "cover"] -> ~p"/settings/profile"
       n[:image_kind] == "qualification_document" -> ~p"/settings/qualifications"
+      n[:image_kind] == "education_document" -> ~p"/settings/educations"
       n[:image_kind] == "job_reference_document" -> ~p"/settings/job_references"
       # The member's own press kit. A picture refused from a **page's** kit
       # names its uploader too and lands them here rather than on the page —

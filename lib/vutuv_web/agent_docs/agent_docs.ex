@@ -259,7 +259,7 @@ defmodule VutuvWeb.AgentDocs do
   drive the `Content-Signal` and `X-Robots-Tag` headers.
   """
   def doc_meta(type, path, opts \\ []) do
-    base = VutuvWeb.Endpoint.url()
+    base = VutuvWeb.PublicHost.url()
     formats = Keyword.get(opts, :formats, @default_formats)
 
     %{
@@ -295,7 +295,7 @@ defmodule VutuvWeb.AgentDocs do
   end
 
   @doc "Absolute URL for an app path."
-  def abs_url(path), do: VutuvWeb.Endpoint.url() <> path
+  def abs_url(path), do: VutuvWeb.PublicHost.url() <> path
 
   @doc "An ISO-8601 date string from a NaiveDateTime (or nil), for doc/JSON-LD dates."
   def iso_date(nil), do: nil

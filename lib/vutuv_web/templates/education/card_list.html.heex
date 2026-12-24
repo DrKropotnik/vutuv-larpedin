@@ -49,7 +49,7 @@ showcase. --%>
     :if={show_kind_headings?(@education)}
     class="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
   >
-    {kind_label(kind)}
+    {kind_heading(kind, entries)}
   </h2>
   <div
     :for={edu <- entries}
@@ -67,12 +67,14 @@ showcase. --%>
         {edu.degree || edu.school}
       </.link>
       <p :if={edu.degree} class="text-sm text-slate-600 dark:text-slate-400">{edu.school}</p>
+      <p :if={edu.faculty} class="text-sm text-slate-600 dark:text-slate-400">{edu.faculty}</p>
       <p :if={edu.field_of_study} class="text-sm text-slate-600 dark:text-slate-400">
         {edu.field_of_study}
       </p>
       <.markdown_prose
         :if={edu.description}
         text={edu.description}
+        lie_mode={VutuvWeb.LieVisibility.profile_mode(@user, @current_user)}
         class="mt-1 text-sm text-slate-600 dark:text-slate-400"
       />
       <.headline_pin_controls
@@ -87,6 +89,11 @@ showcase. --%>
         class="mt-2"
         edit_to={~p"/settings/educations/#{edu}/edit"}
         delete_to={~p"/settings/educations/#{edu}"}
+      />
+      <.resource_move_controls
+        :if={@as_owner?}
+        action={~p"/settings/educations/#{edu}/move"}
+        class="mt-2"
       />
     </div>
   </div>

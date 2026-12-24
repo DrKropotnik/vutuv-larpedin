@@ -63,12 +63,13 @@ member keeps the single unlabeled timeline. The block markup itself lives in
     :if={show_kind_headings?(@work_experience)}
     class="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
   >
-    {kind_label(kind)}
+    {kind_heading(kind, @user)}
   </h2>
   <.experience_block
     :for={block <- blocks}
     block={block}
     user={@user}
+    lie_mode={VutuvWeb.LieVisibility.profile_mode(@user, @current_user)}
     as_owner?={@as_owner?}
     show_description?={true}
     profile_work_experience_id={@profile_work_experience_id}

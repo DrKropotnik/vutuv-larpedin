@@ -15,6 +15,8 @@ defmodule VutuvWeb.JobReferenceController do
 
   require Logger
 
+  import Ecto.Query
+
   alias Vutuv.AccountEvents
   alias Vutuv.JobReferenceDocument
   alias Vutuv.Moderation.ImageScans
@@ -35,7 +37,7 @@ defmodule VutuvWeb.JobReferenceController do
   # URL-safe, and an owner-scoped resolver casts the id safely.
   plug(
     :resolve_reference
-    when action in [:show, :show_own, :edit, :update, :delete, :create_check, :show_check]
+    when action in [:show, :show_own, :edit, :update, :delete, :create_check, :show_check, :move]
   )
 
   ## Public
@@ -217,6 +219,26 @@ defmodule VutuvWeb.JobReferenceController do
     JobReferenceDocument.delete(reference.id)
     conn
   end
+
+  # Phase 4f: manual ordering over the issue-date default.
+  def move(conn, %{"direction" => direction}) do
+    reference = conn.assigns[:job_reference]
+    user = conn.assigns[:current_user]
+
+    query =
+      from(r in JobReference,
+        where: r.user_id == ^user.id,
+        order_by: [asc_nulls_last: r.position, desc_nulls_last: r.issued_on, desc: r.id]
+      )
+
+    Vutuv.Ordering.move_ordered(query, reference.id, direction_atom(direction))
+
+    conn
+    |> redirect(to: ~p"/settings/job_references")
+  end
+
+  defp direction_atom("up"), do: :up
+  defp direction_atom(_), do: :down
 
   # Queues the analysis. Every refusal names its own reason: a member who
   # presses a button and is told nothing assumes the feature is broken.

@@ -97,6 +97,8 @@ defmodule VutuvWeb.PublicationHTML do
   attr(:user, :any, required: true)
   attr(:publication, :any, required: true)
 
+  attr(:lie_mode, :atom, default: :mark)
+
   def publication_row(assigns) do
     assigns = assign(assigns, :meta, meta_line(assigns.publication))
 
@@ -113,6 +115,7 @@ defmodule VutuvWeb.PublicationHTML do
       <.markdown_prose
         :if={@publication.description}
         text={@publication.description}
+        lie_mode={@lie_mode}
         class="mt-1 text-sm text-slate-600 dark:text-slate-400"
       />
       <a

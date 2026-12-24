@@ -106,6 +106,49 @@ are shortened and hyphenated. Each form posts its own subset and lands back here
       </div>
     </.card>
 
+    <%!-- The site theme (todo #13): the brand and palette this member reads
+          the site in. The installation default lives at /admin/preferences;
+          this card is the member's own override. --%>
+    <.card>
+      <.section_title>{gettext("Site theme")}</.section_title>
+      <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        {Vutuv.Prefs.hint(:site_theme)}
+      </p>
+
+      <.form
+        :let={f}
+        for={@changeset}
+        action={~p"/settings/site_theme"}
+        class="mt-5 space-y-5"
+      >
+        <.form_error changeset={@changeset} />
+
+        <div class="sm:max-w-xs">
+          <%= label f, :site_theme, Vutuv.Prefs.label(:site_theme), class: "block text-sm font-medium text-slate-900 dark:text-white" %>
+          <%= select f, :site_theme, pref_options(:site_theme), class: input_class() %>
+          <%= error_tag f, :site_theme %>
+        </div>
+
+        <div class="pt-1">
+          <.button type="submit">{gettext("Save")}</.button>
+        </div>
+      </.form>
+
+      <div
+        :if={Vutuv.Prefs.customized_in_group?(@user, :appearance)}
+        class="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800"
+      >
+        <.link
+          href={~p"/settings/site_theme/reset"}
+          method="post"
+          id="reset-site-theme"
+          class="text-sm font-semibold text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+        >
+          {gettext("Reset to the site defaults")}
+        </.link>
+      </div>
+    </.card>
+
     <%!-- Map preferences: the one map service an address on a profile links
           to (Vutuv.Maps.address_link/2), or none at all. --%>
     <.card>

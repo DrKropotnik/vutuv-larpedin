@@ -96,12 +96,40 @@ defmodule VutuvWeb.Endpoint do
     )
   end
 
+  # In production nginx terminates TLS and proxies to us over loopback, so the
+  # TCP peer is always 127.0.0.1. RemoteIp rewrites `conn.remote_ip` from the
+  # `X-Forwarded-For` header nginx sets; it trusts the reserved/loopback proxy
+  # hop by default and takes the closest non-proxy address, so a client cannot
+  # spoof it. Every downstream reader (the session fingerprint behind the
+  # security email, the per-IP rate limiter, and Tidewave's admin check) then
+  # sees the real visitor address instead of a single shared loopback bucket
+  # (issues #799, #837). A no-op in dev/test, where there is no proxy and no
+  # forwarded header. Kept above Tidewave so a public reverse-proxied request
+  # cannot look like loopback to it.
+  plug(RemoteIp)
+
+  # The login-session cookie (`_vutuv_key`, which carries the `session_token`
+  # `VutuvWeb.Plug.ConfigureSession` trusts) must be marked `Secure` +
+  # `SameSite=Lax` over https, so an on-path attacker on a plain-HTTP request can
+  # never observe or replay it. But whether the cookie may be `Secure` depends on
+  # the endpoint's PUBLIC scheme, which is set at RUNTIME (config/runtime.exs):
+  # https on the internet, http on an intranet install and in dev/test. An
+  # unconditional `secure: true` would make the cookie unusable over plain HTTP.
+  # `@session_options` is a compile-time attribute, so the scheme-dependent flags
+  # are added per request here; the LiveView socket above keeps the plain
+  # `@session_options` (it only DECODES the cookie, so `secure`/`same_site` are
+  # irrelevant there — and must not change, or the key/signing_salt drift and
+  # everyone is logged out). Above Tidewave so the dev wrapper can read the
+  # admin session for public /tidewave requests.
+  plug(:secure_session)
+
   # Tidewave (dev-only dep) does two things from this one plug: it exposes an
   # MCP endpoint at /tidewave/mcp so AI coding agents can inspect the running
-  # app (eval code, query Ecto, read logs), and since v0.8 it injects its
-  # toolbar into every dev HTML page — dead pages and the LiveView initial
-  # render alike — so you can point at an element in the browser and hand the
-  # agent the HEEx behind it (config/dev.exs supplies that mapping).
+  # app (eval code, query Ecto, read logs), and since v0.8 it can inject a
+  # toolbar into dev HTML pages — dead pages and the LiveView initial render
+  # alike — so you can point at an element in the browser and hand the agent
+  # the HEEx behind it (config/dev.exs supplies that mapping). The toolbar is
+  # hidden by default; see VutuvWeb.Plug.TidewaveDev.
   #
   # Position matters: the plug raises if it runs after the request body has
   # been parsed or after Phoenix.LiveReloader, so it must stay above the
@@ -112,7 +140,7 @@ defmodule VutuvWeb.Endpoint do
   #
   # The guard keeps the plug out of test and prod builds.
   if Code.ensure_loaded?(Tidewave) do
-    plug(Tidewave)
+    plug(VutuvWeb.Plug.TidewaveDev)
   end
 
   if code_reloading? do
@@ -120,16 +148,6 @@ defmodule VutuvWeb.Endpoint do
     plug(Phoenix.LiveReloader)
     plug(Phoenix.CodeReloader)
   end
-
-  # In production nginx terminates TLS and proxies to us over loopback, so the
-  # TCP peer is always 127.0.0.1. RemoteIp rewrites `conn.remote_ip` from the
-  # `X-Forwarded-For` header nginx sets; it trusts the reserved/loopback proxy
-  # hop by default and takes the closest non-proxy address, so a client cannot
-  # spoof it. Every downstream reader (the session fingerprint behind the
-  # security email, the per-IP rate limiter) then sees the real visitor address
-  # instead of a single shared loopback bucket (issues #799, #837). A no-op in
-  # dev/test, where there is no proxy and no forwarded header.
-  plug(RemoteIp)
 
   plug(Plug.RequestId)
   plug(Plug.Logger)
@@ -163,19 +181,9 @@ defmodule VutuvWeb.Endpoint do
   # /stefan.wintermeyer.md matches the /:slug route; see VutuvWeb.AgentDocs.
   plug(VutuvWeb.Plug.AgentFormat)
 
-  # The login-session cookie (`_vutuv_key`, which carries the `session_token`
-  # `VutuvWeb.Plug.ConfigureSession` trusts) must be marked `Secure` +
-  # `SameSite=Lax` over https, so an on-path attacker on a plain-HTTP request can
-  # never observe or replay it. But whether the cookie may be `Secure` depends on
-  # the endpoint's PUBLIC scheme, which is set at RUNTIME (config/runtime.exs):
-  # https on the internet, http on an intranet install and in dev/test. An
-  # unconditional `secure: true` would make the cookie unusable over plain HTTP.
-  # `@session_options` is a compile-time attribute, so the scheme-dependent flags
-  # are added per request here; the LiveView socket above keeps the plain
-  # `@session_options` (it only DECODES the cookie, so `secure`/`same_site` are
-  # irrelevant there — and must not change, or the key/signing_salt drift and
-  # everyone is logged out).
-  plug(:secure_session)
+  # Remember which configured public hostname this request arrived on so
+  # pages and their canonical/OpenGraph URLs show that host.
+  plug(VutuvWeb.Plug.DetectPublicHost)
 
   plug(VutuvWeb.Router)
 

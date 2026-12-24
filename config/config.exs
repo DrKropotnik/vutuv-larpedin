@@ -40,6 +40,14 @@ config :phoenix, :json_library, Jason
 # release. `Tz.UpdatePeriodically` is deliberately not supervised.
 config :elixir, :time_zone_database, Tz.TimeZoneDatabase
 
+# `Vutuv.Cldr` is the installation's compiled CLDR backend. ex_cldr's
+# territory helpers fall back to the configured default backend/locale when a
+# caller does not name one (for example `from_subdivision_code/2` while
+# resolving a CV address's state abbreviation), so both are declared here once.
+config :ex_cldr,
+  default_backend: Vutuv.Cldr,
+  default_locale: "en"
+
 # The ActivityPub media type (follow-only federation, Vutuv.Fediverse): the
 # :browser pipeline must let an `Accept: application/activity+json` request
 # through to the profile / post-permalink controllers, which answer it with
@@ -115,7 +123,8 @@ config :vutuv, :screenshot_blocklist, ["reddit.com", "heise.de"]
 # an Ollama vision model releases it; unsafe images are deleted and the
 # owner notified. Fail-closed: with Ollama unreachable the queue retries
 # forever, nothing is auto-approved. Off = images release immediately (tests,
-# installations without Ollama).
+# installations without Ollama) and the worker auto-approves anything still
+# waiting in the queue.
 #
 # :ollama_url may be a comma-separated list of instances, read two ways at
 # once (Vutuv.Ollama). For ONE call it is a priority list: every instance but
@@ -1128,8 +1137,13 @@ config :swoosh, :api_client, false
 # `--target=es2020` (up from es2017) is load-bearing for the same reason:
 # dynamic `import()` is ES2020, and against an older target esbuild rewrites it
 # into a require() shim that no browser can resolve.
+esbuild_path = System.get_env("MIX_ESBUILD_PATH")
+tailwind_path = System.get_env("MIX_TAILWIND_PATH")
+
 config :esbuild,
   version: "0.28.0",
+  path: esbuild_path,
+  version_check: is_nil(esbuild_path),
   vutuv: [
     args: ~w(js/app.js --bundle --target=es2020 --outdir=../priv/static/assets),
     cd: Path.expand("../assets", __DIR__),
@@ -1145,6 +1159,8 @@ config :esbuild,
 # Configure tailwind (the version is required)
 config :tailwind,
   version: "4.3.0",
+  path: tailwind_path,
+  version_check: is_nil(tailwind_path),
   vutuv: [
     args: ~w(
       --input=css/app.css

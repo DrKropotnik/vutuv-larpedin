@@ -844,6 +844,23 @@ defmodule VutuvWeb.SettingsController do
     reset_prefs(conn, :region, gettext("Date and time settings reset to the site defaults."))
   end
 
+  # The site theme (todo #13) is a viewing preference, so it lives on the
+  # language & display page with the map and post-display knobs.
+  def update_site_theme(conn, %{"user" => params}) do
+    save(
+      conn,
+      Map.take(params, ["site_theme"]),
+      "preferences.html",
+      ~p"/settings/preferences",
+      gettext("Site theme saved."),
+      event: "preferences_changed"
+    )
+  end
+
+  def reset_site_theme(conn, _params) do
+    reset_prefs(conn, :appearance, gettext("Site theme reset to the site default."))
+  end
+
   # Map preferences (which map service an address links to, or none) are a
   # viewing preference, not public profile content, so they sit on the
   # language & display page.

@@ -52,6 +52,11 @@ defmodule Vutuv.Profiles.Qualification do
     field(:document_moderation, :string)
     field(:document_consented_at, :utc_datetime)
     field(:document_consent, :boolean, virtual: true)
+    # Phase 4f: the member's manual order; NULL keeps the date ordering.
+    field(:position, :integer)
+    # Phase 4g: pre-hide this credential in CV downloads by default (see
+    # `Vutuv.Profiles.WorkExperience` for the same flag).
+    field(:auto_hide?, :boolean, default: false)
 
     belongs_to(:user, Vutuv.Accounts.User)
     # Reserved for issue #857; always nil now, so it is not cast.
@@ -63,7 +68,7 @@ defmodule Vutuv.Profiles.Qualification do
     timestamps()
   end
 
-  @cast_fields ~w(name kind issuer awarded_month awarded_year expires_month expires_year credential_id url)a
+  @cast_fields ~w(name kind issuer awarded_month awarded_year expires_month expires_year credential_id url auto_hide?)a
 
   @doc "The known kinds (certification | license)."
   def kinds, do: @kinds
@@ -257,6 +262,7 @@ defmodule Vutuv.Profiles.Qualification do
   """
   def ordered(query \\ __MODULE__) do
     order_by(query, [q],
+      asc_nulls_last: q.position,
       desc_nulls_last: q.awarded_year,
       desc_nulls_last: q.awarded_month,
       asc: q.name

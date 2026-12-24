@@ -4,6 +4,11 @@ defmodule VutuvWeb.UserController do
   plug(VutuvWeb.Plug.RequireLogin when action in [:delete, :confirm_delete])
   plug(VutuvWeb.Plug.AuthUser when action in [:edit, :update])
   plug(VutuvWeb.Plug.EnsureActivated when action not in [:delete, :confirm_delete])
+  # The profile does not ride :user_pipe (this controller declares the slug
+  # plugs itself), so the instance-level privacy gate has to be declared here
+  # too — same order rationale as in the pipeline: an account withheld for its
+  # own reasons keeps that reason's honest status.
+  plug(VutuvWeb.Plug.EnsurePrivate when action not in [:delete, :confirm_delete])
   plug(VutuvWeb.Plug.AgentExportOptOut when action in [:show])
   import VutuvWeb.UserHelpers
 
@@ -71,14 +76,19 @@ defmodule VutuvWeb.UserController do
   defp show_html(conn, _params) do
     # The profile also advertises the member's RSS feed next to the agent
     # formats respond/2 already put there.
+    user = conn.assigns[:user]
+
+    feed_name =
+      if User.profile_title_visible?(user, conn.assigns[:current_user]),
+        do: full_name(user),
+        else: user.username
+
     conn =
       AgentDocs.put_feed_alternate(
         conn,
-        VutuvWeb.Feeds.user_feed_path(conn.assigns[:user]),
-        "#{full_name(conn.assigns[:user])} · #{gettext("Posts")}"
+        VutuvWeb.Feeds.user_feed_path(user),
+        "#{feed_name} · #{gettext("Posts")}"
       )
-
-    user = conn.assigns[:user]
 
     # Drop the controller's own `:app` layout: the LiveView brings the `:app`
     # layout itself, so without this the page chrome — ShellLive included —

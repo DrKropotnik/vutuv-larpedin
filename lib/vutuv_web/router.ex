@@ -2,10 +2,6 @@ defmodule VutuvWeb.Router do
   use VutuvWeb, :router
   alias VutuvWeb.Plug, as: Plugs
 
-  if Mix.env() == :dev do
-    forward("/sent_emails", Plug.Swoosh.MailboxPreview)
-  end
-
   pipeline :browser do
     # The tag host (`tags.<our host>`, issue #1330) publishes ActivityPub
     # actors and nothing a person reads, so a page asked for there leaves for
@@ -38,6 +34,10 @@ defmodule VutuvWeb.Router do
     plug(Plugs.AgentLinks)
     plug(:put_root_layout, html: {VutuvWeb.LayoutHTML, :root})
     plug(Plugs.ConfigureSession, repo: Vutuv.Repo)
+    # The site theme (todo #13): the pinned theme domain wins, otherwise the
+    # member's own choice or the installation default. Assigned before the
+    # layout so the title, shell, footer and CV branding all agree.
+    plug(Plugs.SiteTheme)
     # Which identity the member is speaking as (issue #1335). Right after the
     # plug that decides WHO they are, and re-asked here on every request rather
     # than trusted from the session.
@@ -126,6 +126,10 @@ defmodule VutuvWeb.Router do
     plug(Plugs.NoIndex)
     plug(Plugs.UserResolveSlug)
     plug(Plugs.EnsureActivated)
+    # After EnsureActivated on purpose: an account withheld for its own reasons
+    # keeps that reason's honest status; this one only speaks for the
+    # installation (profiles_private), with the CV exports on the allowlist.
+    plug(Plugs.EnsurePrivate)
     plug(Plugs.AgentExportOptOut)
   end
 
@@ -160,6 +164,7 @@ defmodule VutuvWeb.Router do
     plug(Plugs.ContentSecurityPolicy)
     plug(:put_root_layout, html: {VutuvWeb.LayoutHTML, :root})
     plug(Plugs.ConfigureSession, repo: Vutuv.Repo)
+    plug(Plugs.SiteTheme)
     plug(Plugs.ActingAs)
     plug(Plugs.Locale)
   end
@@ -191,6 +196,17 @@ defmodule VutuvWeb.Router do
   # JSON out, no session, no CSRF — RFC 6749's token/revocation endpoints.
   pipeline :oauth_token do
     plug(:accepts, ["json"])
+  end
+
+  if Mix.env() == :dev do
+    # The local Swoosh mailbox preview holds every outgoing dev email, including
+    # login PINs, so it is admin-only like /admin. Kept before the /:slug
+    # routes so "sent_emails" is never swallowed by a profile catch-all.
+    scope "/" do
+      pipe_through([:browser, :admin])
+
+      forward("/sent_emails", Plug.Swoosh.MailboxPreview)
+    end
   end
 
   # Existing Mastodon clients are pointed at this technical host. Keep this
@@ -1492,6 +1508,22 @@ defmodule VutuvWeb.Router do
     get("/legal/:slug/edit", LegalPageController, :edit)
     put("/legal/:slug", LegalPageController, :update)
 
+    # The installation's own flags (Vutuv.Settings): registration approval and
+    # profile privacy. Two checkboxes on one form, effective on the next
+    # request — there is no cache to warm and no restart.
+    get("/settings", SettingsController, :index)
+    put("/settings", SettingsController, :update)
+
+    # Phase 5a: the installation-wide CV export templates (user_id NULL), the
+    # operator's side of the same table members manage at /settings/cv_templates.
+    get("/cv_templates", CvTemplateController, :index)
+    get("/cv_templates/new", CvTemplateController, :new)
+    post("/cv_templates", CvTemplateController, :create)
+    get("/cv_templates/:id/edit", CvTemplateController, :edit)
+    put("/cv_templates/:id", CvTemplateController, :update)
+    patch("/cv_templates/:id", CvTemplateController, :update)
+    delete("/cv_templates/:id", CvTemplateController, :delete)
+
     # The email newsletter ("Rundbrief"): compose/store a draft, send a test to
     # one address, broadcast to all members, and read the per-recipient delivery
     # log. See Vutuv.Newsletters; test/broadcast are the two extra POST actions.
@@ -1594,16 +1626,21 @@ defmodule VutuvWeb.Router do
     # The profile sections, same doc shape as the public .json pages (the
     # email list is viewer-aware). Which section a route means travels in
     # the route assigns.
-    for section <- ~w(work_experiences links social_media_accounts messengers addresses
+    for section <- ~w(work_experiences educations links social_media_accounts messengers addresses
                       phone_numbers emails tags languages qualifications publications)a do
       get("/users/:slug/#{section}", SectionController, :index,
         assigns: %{section: section, api_scope: "profile:read"}
       )
     end
 
+    # Phase 4e: member-defined profile sections (Interests, Extracurriculars).
+    get("/users/:slug/custom_sections", CustomSectionController, :index,
+      assigns: %{api_scope: "profile:read"}
+    )
+
     # Writes on the authorized user's own sections. No email routes (an
     # address is a PIN-verified identity); tags go through TagController.
-    for section <- ~w(work_experiences links social_media_accounts messengers addresses
+    for section <- ~w(work_experiences educations links social_media_accounts messengers addresses
                       phone_numbers languages qualifications publications)a do
       post("/me/#{section}", SectionController, :create,
         assigns: %{section: section, api_scope: "profile:write"}
@@ -1620,6 +1657,37 @@ defmodule VutuvWeb.Router do
 
     post("/me/tags", TagController, :create, assigns: %{api_scope: "profile:write"})
     delete("/me/tags/:id", TagController, :delete, assigns: %{api_scope: "profile:write"})
+
+    # Phase 4e: custom section CRUD on the authorized member's own profile.
+    post("/me/custom_sections", CustomSectionController, :create,
+      assigns: %{api_scope: "profile:write"}
+    )
+
+    patch("/me/custom_sections/:id", CustomSectionController, :update,
+      assigns: %{api_scope: "profile:write"}
+    )
+
+    delete("/me/custom_sections/:id", CustomSectionController, :delete,
+      assigns: %{api_scope: "profile:write"}
+    )
+
+    post("/me/custom_sections/:section_id/entries", CustomSectionController, :create_entry,
+      assigns: %{api_scope: "profile:write"}
+    )
+
+    patch(
+      "/me/custom_sections/:section_id/entries/:id",
+      CustomSectionController,
+      :update_entry,
+      assigns: %{api_scope: "profile:write"}
+    )
+
+    delete(
+      "/me/custom_sections/:section_id/entries/:id",
+      CustomSectionController,
+      :delete_entry,
+      assigns: %{api_scope: "profile:write"}
+    )
 
     # Pending post images (multipart upload; attach via image_ids in
     # POST /posts, swept after a day if left unattached).
@@ -1868,6 +1936,9 @@ defmodule VutuvWeb.Router do
     patch("/apps", SettingsController, :update_apps)
     put("/language", SettingsController, :update_language)
     patch("/language", SettingsController, :update_language)
+    put("/site_theme", SettingsController, :update_site_theme)
+    patch("/site_theme", SettingsController, :update_site_theme)
+    post("/site_theme/reset", SettingsController, :reset_site_theme)
     put("/maps", SettingsController, :update_maps)
     patch("/maps", SettingsController, :update_maps)
     put("/post_display", SettingsController, :update_post_display)
@@ -2002,6 +2073,7 @@ defmodule VutuvWeb.Router do
     # automatic heuristic (issue #833).
     put("/work_experiences/:id/pin", WorkExperienceController, :pin)
     delete("/work_experiences/:id/pin", WorkExperienceController, :unpin)
+    post("/work_experiences/:id/move", WorkExperienceController, :move)
     get("/work_experiences", WorkExperienceController, :manage)
 
     # The editor's verified-organization link suggestion (issue #931), a JSON match
@@ -2023,11 +2095,63 @@ defmodule VutuvWeb.Router do
     # never read as an education id.
     put("/educations/:id/pin", EducationController, :pin)
     delete("/educations/:id/pin", EducationController, :unpin)
+    post("/educations/:id/move", EducationController, :move)
     get("/educations", EducationController, :manage)
+
+    # Phase 4c: the member's CV categories (built-in + custom, reorder, hide).
+    get("/section_kinds", SectionKindController, :index)
+    post("/section_kinds", SectionKindController, :create)
+    patch("/section_kinds/:id", SectionKindController, :update)
+    post("/section_kinds/:id/toggle", SectionKindController, :toggle)
+    post("/section_kinds/:id/move", SectionKindController, :move)
+    delete("/section_kinds/:id", SectionKindController, :delete)
+
+    # Phase 5a: the member's CV export templates (LaTeX / HTML / JSON Resume
+    # themes), applied from the CV builder's download panel via ?template=.
+    get("/cv_templates", CvTemplateController, :index)
+    get("/cv_templates/new", CvTemplateController, :new)
+    post("/cv_templates", CvTemplateController, :create)
+    get("/cv_templates/:id/edit", CvTemplateController, :edit)
+    put("/cv_templates/:id", CvTemplateController, :update)
+    patch("/cv_templates/:id", CvTemplateController, :update)
+    delete("/cv_templates/:id", CvTemplateController, :delete)
+
+    # Phase 3 (todo #11): the mirror management page — track a remote vutuv
+    # profile, sync it on demand, resolve diverged records. Defined before the
+    # /:slug catch-all scope; "mirrors" is a reserved settings word.
+    get("/mirrors", MirrorController, :index)
+    post("/mirrors", MirrorController, :create)
+    post("/mirrors/records/:record_id/keep_local", MirrorController, :keep_local)
+    post("/mirrors/records/:record_id/take_remote", MirrorController, :take_remote)
+    post("/mirrors/:id/sync", MirrorController, :sync)
+    post("/mirrors/:id/token", MirrorController, :update_token)
+    post("/mirrors/:id/stop", MirrorController, :stop)
+    post("/mirrors/:id/resume", MirrorController, :resume)
+    delete("/mirrors/:id", MirrorController, :delete)
 
     resources("/educations", EducationController,
       only: [:new, :create, :edit, :update, :delete],
       as: :settings_education
+    )
+
+    # Phase 6 (todo #8): the documents (transcripts, letters of attendance)
+    # attached to an education entry. Private by default; the owner can opt one
+    # into public display and the public twin is served under /:slug below.
+    post("/educations/:education_id/documents", EducationDocumentController, :create)
+
+    put(
+      "/educations/:education_id/documents/:id/visibility",
+      EducationDocumentController,
+      :update_visibility,
+      as: :settings_education_document_visibility
+    )
+
+    delete("/educations/:education_id/documents/:id", EducationDocumentController, :delete,
+      as: :settings_education_document
+    )
+
+    get("/educations/:education_id/documents/:id/:file", EducationDocumentController, :show,
+      as: :education_document
     )
 
     get("/languages", LanguageController, :manage)
@@ -2038,6 +2162,7 @@ defmodule VutuvWeb.Router do
     )
 
     get("/publications", PublicationController, :manage)
+    post("/publications/:id/move", PublicationController, :move)
     # "Import from ORCID" (issue #2383): the preview, and the POST that writes
     # the picks. Before the resources block, which has no :show, so the word
     # "orcid" can never be read as an entry's slug here.
@@ -2050,6 +2175,7 @@ defmodule VutuvWeb.Router do
     )
 
     get("/qualifications", QualificationController, :manage)
+    post("/qualifications/:id/move", QualificationController, :move)
 
     resources("/qualifications", QualificationController,
       only: [:new, :create, :edit, :update, :delete],
@@ -2065,6 +2191,58 @@ defmodule VutuvWeb.Router do
     )
 
     get("/job_references", JobReferenceController, :manage)
+    post("/job_references/:id/move", JobReferenceController, :move)
+
+    # Phase 4e/4f: member-defined profile sections and their entries.
+    get("/custom_sections", CustomSectionController, :manage)
+    get("/custom_sections/new", CustomSectionController, :new)
+    post("/custom_sections", CustomSectionController, :create)
+    get("/custom_sections/:id/edit", CustomSectionController, :edit)
+    patch("/custom_sections/:id", CustomSectionController, :update)
+    delete("/custom_sections/:id", CustomSectionController, :delete)
+    post("/custom_sections/:id/move", CustomSectionController, :move)
+
+    get(
+      "/custom_sections/:section_id/entries/new",
+      CustomSectionController,
+      :new_entry,
+      as: :settings_custom_section_entry_new
+    )
+
+    post(
+      "/custom_sections/:section_id/entries",
+      CustomSectionController,
+      :create_entry,
+      as: :settings_custom_section_entries
+    )
+
+    get(
+      "/custom_sections/:section_id/entries/:id/edit",
+      CustomSectionController,
+      :edit_entry,
+      as: :settings_custom_section_entry_edit
+    )
+
+    patch(
+      "/custom_sections/:section_id/entries/:id",
+      CustomSectionController,
+      :update_entry,
+      as: :settings_custom_section_entry
+    )
+
+    delete(
+      "/custom_sections/:section_id/entries/:id",
+      CustomSectionController,
+      :delete_entry,
+      as: :settings_custom_section_entry
+    )
+
+    post(
+      "/custom_sections/:section_id/entries/:id/move",
+      CustomSectionController,
+      :move_entry,
+      as: :settings_custom_section_entry_move
+    )
 
     resources("/job_references", JobReferenceController,
       only: [:new, :create, :edit, :update, :delete],
@@ -2129,7 +2307,7 @@ defmodule VutuvWeb.Router do
   scope "/", VutuvWeb do
     pipe_through(:browser)
 
-    # No :index — the public member directory lives at /members
+    # No :index — the public member directory lives at /system/members
     # (DirectoryController), so UserController never lists. No :new/:create either —
     # registration is the landing-page form (POST /new_registration); the
     # UserController versions were unreachable (EnsureActivated 404'd them).
@@ -2179,6 +2357,17 @@ defmodule VutuvWeb.Router do
       resources("/messengers", MessengerController, only: [:index, :show])
       resources("/work_experiences", WorkExperienceController, only: [:index, :show])
       resources("/educations", EducationController, only: [:index, :show])
+
+      # The public twin of an education document's proxy: opted-in and released
+      # documents only, with the same immutable fingerprinted URLs as the
+      # settings proxy.
+      get(
+        "/educations/:education_id/documents/:id/:file",
+        EducationDocumentController,
+        :public_show,
+        as: :public_education_document
+      )
+
       resources("/languages", LanguageController, only: [:index, :show])
       resources("/publications", PublicationController, only: [:index, :show])
       resources("/qualifications", QualificationController, only: [:index, :show])

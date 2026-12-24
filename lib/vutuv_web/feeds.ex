@@ -148,7 +148,7 @@ defmodule VutuvWeb.Feeds do
   # a feed — readers resolve nothing. Protocol-relative (`//host`) URLs are
   # left alone.
   defp absolutize_urls(html) do
-    VutuvWeb.Markdown.absolutize_html(html, VutuvWeb.Endpoint.url())
+    VutuvWeb.Markdown.absolutize_html(html, VutuvWeb.PublicHost.url())
   end
 
   # A literal "]]>" in the rendered body would close the CDATA section.

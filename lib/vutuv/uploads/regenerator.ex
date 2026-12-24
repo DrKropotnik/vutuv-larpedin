@@ -44,7 +44,7 @@ defmodule Vutuv.Uploads.Regenerator do
   alias Vutuv.Repo
   alias Vutuv.Uploads.Originals
 
-  @types ~w(avatars covers screenshots post_images job_posting_images qualification_documents job_reference_documents organization_images press_kit attachment_pages)a
+  @types ~w(avatars covers screenshots post_images job_posting_images qualification_documents education_documents job_reference_documents organization_images press_kit attachment_pages)a
 
   # Where each public tree may still hold an original-pattern file (the
   # pre-private-tree layouts). Scanned by the final orphan pass.
@@ -137,6 +137,9 @@ defmodule Vutuv.Uploads.Regenerator do
   defp do_regenerate(:qualification_documents, qualification, opts),
     do: Vutuv.QualificationDocument.regenerate(qualification.id, opts)
 
+  defp do_regenerate(:education_documents, document, opts),
+    do: Vutuv.EducationDocument.regenerate(document.id, opts)
+
   # `JobReferenceDocument.regenerate/2` has existed the whole time, documented
   # as "the regenerator hook", and nothing called it — so a Spec change left
   # every stored Arbeitszeugnis thumbnail on the old encoding for ever while
@@ -216,6 +219,9 @@ defmodule Vutuv.Uploads.Regenerator do
 
   defp rows(:qualification_documents),
     do: Repo.all(from(q in Qualification, where: not is_nil(q.document)))
+
+  defp rows(:education_documents),
+    do: Repo.all(from(d in Vutuv.Profiles.EducationDocument, where: not is_nil(d.fingerprint)))
 
   defp rows(:job_reference_documents),
     do: Repo.all(from(r in Vutuv.References.JobReference, where: not is_nil(r.document)))

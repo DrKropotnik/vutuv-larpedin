@@ -24,6 +24,7 @@ defmodule Vutuv.Languages do
   # localized name for display.
   @languages [
     {"en", "English"},
+    {"eo", "Esperanto"},
     {"de", "German"},
     {"fr", "French"},
     {"es", "Spanish"},

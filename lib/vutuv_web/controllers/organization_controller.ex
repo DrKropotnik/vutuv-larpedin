@@ -112,7 +112,7 @@ defmodule VutuvWeb.OrganizationController do
   # `/:handle`. A handle-less organization falls through to the request-path default
   # (its `/organizations/:slug`).
   defp put_organization_canonical(conn, %{username: username}) when is_binary(username),
-    do: assign(conn, :canonical_url, VutuvWeb.Endpoint.url() <> "/" <> username)
+    do: assign(conn, :canonical_url, VutuvWeb.PublicHost.url() <> "/" <> username)
 
   defp put_organization_canonical(conn, _organization), do: conn
 

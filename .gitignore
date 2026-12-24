@@ -107,6 +107,8 @@ assets/node_modules
 # Transient log written by the deploy skill's `mix precommit` run (redirected
 # to a file so its output never streams into the agent's context). Disposable.
 /precommit.log
+/.nix-run.log
+/.nix-run.pid
 
 # teaser recorder (scripts/teaser): its npm install
 /scripts/teaser/node_modules
@@ -118,3 +120,23 @@ assets/node_modules
 
 # ExUnit @tag :tmp_dir scratch space (test runs write here).
 /tmp/
+
+# ── Local build/runtime junk — never commit ───────────────────────────────
+# Nix-driven Mix/Hex homes (flake.nix points MIX_HOME/HEX_HOME at these).
+/.nix-mix/
+/.nix-hex/
+
+# Stray compiled beams and kernel core dumps from manual `elixirc` runs and
+# OOM-killed compiles (they land in the repo root).
+*.beam
+/core.*
+
+# Local PostgreSQL data dir (flake.nix uses this for non-root shells).
+/.pgdata/
+
+# Education-document upload storage — runtime uploads, same class as the
+# /qualification_documents and /job_reference_documents trees above.
+/education_documents/
+
+# Local agent/tool config (opencode), not project source.
+/opencode.json

@@ -161,6 +161,11 @@ defmodule Vutuv.AccountEvents do
     "account_unfrozen" => [],
     "account_restored" => [],
     "identity_verified" => [],
+    # The registration-approval decision (installation setting
+    # `registration_requires_approval`), recorded by the admin member browser
+    # like every other admin act on somebody else's account.
+    "registration_approved" => [],
+    "registration_rejected" => [],
     "preferences_overridden" => ["fields"],
     "activity_log_viewed" => ["member"],
     # Speaking in an organization's name (issue #1335). Their own kinds rather

@@ -40,7 +40,7 @@
 
   <.editform_field form={f} field={:kind}>
     <%= label f, :kind, gettext("Category") %>
-    <%= select f, :kind, kind_options(), err_attrs(f, :kind) %>
+    <%= select f, :kind, kind_options(@changeset.data.user_id), err_attrs(f, :kind) %>
     <%= error_tag f, :kind %>
   </.editform_field>
 
@@ -111,6 +111,9 @@
   <%!-- The author's "tell my followers" choice (issue #980). Only the new-entry
         form passes :followers, so an edit never re-announces an old entry. --%>
   <.announce_to_followers_field :if={assigns[:followers]} form={f} followers={@followers} />
+
+  <%!-- Phase 4g: the standing "leave this out of my CV downloads" flag. --%>
+  <.auto_hide_field form={f} />
 
   <.form_actions backlink={@backlink} delete_to={assigns[:delete_to]} />
 </.form>

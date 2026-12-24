@@ -1,0 +1,126 @@
+<%!-- Shared entry form fields: title, organization, period, description. --%>
+<div>
+  <label for="entry_title" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+    {gettext("Title")}
+  </label>
+  <input
+    type="text"
+    id="entry_title"
+    name="custom_section_entry[title]"
+    value={Ecto.Changeset.get_field(@changeset, :title)}
+    required
+    class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+  />
+  <p :for={msg <- field_errors(@changeset, :title)} class="mt-1 text-xs text-red-600">
+    {msg}
+  </p>
+</div>
+
+<div>
+  <label for="entry_organization" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+    {gettext("Organization")}
+  </label>
+  <input
+    type="text"
+    id="entry_organization"
+    name="custom_section_entry[organization]"
+    value={Ecto.Changeset.get_field(@changeset, :organization)}
+    class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+  />
+</div>
+
+<div class="grid grid-cols-2 gap-3">
+  <div>
+    <label for="entry_start_year" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+      {gettext("Start year")}
+    </label>
+    <input
+      type="number"
+      id="entry_start_year"
+      name="custom_section_entry[start_year]"
+      value={Ecto.Changeset.get_field(@changeset, :start_year)}
+      class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+    />
+  </div>
+  <div>
+    <label for="entry_start_month" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+      {gettext("Start month")}
+    </label>
+    <input
+      type="number"
+      min="1"
+      max="12"
+      id="entry_start_month"
+      name="custom_section_entry[start_month]"
+      value={Ecto.Changeset.get_field(@changeset, :start_month)}
+      class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+    />
+  </div>
+  <div>
+    <label for="entry_end_year" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+      {gettext("End year")}
+    </label>
+    <input
+      type="number"
+      id="entry_end_year"
+      name="custom_section_entry[end_year]"
+      value={Ecto.Changeset.get_field(@changeset, :end_year)}
+      class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+    />
+  </div>
+  <div>
+    <label for="entry_end_month" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+      {gettext("End month")}
+    </label>
+    <input
+      type="number"
+      min="1"
+      max="12"
+      id="entry_end_month"
+      name="custom_section_entry[end_month]"
+      value={Ecto.Changeset.get_field(@changeset, :end_month)}
+      class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+    />
+  </div>
+</div>
+<p :for={msg <- field_errors(@changeset, :end_year)} class="text-xs text-red-600">
+  {msg}
+</p>
+
+<div>
+  <label for="entry_description" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+    {gettext("Description")}
+  </label>
+  <textarea
+    id="entry_description"
+    name="custom_section_entry[description]"
+    rows="4"
+    class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+  ><%= Ecto.Changeset.get_field(@changeset, :description) %></textarea>
+</div>
+
+<%!-- Phase 4g: the same standing "leave this out of my CV downloads" flag the
+section forms carry, spelled out because this form writes its fields by hand.
+The hidden input is what makes *unticking* stick: an unchecked box sends
+nothing, and without the false behind it the flag could only ever be set. --%>
+<label class="flex cursor-pointer items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+  <input type="hidden" name="custom_section_entry[auto_hide?]" value="false" />
+  <input
+    type="checkbox"
+    id="entry_auto_hide"
+    name="custom_section_entry[auto_hide?]"
+    value="true"
+    checked={Ecto.Changeset.get_field(@changeset, :auto_hide?)}
+    class="mt-0.5"
+  />
+  <span>
+    <span class="block font-medium text-slate-900 dark:text-white">
+      {gettext("Hide in CV downloads by default")}
+    </span>
+    <span class="block font-normal">
+      {gettext(
+        "The CV builder starts with this entry unticked. You can tick it back in for a single download."
+      )}
+    </span>
+  </span>
+</label>

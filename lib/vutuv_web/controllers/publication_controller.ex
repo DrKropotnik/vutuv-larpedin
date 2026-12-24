@@ -1,6 +1,8 @@
 defmodule VutuvWeb.PublicationController do
   use VutuvWeb, :controller
 
+  import Ecto.Query
+
   alias Vutuv.Profiles.CvUpdates
   alias Vutuv.Profiles.OrcidImport
   alias Vutuv.Profiles.Publication
@@ -224,4 +226,22 @@ defmodule VutuvWeb.PublicationController do
       redirect_to: ~p"/settings/publications"
     )
   end
+
+  # Phase 4f: manual ordering over the date default.
+  def move(conn, %{"direction" => direction}) do
+    publication = conn.assigns[:publication]
+    user = conn.assigns[:user]
+
+    query =
+      from(p in Publication, where: p.user_id == ^user.id)
+      |> Publication.ordered()
+
+    Vutuv.Ordering.move_ordered(query, publication.id, direction_atom(direction))
+
+    conn
+    |> redirect(to: ~p"/settings/publications")
+  end
+
+  defp direction_atom("up"), do: :up
+  defp direction_atom(_), do: :down
 end

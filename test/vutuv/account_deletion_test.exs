@@ -220,7 +220,7 @@ defmodule Vutuv.AccountDeletionTest do
         assert email.to == [{"Stefan Wintermeyer", "sw@wintermeyer-consulting.de"}]
         assert email.subject =~ "@zaphod"
         assert email.text_body =~ "victim@example.com"
-        assert email.text_body =~ "+49 30 5551234"
+        assert email.text_body =~ "+49 (30) 5551234"
         true
       end)
 

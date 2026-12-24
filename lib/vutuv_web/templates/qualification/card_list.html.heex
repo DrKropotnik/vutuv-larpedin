@@ -25,9 +25,15 @@ and, for the owner, the calm Edit/Delete actions. --%>
     >
       <.qualification_row user={@user} qualification={qualification} as_owner?={@as_owner?} />
 
+      <.resource_move_controls
+        :if={@as_owner?}
+        action={~p"/settings/qualifications/#{qualification}/move"}
+        class="ml-auto shrink-0"
+      />
+
       <.row_actions
         :if={@as_owner?}
-        class="ml-auto shrink-0"
+        class="shrink-0"
         edit_to={~p"/settings/qualifications/#{qualification}/edit"}
         delete_to={~p"/settings/qualifications/#{qualification}"}
       />
@@ -47,9 +53,15 @@ and, for the owner, the calm Edit/Delete actions. --%>
     >
       <.qualification_row user={@user} qualification={qualification} as_owner?={@as_owner?} />
 
+      <.resource_move_controls
+        :if={@as_owner?}
+        action={~p"/settings/qualifications/#{qualification}/move"}
+        class="ml-auto shrink-0"
+      />
+
       <.row_actions
         :if={@as_owner?}
-        class="ml-auto shrink-0"
+        class="shrink-0"
         edit_to={~p"/settings/qualifications/#{qualification}/edit"}
         delete_to={~p"/settings/qualifications/#{qualification}"}
       />

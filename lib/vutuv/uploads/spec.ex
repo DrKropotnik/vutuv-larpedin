@@ -213,6 +213,12 @@ defmodule Vutuv.Uploads.Spec do
     qualification_document: [
       %{name: :thumb, fit: {:box_down, 640}, quality: 58}
     ],
+    # A transcript / letter of attendance on an education entry
+    # (Vutuv.EducationDocument): the same shape as a certificate's proof — one
+    # aspect-preserving thumbnail of a portrait A4 scan.
+    education_document: [
+      %{name: :thumb, fit: {:box_down, 640}, quality: 58}
+    ],
     # An Arbeitszeugnis (Vutuv.JobReferenceDocument). Same shape as a
     # qualification's proof — a portrait A4 scan shown as a card thumbnail —
     # but with a second, larger version: a Zeugnis is a page of prose the

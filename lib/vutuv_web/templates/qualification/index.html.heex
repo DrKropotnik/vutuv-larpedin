@@ -3,12 +3,12 @@ and exactly what the agent-format docs render (renewed credentials hidden).
 The owner edits at /settings/qualifications; the header carries a quiet
 "Manage" bridge there. --%>
 <.page_header
-  title={gettext("Certificates & licenses of ") <> full_name(@user)}
+  title={gettext("Certificates & Licenses of ") <> full_name(@user)}
   manage_to={same_user?(@user, @current_user) && ~p"/settings/qualifications"}
   crumbs={[
     gettext("Users"),
     {full_name(@user), ~p"/#{@user}"},
-    gettext("Certificates & licenses")
+    gettext("Certificates & Licenses")
   ]}
 />
 

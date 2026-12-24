@@ -90,9 +90,14 @@ defmodule VutuvWeb.UI do
   attr(:text, :string, required: true)
   attr(:class, :any, default: nil)
 
+  attr(:lie_mode, :atom,
+    default: :mark,
+    doc: "`:mark` (default), `:strip` or `:hide` — see `VutuvWeb.LieVisibility`"
+  )
+
   def markdown_prose(assigns) do
     ~H"""
-    <div class={["markdown markdown--post", @class]}>{Markdown.render(@text)}</div>
+    <div class={["markdown markdown--post", @class]}>{Markdown.render(@text, lie: @lie_mode)}</div>
     """
   end
 
@@ -720,6 +725,42 @@ defmodule VutuvWeb.UI do
     """
   end
 
+  @doc """
+  LarpedIn's advertising for the larp mark (todo #13): one quiet line naming the
+  `!!text!!`, `<lie>` and `<larp>` marks. It renders only when the theme handed
+  to `theme` carries the larp easter eggs, so it is invisible on vutuv and
+  LockedIn.
+
+  Deliberately kept OUT of the site chrome: the header is for navigation, so the
+  feature is advertised where it is actually used — in the frontpage content and
+  beside the writing fields (`VutuvWeb.UI.larp_mark_hint/1` is placed by the
+  landing page and the post composer). The angle-bracket spellings are ordinary
+  text, so HEEx escapes them and the reader sees the literal marks.
+  """
+  attr(:theme, :map, required: true)
+  attr(:class, :string, default: nil)
+
+  def larp_mark_hint(assigns) do
+    ~H"""
+    <p
+      :if={Vutuv.SiteThemes.lie_easter_eggs?(@theme)}
+      data-lie-hint
+      class={[
+        "flex items-start gap-2 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-900",
+        "dark:border-brand-900/60 dark:bg-brand-800/30 dark:text-brand-100",
+        @class
+      ]}
+    >
+      <span aria-hidden="true">🎭</span>
+      <span>
+        {gettext(
+          "Mark it as a larp: wrap played-up words in !!text!!, <lie>text</lie> or <larp>text</larp>."
+        )}
+      </span>
+    </p>
+    """
+  end
+
   # One mark in the selection bubble. `tabindex="-1"` and the mousedown guard
   # in the hook are what keep the selection alive while it is pressed — a
   # focusable button would take focus and collapse the very selection the mark
@@ -865,8 +906,12 @@ defmodule VutuvWeb.UI do
   templates link there when this is on (`config/dev.exs`); it stays off in
   test/prod where that route is absent. Lives here so every `:html` view shares
   it (the login form, both PIN pages).
+
+  Only the boolean `true` turns it on: a config value that arrived as a string
+  (`"false"` from an env-style source) is truthy in Elixir, and the Emailer's
+  capture copy is gated on this flag too — it must never flip on by accident.
   """
-  def dev_mailbox?, do: Application.get_env(:vutuv, :dev_mailbox, false)
+  def dev_mailbox?, do: Application.get_env(:vutuv, :dev_mailbox, false) == true
 
   @doc """
   The link to that mailbox, rendered only where it exists — the whole block the
@@ -5242,6 +5287,34 @@ defmodule VutuvWeb.UI do
   end
 
   @doc """
+  Phase 4g: the CV section form's "leave this out of my downloads" tick, shared
+  by every section whose entries the CV builder offers per entry (work
+  experience, education, publications, certificates, custom-section entries),
+  so the promise reads the same everywhere.
+
+  It sets the entry's own `auto_hide?` flag: the builder at `/:slug/cv` starts
+  with such an entry unticked, and a per-export tick can still put it back.
+  Unlike the followers announcement this is a standing property of the entry,
+  so it belongs on the edit form too.
+  """
+  attr(:form, :any, required: true, doc: "the section form (`:let={f}`)")
+
+  def auto_hide_field(assigns) do
+    ~H"""
+    <div class="editform__field">
+      <.setting_toggle label={gettext("Hide in CV downloads by default")}>
+        <:checkbox>
+          {checkbox(@form, :auto_hide?, class: checkbox_class())}
+        </:checkbox>
+        {gettext(
+          "The CV builder starts with this entry unticked. You can tick it back in for a single download."
+        )}
+      </.setting_toggle>
+    </div>
+    """
+  end
+
+  @doc """
   A profile section index's body: the owner's drag-and-drop reorder tool
   (`VutuvWeb.SectionReorderLive`, embedded once they have entries) or, for a
   visitor / an empty list, the read-only `card_list` passed as the inner block.
@@ -5264,6 +5337,30 @@ defmodule VutuvWeb.UI do
     <% else %>
       {render_slot(@inner_block)}
     <% end %>
+    """
+  end
+
+  @doc """
+  Phase 4f: up/down arrows for a manually ordered entry. Posts to `@action`
+  with a `direction` query parameter; the target route is the section's
+  `/settings/.../:id/move` action.
+  """
+  attr(:action, :string, required: true)
+  attr(:class, :any, default: nil)
+
+  def resource_move_controls(assigns) do
+    ~H"""
+    <span class={["inline-flex items-center gap-1", @class]}>
+      <.link
+        :for={{dir, label, glyph} <- [{"up", gettext("Move up"), "↑"}, {"down", gettext("Move down"), "↓"}]}
+        href={@action <> "?direction=" <> dir}
+        method="post"
+        class="rounded px-1.5 py-0.5 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+        aria-label={label}
+      >
+        {glyph}
+      </.link>
+    </span>
     """
   end
 
@@ -5855,7 +5952,7 @@ defmodule VutuvWeb.UI do
            hint: gettext("Schools, universities, degrees"),
            terms: gettext("cv resume study studies school university degree")
          ),
-         row(:qualifications, gettext("Certificates & licenses"), ~p"/settings/qualifications",
+         row(:qualifications, gettext("Certificates & Licenses"), ~p"/settings/qualifications",
            hint: gettext("Credentials, with proof documents"),
            terms: gettext("certificate licence diploma credential award proof document")
          ),
@@ -5867,6 +5964,14 @@ defmodule VutuvWeb.UI do
          row(:languages, gettext("Language skills"), ~p"/settings/languages",
            hint: gettext("The languages you speak"),
            terms: gettext("language speak spoken fluent native mother tongue")
+         ),
+         row(:section_kinds, gettext("CV categories"), ~p"/settings/section_kinds",
+           hint: gettext("Rename, reorder or add your own CV categories"),
+           terms: gettext("category categories kind kinds section sort order hobbies")
+         ),
+         row(:custom_sections, gettext("Custom sections"), ~p"/settings/custom_sections",
+           hint: gettext("Your own profile sections, like Interests or Extracurriculars"),
+           terms: gettext("custom section interests extracurricular hobbies activities")
          ),
          # The tenth row of this group (issue #2350), one past the press kit's
          # nine — it is CV content like the five rows above it, and no other
@@ -5881,6 +5986,17 @@ defmodule VutuvWeb.UI do
          row(:tags, gettext("Tags"), ~p"/settings/tags",
            hint: gettext("The topics you are known for"),
            terms: gettext("skill topic keyword expertise endorsement")
+         ),
+         row(:cv_templates, gettext("Export templates"), ~p"/settings/cv_templates",
+           hint: gettext("Your own LaTeX, HTML and JSON Resume export templates"),
+           terms:
+             gettext(
+               "template templates cv export latex pdf jsonresume theme html tex lebenslauf"
+             )
+         ),
+         row(:mirrors, gettext("Mirrors"), ~p"/settings/mirrors",
+           hint: gettext("Mirror another installation's profile into your sections"),
+           terms: gettext("mirror mirrors sync remote vutuv profile import track")
          )
        ]},
       {gettext("Contact details"),

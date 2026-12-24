@@ -29,7 +29,8 @@ defmodule Vutuv.Moderation.ImageScans do
   instead of that it is running — see `stall_after_seconds/0` and issue #2149.
   With
   `:moderate_images` off (tests, installations without Ollama) assets are
-  created `approved` and this module is dormant.
+  created `approved`; `auto_approve_pending/0` releases anything still waiting
+  from an earlier enabled run, and this module is otherwise dormant.
   """
 
   import Ecto.Query
@@ -189,11 +190,66 @@ defmodule Vutuv.Moderation.ImageScans do
     end
   end
 
+  @doc """
+  Releases every image still waiting in the queue when image moderation is
+  off. Open scans are settled `approved` through the normal per-kind approval
+  path, and any pending asset whose scan row was lost is released the same
+  way (files are promoted out of quarantine, pointers flip, pages are
+  notified). Returns the number of assets released. A no-op when
+  `:moderate_images` is on.
+
+  `Vutuv.Moderation.ImageScanWorker` calls this at boot and on its hourly
+  repair pass, so switching moderation off does not leave earlier uploads in
+  owner-only limbo.
+  """
+  def auto_approve_pending do
+    if enabled?() do
+      0
+    else
+      open_count =
+        from(s in ImageScan, where: s.status in ^@open_statuses)
+        |> Repo.all()
+        |> Enum.count(&approve_queued_scan/1)
+
+      stranded_count =
+        ImageSubjects.stranded_pending()
+        |> Enum.count(fn {kind, subject_id, owner_id, fingerprint} ->
+          scan = %ImageScan{
+            kind: kind,
+            subject_id: subject_id,
+            owner_user_id: owner_id,
+            fingerprint: fingerprint
+          }
+
+          match?(:ok, ImageSubjects.apply_approved(scan))
+        end)
+
+      open_count + stranded_count
+    end
+  end
+
+  defp approve_queued_scan(%ImageScan{} = scan) do
+    fields = [
+      category: "safe",
+      reason: "AI image moderation disabled",
+      model: "disabled"
+    ]
+
+    case claim(scan, scan.status, "approved", fields) do
+      nil ->
+        false
+
+      resolved ->
+        match?(:ok, ImageSubjects.apply_approved(resolved))
+    end
+  end
+
   ## Draining the queue
 
   @doc """
   Scans every due job through the model. A no-op when `:moderate_images` is
-  off (rows stay `pending`). `opts`: `judge:` injects the per-file verdict
+  off (the worker auto-approves queued rows instead). `opts`: `judge:`
+  injects the per-file verdict
   function (tests stub it; defaults to `Vutuv.Moderation.Ollama.moderate_file/1`),
   `force:` runs even with the flag off, `limit:` caps the batch.
   """
@@ -536,9 +592,11 @@ defmodule Vutuv.Moderation.ImageScans do
   end
 
   defp maybe_stamp_resolution(set, to_status) when to_status in ~w(approved rejected canceled) do
-    Keyword.merge(set,
-      scanned_at: DateTime.utc_now(:second),
-      model: Application.get_env(:vutuv, :ollama_vision_model, "qwen3-vl:8b")
+    set
+    |> Keyword.put_new(:scanned_at, DateTime.utc_now(:second))
+    |> Keyword.put_new(
+      :model,
+      Application.get_env(:vutuv, :ollama_vision_model, "qwen3-vl:8b")
     )
   end
 

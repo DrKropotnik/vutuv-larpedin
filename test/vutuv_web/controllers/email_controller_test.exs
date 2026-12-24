@@ -80,6 +80,18 @@ defmodule VutuvWeb.EmailControllerTest do
       assert html =~ email.value
       refute html =~ "email[value]"
     end
+
+    test "shows the CV anti-scrape display-mode selectors", %{conn: conn} do
+      {conn, user} = create_and_login_user(conn)
+      %{emails: [email]} = Repo.preload(user, :emails)
+
+      html = conn |> get(~p"/settings/emails/#{email}/edit") |> html_response(200)
+
+      # One select per audience, each offering the four modes.
+      assert html =~ ~s(name="email[cv_member_display]")
+      assert html =~ ~s(name="email[cv_anonymous_display]")
+      assert html =~ "Encoded (anti-scrape)"
+    end
   end
 
   describe "update" do
@@ -110,6 +122,32 @@ defmodule VutuvWeb.EmailControllerTest do
 
       assert redirected_to(conn) == ~p"/settings/emails"
       assert Repo.get(Email, email.id).email_type == "Personal"
+    end
+
+    test "sets the CV anti-scrape display modes per audience", %{conn: conn} do
+      {conn, user} = create_and_login_user(conn)
+      %{emails: [email]} = Repo.preload(user, :emails)
+
+      conn =
+        put(conn, ~p"/settings/emails/#{email}",
+          email: %{"cv_member_display" => "encoded", "cv_anonymous_display" => "javascript"}
+        )
+
+      assert redirected_to(conn) == ~p"/settings/emails"
+      reloaded = Repo.get(Email, email.id)
+      assert reloaded.cv_member_display == "encoded"
+      assert reloaded.cv_anonymous_display == "javascript"
+      # A visible member mode keeps auto_hide? off.
+      refute reloaded.auto_hide?
+    end
+
+    test "a hidden member display turns auto_hide? on", %{conn: conn} do
+      {conn, user} = create_and_login_user(conn)
+      %{emails: [email]} = Repo.preload(user, :emails)
+
+      put(conn, ~p"/settings/emails/#{email}", email: %{"cv_member_display" => "hidden"})
+
+      assert Repo.get(Email, email.id).auto_hide?
     end
   end
 end

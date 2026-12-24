@@ -51,7 +51,7 @@ defmodule Vutuv.Credentials do
   derived from the endpoint URL (dev `localhost`, prod `vutuv.de`). A credential
   bound to `vutuv.de` works on both the apex and `www.vutuv.de`.
   """
-  def rp_id, do: URI.parse(VutuvWeb.Endpoint.url()).host
+  def rp_id, do: URI.parse(VutuvWeb.PublicHost.url()).host
 
   @doc """
   The list of page origins an assertion may come from. The endpoint's own origin
@@ -59,7 +59,7 @@ defmodule Vutuv.Credentials do
   browser never reaches with a `www.` prefix).
   """
   def origins do
-    uri = URI.parse(VutuvWeb.Endpoint.url())
+    uri = URI.parse(VutuvWeb.PublicHost.url())
 
     uri.host
     |> host_variants()

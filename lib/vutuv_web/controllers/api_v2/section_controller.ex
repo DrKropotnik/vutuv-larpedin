@@ -4,8 +4,8 @@ defmodule VutuvWeb.ApiV2.SectionController do
 
   Reads: `GET /api/2.0/users/:slug/<section>` — the same doc maps the public
   `.json` section pages serve, with one viewer-dependent exception: the
-  email list shows what the viewer would see on the page (public addresses,
-  or all of them for the owner / when the owner follows the viewer).
+  email and phone lists show what the viewer would see on the page (public
+  contacts, or all of them for the owner).
 
   Writes: `POST /api/2.0/me/<section>`, `PATCH`/`DELETE
   /api/2.0/me/<section>/:id` — always on the authorized user's own entries,
@@ -21,6 +21,7 @@ defmodule VutuvWeb.ApiV2.SectionController do
 
   alias Vutuv.Profiles.{
     Address,
+    Education,
     Language,
     Messenger,
     PhoneNumber,
@@ -45,6 +46,7 @@ defmodule VutuvWeb.ApiV2.SectionController do
 
   @writable %{
     work_experiences: %{assoc: :work_experiences, schema: WorkExperience},
+    educations: %{assoc: :educations, schema: Education},
     links: %{assoc: :urls, schema: Url},
     social_media_accounts: %{assoc: :social_media_accounts, schema: SocialMediaAccount},
     messengers: %{assoc: :messengers, schema: Messenger},
@@ -139,8 +141,9 @@ defmodule VutuvWeb.ApiV2.SectionController do
   defp after_delete(:qualifications, record), do: QualificationDocument.delete(record.id)
   defp after_delete(_section, _record), do: :ok
 
-  # The email list is the one viewer-dependent section (see moduledoc).
+  # The email and phone lists are the viewer-dependent sections (see moduledoc).
   defp entries(user, :emails, viewer), do: UserHelpers.emails_for_display(user, viewer)
+  defp entries(user, :phone_numbers, viewer), do: UserHelpers.phones_for_display(user, viewer)
 
   defp entries(user, :tags, _viewer) do
     Repo.all(from(ut in UserTag.ordered_by_endorsements(), where: ut.user_id == ^user.id))
@@ -153,6 +156,13 @@ defmodule VutuvWeb.ApiV2.SectionController do
   # along so the API entries carry the same facts as the public .json sibling.
   defp entries(user, :work_experiences, _viewer) do
     user |> assoc(:work_experiences) |> Repo.all() |> preload_for_doc(:work_experiences)
+  end
+
+  # Educations sort by date like work experiences (the CV's own order), not by
+  # the position column, so they get their own clause rather than the generic
+  # position-ordered one below.
+  defp entries(user, :educations, _viewer) do
+    user |> assoc(:educations) |> Education.order_by_date() |> Repo.all()
   end
 
   # The citing jobs ride along so the API entries carry the same usage facts

@@ -80,7 +80,7 @@ defmodule VutuvWeb.DevDocController do
   # matched, never inside a longer name or an email address. On vutuv.de the
   # two replacements change nothing.
   defp this_installation(text) do
-    base = VutuvWeb.Endpoint.public_url() |> String.trim_trailing("/")
+    base = VutuvWeb.PublicHost.public_url() |> String.trim_trailing("/")
     host = String.replace(base, ~r{\Ahttps?://}, "")
 
     text

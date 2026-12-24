@@ -3,6 +3,8 @@ defmodule VutuvWeb.QualificationController do
 
   require Logger
 
+  import Ecto.Query
+
   alias Vutuv.Moderation.ImageScans
   alias Vutuv.Profiles.CvUpdates
   alias Vutuv.Profiles.Qualification
@@ -14,12 +16,12 @@ defmodule VutuvWeb.QualificationController do
 
   plug(VutuvWeb.Plug.AuthUser when action not in [:index, :show])
   plug(:scrub_params, "qualification" when action in [:create, :update])
-  # Certificates & licenses are keyed by their UUID, not a slug (a credential
+  # Certificates & Licenses are keyed by their UUID, not a slug (a credential
   # name is neither unique nor URL-safe), so ResolveOwnedSlug's slug matching
   # doesn't apply — this owner-scoped resolver safely casts the id instead.
   plug(
     :resolve_qualification
-    when action in [:show, :edit, :update, :delete, :delete_document]
+    when action in [:show, :edit, :update, :delete, :delete_document, :move]
   )
 
   # Index and show are also served as Markdown / text / JSON / XML via
@@ -43,7 +45,7 @@ defmodule VutuvWeb.QualificationController do
           user: user,
           qualifications: user.qualifications,
           page_title:
-            VutuvWeb.UserHelpers.member_page_title(user, gettext("Certificates & licenses"))
+            VutuvWeb.UserHelpers.member_page_title(user, gettext("Certificates & Licenses"))
         )
       end,
       doc: fn -> SectionDocs.build_index(user, :qualifications, user.qualifications) end
@@ -62,7 +64,7 @@ defmodule VutuvWeb.QualificationController do
       user: user,
       qualifications: user.qualifications,
       as_owner?: true,
-      page_title: gettext("Certificates & licenses")
+      page_title: gettext("Certificates & Licenses")
     )
   end
 
@@ -129,7 +131,7 @@ defmodule VutuvWeb.QualificationController do
   defp entry_page_title(user, qualification) do
     label =
       if qualification.name in [nil, ""],
-        do: gettext("Certificates & licenses"),
+        do: gettext("Certificates & Licenses"),
         else: qualification.name
 
     VutuvWeb.UserHelpers.member_page_title(user, label)
@@ -184,6 +186,24 @@ defmodule VutuvWeb.QualificationController do
     |> put_flash(:info, gettext("The uploaded file was removed."))
     |> redirect(to: ~p"/settings/qualifications")
   end
+
+  # Phase 4f: manual ordering over the date default.
+  def move(conn, %{"direction" => direction}) do
+    qualification = conn.assigns[:qualification]
+    user = conn.assigns[:user]
+
+    query =
+      from(q in Qualification, where: q.user_id == ^user.id)
+      |> Qualification.ordered()
+
+    Vutuv.Ordering.move_ordered(query, qualification.id, direction_atom(direction))
+
+    conn
+    |> redirect(to: ~p"/settings/qualifications")
+  end
+
+  defp direction_atom("up"), do: :up
+  defp direction_atom(_), do: :down
 
   # Writes the proof-document files only after the row committed (the #776
   # rule: validate pre-commit, write post-commit, so a rolled-back save never

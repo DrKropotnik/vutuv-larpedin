@@ -31,6 +31,10 @@ defmodule Vutuv.Profiles.Address do
     # the reorder/move actions), never cast from user params. NULLs sort last so
     # legacy rows fall back to creation order until reordered. See Vutuv.Ordering.
     field(:position, :integer)
+    # CV visibility: the universal "is this in the CV at all" flag the builder
+    # writes on an explicit save. Contact items (emails, phone numbers) carry the
+    # richer display modes in Vutuv.CvVisibility; plain items carry just this.
+    field(:auto_hide?, :boolean, default: false)
 
     belongs_to(:user, Vutuv.Accounts.User)
     timestamps()

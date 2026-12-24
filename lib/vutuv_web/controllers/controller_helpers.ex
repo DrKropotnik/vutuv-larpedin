@@ -445,16 +445,27 @@ defmodule VutuvWeb.ControllerHelpers do
   @doc """
   Renders the "this profile is currently unavailable" page and halts with the
   given status (issue #812): `403` for a reversible hold (frozen / suspended /
-  unreachable), `410` for a permanently deactivated account. Unlike
-  `render_error/2`'s generic 403 ("you are not allowed to view this page"), this
-  gives a profile-specific body that owns up to "exists, withheld" without
-  revealing *why*. `VutuvWeb.Plug.EnsureActivated` is the one caller.
+  unreachable / awaiting registration approval), `410` for a permanently
+  deactivated account. Unlike `render_error/2`'s generic 403 ("you are not
+  allowed to view this page"), this gives a profile-specific body that owns up
+  to "exists, withheld" without revealing *why*. Callers:
+  `VutuvWeb.Plug.EnsureActivated` (account state) and
+  `VutuvWeb.Plug.EnsurePrivate` (instance state, which passes
+  `private?: true` for the members-only hint — the same text on every profile,
+  so it says nothing about any one account).
   """
   def render_withheld_profile(%Conn{} = conn, status) when status in [403, 410] do
+    render_withheld_profile(conn, status, [])
+  end
+
+  def render_withheld_profile(conn, status, extra_assigns) when status in [403, 410] do
     conn
     |> Conn.put_status(status)
     |> Phoenix.Controller.put_view(html: VutuvWeb.ErrorHTML)
-    |> Phoenix.Controller.render("profile_unavailable.html", code: status)
+    |> Phoenix.Controller.render(
+      "profile_unavailable.html",
+      Keyword.merge([code: status], extra_assigns)
+    )
     |> Conn.halt()
   end
 

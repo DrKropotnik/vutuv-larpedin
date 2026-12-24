@@ -16,11 +16,17 @@ defmodule VutuvWeb.EducationControllerTest do
 
     conn =
       post(conn, ~p"/settings/educations", %{
-        "education" => %{"school" => "Acme University", "degree" => "BSc"}
+        "education" => %{
+          "school" => "Acme University",
+          "degree" => "BSc",
+          "faculty" => "Faculty of Computing"
+        }
       })
 
     assert redirected_to(conn) == ~p"/settings/educations"
-    assert Repo.get_by(Education, school: "Acme University", user_id: user.id)
+
+    assert %Education{faculty: "Faculty of Computing"} =
+             Repo.get_by(Education, school: "Acme University", user_id: user.id)
   end
 
   test "return 422 when creating an education with no school", %{conn: conn} do

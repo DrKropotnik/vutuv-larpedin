@@ -118,5 +118,57 @@ defmodule Vutuv.Profiles.LanguageTest do
       labels = Enum.map(options, &elem(&1, 0))
       assert labels == Enum.sort_by(labels, &String.downcase/1)
     end
+
+    test "includes Esperanto (phase 4d)" do
+      assert Languages.known?("eo")
+      assert Languages.name("eo") == "Esperanto"
+    end
+  end
+
+  describe "custom languages (phase 4d)" do
+    test "a free-text custom name is valid without a known code" do
+      cs = changeset(%{"custom_name" => "Low German", "proficiency" => "b1"})
+      assert cs.valid?
+      assert Ecto.Changeset.apply_changes(cs).language_code =~ ~r/^custom:low-german-[0-9a-f]{6}$/
+    end
+
+    test "a custom name wins over a selected code and displays as typed" do
+      cs =
+        changeset(%{
+          "custom_name" => " Esperanto Plus ",
+          "language_code" => "en",
+          "proficiency" => "c1"
+        })
+
+      language = Ecto.Changeset.apply_changes(cs)
+      assert language.custom_name == "Esperanto Plus"
+      assert Language.display_name(language) == "Esperanto Plus"
+    end
+
+    test "a curated language displays its localized name" do
+      language = %Language{language_code: "en", custom_name: nil}
+      assert Language.display_name(language) == "English"
+    end
+
+    test "the same custom name derives the same code and a duplicate is rejected by the index" do
+      user = insert(:user)
+
+      cs1 =
+        Ecto.build_assoc(user, :languages)
+        |> Language.changeset(%{"custom_name" => "Swabian", "proficiency" => "native"})
+
+      assert cs1.valid?
+      assert {:ok, inserted} = Repo.insert(cs1)
+      assert inserted.custom_name == "Swabian"
+      assert inserted.language_code =~ ~r/^custom:swabian-[0-9a-f]{6}$/
+
+      cs2 =
+        Ecto.build_assoc(user, :languages)
+        |> Language.changeset(%{"custom_name" => "Swabian", "proficiency" => "b2"})
+
+      assert {:error, cs} = Repo.insert(cs2)
+      errors = cs.errors |> Enum.map(&elem(&1, 0))
+      assert :language_code in errors or :custom_name in errors
+    end
   end
 end

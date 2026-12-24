@@ -8,6 +8,7 @@ defmodule Vutuv.Notifications.EmailerTest do
   use Vutuv.DataCase, async: false
   import Swoosh.TestAssertions
 
+  alias Swoosh.Adapters.Local.Storage.Memory
   alias Vutuv.Notifications.Emailer
 
   @pin "123456"
@@ -164,6 +165,79 @@ defmodule Vutuv.Notifications.EmailerTest do
       Emailer.deliver(email)
 
       assert_email_sent(fn sent -> assert sent.headers["Message-ID"] == original end)
+    end
+  end
+
+  # The dev mailbox at /sent_emails (Plug.Swoosh.MailboxPreview) reads only the
+  # Swoosh Local adapter's memory store, so an instance delivering through a
+  # real SMTP relay showed it empty. The chokepoint keeps a capture copy for
+  # exactly that case — and never double-copies an adapter that already fills
+  # the store.
+  describe "dev mailbox capture" do
+    setup do
+      prev_mailbox = Application.get_env(:vutuv, :dev_mailbox)
+      prev_mailer = Application.get_env(:vutuv, Vutuv.Mailer)
+
+      on_exit(fn ->
+        if prev_mailbox,
+          do: Application.put_env(:vutuv, :dev_mailbox, prev_mailbox),
+          else: Application.delete_env(:vutuv, :dev_mailbox)
+
+        if prev_mailer,
+          do: Application.put_env(:vutuv, Vutuv.Mailer, prev_mailer),
+          else: Application.delete_env(:vutuv, Vutuv.Mailer)
+
+        Memory.delete_all()
+      end)
+
+      Memory.delete_all()
+      :ok
+    end
+
+    test "a real adapter's mail is copied into the preview mailbox" do
+      Application.put_env(:vutuv, :dev_mailbox, true)
+      Application.put_env(:vutuv, Vutuv.Mailer, adapter: Swoosh.Adapters.Logger)
+
+      email =
+        Emailer.base_email()
+        |> Swoosh.Email.to("nobody@example.com")
+        |> Swoosh.Email.subject("Captured in dev")
+        |> Swoosh.Email.text_body("hi")
+
+      assert {:ok, _} = Emailer.deliver(email)
+
+      assert [%Swoosh.Email{subject: "Captured in dev"}] =
+               Memory.all()
+    end
+
+    test "the Test adapter is not double-captured — it already fills the preview" do
+      Application.put_env(:vutuv, :dev_mailbox, true)
+      # config/test.exs leaves the adapter at Swoosh.Adapters.Test.
+
+      email =
+        Emailer.base_email()
+        |> Swoosh.Email.to("nobody@example.com")
+        |> Swoosh.Email.subject("Not captured")
+        |> Swoosh.Email.text_body("hi")
+
+      Emailer.deliver(email)
+
+      assert Memory.all() == []
+    end
+
+    test "the flag off means no capture, whatever the adapter" do
+      Application.put_env(:vutuv, :dev_mailbox, false)
+      Application.put_env(:vutuv, Vutuv.Mailer, adapter: Swoosh.Adapters.Logger)
+
+      email =
+        Emailer.base_email()
+        |> Swoosh.Email.to("nobody@example.com")
+        |> Swoosh.Email.subject("Not captured either")
+        |> Swoosh.Email.text_body("hi")
+
+      Emailer.deliver(email)
+
+      assert Memory.all() == []
     end
   end
 

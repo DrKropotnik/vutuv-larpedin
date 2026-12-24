@@ -165,6 +165,31 @@ defmodule Vutuv.Moderation.ImageScansTest do
       user = upload_avatar(user)
       assert user.avatar_moderation == "approved"
     end
+
+    test "with :moderate_images off queued images are auto-approved", %{
+      tmp: tmp,
+      user: user
+    } do
+      avatar_user = upload_avatar(user)
+      {:ok, image} = Posts.create_pending_image(user, jpeg_upload())
+      avatar_scan = open_scan("avatar", avatar_user.id)
+      # Also cover a pending asset whose queue row was lost.
+      Repo.delete_all(from(s in ImageScan, where: s.kind == "post_image"))
+
+      assert ImageScans.auto_approve_pending() == 0
+      assert reload(avatar_user).avatar_moderation == "pending"
+
+      Application.put_env(:vutuv, :moderate_images, false)
+      assert ImageScans.auto_approve_pending() == 2
+      assert ImageScans.auto_approve_pending() == 0
+
+      avatar_user = reload(avatar_user)
+      assert avatar_user.avatar_moderation == "approved"
+      assert Repo.get!(ImageScan, avatar_scan.id).status == "approved"
+      refute Path.wildcard(Path.join(tmp, "avatars/#{avatar_user.id}/*")) == []
+      assert Repo.get!(Posts.PostImage, image.id).moderation == "approved"
+      assert open_scan("avatar", avatar_user.id) == nil
+    end
   end
 
   describe "verdicts" do

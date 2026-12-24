@@ -8,6 +8,7 @@ defmodule VutuvWeb.CVLiveTest do
 
   import Phoenix.LiveViewTest
 
+  alias Vutuv.Profiles.Language
   alias Vutuv.Profiles.WorkExperience
   alias Vutuv.Repo
   alias VutuvWeb.CVLive
@@ -135,6 +136,40 @@ defmodule VutuvWeb.CVLiveTest do
       assert has_element?(view, "a[href='https://jsonresume.org']", "jsonresume.org")
     end
 
+    test "the print/HTML style toggle updates the HTML and print links", %{
+      conn: conn,
+      owner: owner
+    } do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      assert has_element?(view, "#cv-style-classic[aria-pressed='true']")
+      refute has_element?(view, "#cv-download-html[href*='style=wikipedia']")
+
+      view |> element("#cv-style-wikipedia") |> render_click()
+
+      assert has_element?(view, "#cv-style-wikipedia[aria-pressed='true']")
+      assert has_element?(view, "#cv-download-html[href*='style=wikipedia']")
+      assert has_element?(view, "#cv-print[href*='style=wikipedia']")
+      # Non-HTML formats ignore the style but stay available.
+      assert has_element?(view, "#cv-download-docx")
+
+      # The selection and the style compose in the same query.
+      view |> element("input[phx-value-key='languages']") |> render_click()
+      assert has_element?(view, "#cv-download-html[href*='hide=languages']")
+      assert has_element?(view, "#cv-download-html[href*='style=wikipedia']")
+
+      view |> element("#cv-style-classic") |> render_click()
+      refute has_element?(view, "#cv-download-html[href*='style=wikipedia']")
+      assert has_element?(view, "#cv-download-html[href*='hide=languages']")
+    end
+
+    test "a ?style=wikipedia visit starts on the Wikipedia style", %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv?style=wikipedia")
+
+      assert has_element?(view, "#cv-style-wikipedia[aria-pressed='true']")
+      assert has_element?(view, "#cv-download-html[href*='style=wikipedia']")
+    end
+
     test "Anonymize hides the identity fields in the download links", %{conn: conn, owner: owner} do
       {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
 
@@ -147,6 +182,55 @@ defmodule VutuvWeb.CVLiveTest do
       # Reset clears the selection: the links go back to the full CV.
       view |> element("#cv-reset") |> render_click()
       assert has_element?(view, "#cv-download-docx[href='/#{owner.username}/cv/download/docx']")
+    end
+  end
+
+  # The builder the member themself opens: it is the only render that reads the
+  # contact rows straight off the member (a visitor sees only what the CV map
+  # carries), so it is the only place a crash in the contact previews could hide
+  # from the tests above — every other case here drives an anonymous conn.
+  describe "the member's own builder" do
+    defp owner_conn(context) do
+      {conn, user} = create_and_login_user(context.conn)
+      %{conn: conn, owner: seed(user)}
+    end
+
+    setup :owner_conn
+
+    # The address preview piped a `Map.take/2` result straight into `Enum.join/2`,
+    # which iterates `{key, value}` tuples: the whole builder died with
+    # `Protocol.UndefinedError` for `String.Chars` the moment the member had an
+    # address on file — a 500 on the page they open most.
+    test "the contact toggles preview the member's email, phone and address rows", %{
+      conn: conn,
+      owner: owner
+    } do
+      insert(:phone_number, user: owner)
+
+      insert(:address,
+        user: owner,
+        description: "Home",
+        line_1: "Beispielstraße 1",
+        city: "Berlin"
+      )
+
+      {:ok, view, html} = live(conn, ~p"/#{owner}/cv")
+
+      # The owner-only save button proves this really is the owner render.
+      assert has_element?(view, "#cv-save")
+
+      assert has_element?(view, "input[phx-value-key='email']")
+      assert has_element?(view, "input[phx-value-key='phone']")
+      assert has_element?(view, "input[phx-value-key='address']")
+
+      # The preview is the member's first row of the kind — the registration
+      # email they registered with, which the CV map hides from visitors.
+      first_email = owner |> Repo.preload(:emails) |> Map.fetch!(:emails) |> hd()
+      assert html =~ first_email.value
+
+      # Label first, then the street and the city — in that reading order, and
+      # without the zip/country the CV document itself would append.
+      assert html =~ "Home, Beispielstraße 1, Berlin"
     end
   end
 
@@ -189,6 +273,267 @@ defmodule VutuvWeb.CVLiveTest do
 
       render_hook(view, "toggle", %{"key" => "name"})
       assert has_element?(view, "#cv-download-docx[href*='hide=name']")
+    end
+  end
+
+  # The builder's selection sinks to each item's own `auto_hide?` flag on an
+  # explicit save (`Vutuv.CvSelection`); the next visit — and every direct
+  # print/download — starts from those flags. The old member-level
+  # "remember my selection" list is retired.
+  describe "the per-item selection sink" do
+    defp owner_conn(context) do
+      {conn, user} = create_and_login_user(context.conn)
+      user = seed(user)
+      %{conn: conn, owner: user}
+    end
+
+    setup :owner_conn
+
+    test "an entry the member flagged starts unticked in their own builder", %{
+      conn: conn,
+      owner: owner
+    } do
+      flagged =
+        insert(:work_experience,
+          user: owner,
+          title: "Zu übertrieben",
+          organization: "Beispiel AG",
+          kind: "employment",
+          start_year: 2021,
+          auto_hide?: true
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      assert has_element?(view, "#cv-download-docx[href*='hide=#{flagged.id}']")
+      # The toggle exists and is the one thing unticked.
+      refute has_element?(view, "input[phx-value-key='#{flagged.id}'][checked]")
+    end
+
+    test "the member can tick a flagged entry back in for this export", %{
+      conn: conn,
+      owner: owner
+    } do
+      flagged =
+        insert(:work_experience,
+          user: owner,
+          title: "Zurückholbar",
+          organization: "Beispiel AG",
+          kind: "employment",
+          start_year: 2021,
+          auto_hide?: true
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      view |> element("input[phx-value-key='#{flagged.id}']") |> render_click()
+
+      refute has_element?(view, "#cv-download-docx[href*='hide=#{flagged.id}']")
+    end
+
+    test "saving sinks the selection onto the items and the next visit restores it", %{
+      conn: conn,
+      owner: owner
+    } do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      # Hide the whole Languages card, then save explicitly.
+      view |> element("input[phx-value-key='languages']") |> render_click()
+      view |> element("#cv-save") |> render_click()
+
+      # The flag landed on the item itself...
+      language = Repo.get_by(Language, user_id: owner.id)
+      assert language.auto_hide?
+
+      # ...so a fresh visit starts from it again.
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      assert has_element?(view, "#cv-download-docx[href*='hide=languages']")
+    end
+
+    test "unticking and saving brings a flagged entry back", %{conn: conn, owner: owner} do
+      flagged =
+        insert(:work_experience,
+          user: owner,
+          title: "Zurückholbar",
+          organization: "Beispiel AG",
+          kind: "employment",
+          start_year: 2021,
+          auto_hide?: true
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      # Tick it back in, then save: the flag is cleared on the item.
+      view |> element("input[phx-value-key='#{flagged.id}']") |> render_click()
+      view |> element("#cv-save") |> render_click()
+
+      refute Repo.get!(WorkExperience, flagged.id).auto_hide?
+    end
+
+    test "a visitor sees the member's pre-hidden entries but gets no save button", %{
+      owner: owner
+    } do
+      insert(:work_experience,
+        user: owner,
+        title: "Privater Job",
+        organization: "Beispiel AG",
+        kind: "employment",
+        start_year: 2021,
+        auto_hide?: true
+      )
+
+      # An anonymous visitor's own conn: the member's auto-hide flag still
+      # pre-hides the entry, but only the member may save.
+      {:ok, view, _html} = live(build_conn(), ~p"/#{owner}/cv")
+
+      refute has_element?(view, "#cv-save")
+      assert has_element?(view, "#cv-download-docx[href*='hide=']")
+    end
+
+    test "the HTML-view toggle ignores auto-hide in HTML and print links only", %{
+      conn: conn,
+      owner: owner
+    } do
+      flagged =
+        insert(:work_experience,
+          user: owner,
+          title: "Automatisch versteckt",
+          organization: "Beispiel AG",
+          kind: "employment",
+          start_year: 2021,
+          auto_hide?: true
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      # Baseline: every export honors the flagged item's auto-hide.
+      assert has_element?(view, "#cv-download-docx[href*='hide=#{flagged.id}']")
+      assert has_element?(view, "#cv-download-html[href*='hide=#{flagged.id}']")
+
+      view |> element("#cv-ignore-auto-hide") |> render_click()
+
+      assert has_element?(view, "#cv-ignore-auto-hide[checked]")
+
+      # HTML and print omit the auto-hide key and tell the controller to
+      # ignore the flags…
+      refute has_element?(view, "#cv-download-html[href*='hide=#{flagged.id}']")
+      refute has_element?(view, "#cv-print[href*='hide=#{flagged.id}']")
+      assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
+      assert has_element?(view, "#cv-print[href*='ignore_auto_hide=1']")
+
+      # …while the file formats keep honoring it.
+      assert has_element?(view, "#cv-download-docx[href*='hide=#{flagged.id}']")
+      refute has_element?(view, "#cv-download-docx[href*='ignore_auto_hide=1']")
+
+      # An explicit hide made while the toggle is on still reaches HTML.
+      view |> element("input[phx-value-key='languages']") |> render_click()
+      assert has_element?(view, "#cv-download-html[href*='hide=languages']")
+      assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
+      assert has_element?(view, "#cv-print[href*='hide=languages']")
+    end
+
+    test "a ?ignore_auto_hide=1 visit starts with the toggle on", %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv?ignore_auto_hide=1")
+
+      assert has_element?(view, "#cv-ignore-auto-hide[checked]")
+      assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
+      assert has_element?(view, "#cv-print[href*='ignore_auto_hide=1']")
+    end
+  end
+
+  describe "the owner's saved CV choices" do
+    setup :owner_conn
+
+    test "the season toggle rides along in every download link", %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      assert has_element?(view, "#cv-period-months[aria-pressed='true']")
+      refute has_element?(view, "#cv-download-docx[href*='period=seasons']")
+
+      view |> element("#cv-period-seasons") |> render_click()
+
+      assert has_element?(view, "#cv-period-seasons[aria-pressed='true']")
+      assert has_element?(view, "#cv-download-docx[href*='period=seasons']")
+      assert has_element?(view, "#cv-print[href*='period=seasons']")
+
+      view |> element("#cv-period-months") |> render_click()
+      refute has_element?(view, "#cv-download-docx[href*='period=seasons']")
+    end
+
+    test "a ?period=seasons visit starts on the seasons choice", %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv?period=seasons")
+
+      assert has_element?(view, "#cv-period-seasons[aria-pressed='true']")
+      assert has_element?(view, "#cv-download-docx[href*='period=seasons']")
+    end
+
+    test "the owner picks which contact each CV kind exports, and Save persists it", %{
+      conn: conn,
+      owner: owner
+    } do
+      _first_email = insert(:email, user: owner, value: "first@example.com")
+      second_email = insert(:email, user: owner, value: "second@example.com")
+      insert(:phone_number, user: owner, value: "+49 30 111111")
+      insert(:address, user: owner, city: "Berlin")
+
+      {:ok, view, html} = live(conn, ~p"/#{owner}/cv")
+
+      assert html =~ "cv-contact-details"
+
+      assert has_element?(
+               view,
+               "input[name='cv-primary-email'][phx-value-id='#{second_email.id}']"
+             )
+
+      view
+      |> element("input[name='cv-primary-email'][phx-value-id='#{second_email.id}']")
+      |> render_click()
+
+      view |> element("#cv-save") |> render_click()
+
+      assert Repo.reload(owner).cv_primary_email_id == second_email.id
+
+      # The next visit starts from the saved choice.
+      {:ok, _view, html} = live(conn, ~p"/#{owner}/cv")
+      assert html =~ "second@example.com"
+    end
+
+    test "a visitor sees no contact picker", %{owner: owner} do
+      {:ok, view, _html} = live(build_conn(), ~p"/#{owner}/cv")
+
+      refute has_element?(view, "#cv-contact-details")
+      refute has_element?(view, "input[name='cv-primary-email']")
+    end
+
+    test "the owner moves whole sections and Save persists the order", %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      # The seed carries employment and internship sections; move the
+      # internship above the professional experience.
+      assert has_element?(view, "#cv-move-section-internship-up")
+      view |> element("#cv-move-section-internship-up") |> render_click()
+
+      html = render(view)
+      assert html =~ "Internships"
+      # The preview re-orders: the internship heading now precedes the
+      # professional-experience heading.
+      internship_at = html |> String.split("Internships") |> hd() |> String.length()
+      employment_at = html |> String.split("Professional Experience") |> hd() |> String.length()
+
+      assert internship_at < employment_at
+
+      view |> element("#cv-save") |> render_click()
+
+      assert Repo.reload(owner).cv_section_order == ["internship", "employment", "education"]
+
+      {:ok, _view, html} = live(conn, ~p"/#{owner}/cv")
+      internship_at = html |> String.split("Internships") |> hd() |> String.length()
+      employment_at = html |> String.split("Professional Experience") |> hd() |> String.length()
+      assert internship_at < employment_at
+    end
+
+    test "a visitor sees no section move controls", %{owner: owner} do
+      {:ok, view, _html} = live(build_conn(), ~p"/#{owner}/cv")
+
+      refute has_element?(view, "#cv-move-section-internship-up")
     end
   end
 

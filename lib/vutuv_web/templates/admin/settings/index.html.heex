@@ -1,0 +1,133 @@
+<%!-- The installation's own flags (Vutuv.Settings). Two checkboxes on one
+form: the hidden companion input makes an unchecked box read as `false`
+instead of "absent". Saving takes effect on the next request. --%>
+<.page_header
+  title={gettext("Instance settings")}
+  crumbs={[{gettext("Admin"), ~p"/admin"}, gettext("Instance settings")]}
+/>
+
+<p class="-mt-2 mb-8 max-w-2xl text-sm text-slate-600 dark:text-slate-400">
+  {gettext(
+    "How this vutuv installation admits members and what its pages show to visitors who are not logged in. Changes take effect immediately. The API and the CV exports stay open to everyone either way."
+  )}
+</p>
+
+<div class="max-w-3xl space-y-6">
+  <.card>
+    <.section_title>{gettext("Admission & privacy")}</.section_title>
+
+    <.form for={%{}} action={~p"/admin/settings"} method="put" id="settings-form" class="mt-4 space-y-6">
+      <div>
+        <label
+          for="settings-registration_requires_approval"
+          class="block text-sm font-medium text-slate-900 dark:text-white"
+        >
+          {gettext("Require admin approval for new registrations")}
+        </label>
+        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+          {gettext(
+            "New accounts stay hidden from everyone but their owner and the admins until you approve or reject them under Members. Members who are already on the installation are not affected."
+          )}
+        </p>
+        <div class="mt-1.5">
+          <span class="inline-flex">
+            <input type="hidden" name="settings[registration_requires_approval]" value="false" />
+            <input
+              type="checkbox"
+              id="settings-registration_requires_approval"
+              name="settings[registration_requires_approval]"
+              value="true"
+              checked={@settings["registration_requires_approval"]}
+              class={checkbox_class()}
+            />
+          </span>
+        </div>
+      </div>
+
+      <div>
+        <label
+          for="settings-profiles_private"
+          class="block text-sm font-medium text-slate-900 dark:text-white"
+        >
+          {gettext("Hide profiles from visitors who are not logged in")}
+        </label>
+        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+          {gettext(
+            "Profiles, their pages and feeds answer logged-out visitors with a members-only notice. The CV exports and the API stay reachable, and ActivityPub dereferences keep working."
+          )}
+        </p>
+        <div class="mt-1.5">
+          <span class="inline-flex">
+            <input type="hidden" name="settings[profiles_private]" value="false" />
+            <input
+              type="checkbox"
+              id="settings-profiles_private"
+              name="settings[profiles_private]"
+              value="true"
+              checked={@settings["profiles_private"]}
+              class={checkbox_class()}
+            />
+          </span>
+        </div>
+      </div>
+
+      <div>
+        <label
+          for="settings-directory_private"
+          class="block text-sm font-medium text-slate-900 dark:text-white"
+        >
+          {gettext("Hide the member directory from visitors who are not logged in")}
+        </label>
+        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+          {gettext(
+            "The A-Z member listing at /system/members, its letter pages and the live search answer logged-out visitors with a not-allowed page. Signed-in members keep browsing it as usual."
+          )}
+        </p>
+        <div class="mt-1.5">
+          <span class="inline-flex">
+            <input type="hidden" name="settings[directory_private]" value="false" />
+            <input
+              type="checkbox"
+              id="settings-directory_private"
+              name="settings[directory_private]"
+              value="true"
+              checked={@settings["directory_private"]}
+              class={checkbox_class()}
+            />
+          </span>
+        </div>
+      </div>
+
+      <div>
+        <label
+          for="settings-mirroring_enabled"
+          class="block text-sm font-medium text-slate-900 dark:text-white"
+        >
+          {gettext("Allow members to mirror another installation's profile")}
+        </label>
+        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+          {gettext(
+            "Members can track a profile on another vutuv installation and mirror its updates into their own sections here, with their own API token. Turning this off stops detection, tracking and every sync; existing mirrors stay stored but paused."
+          )}
+        </p>
+        <div class="mt-1.5">
+          <span class="inline-flex">
+            <input type="hidden" name="settings[mirroring_enabled]" value="false" />
+            <input
+              type="checkbox"
+              id="settings-mirroring_enabled"
+              name="settings[mirroring_enabled]"
+              value="true"
+              checked={@settings["mirroring_enabled"]}
+              class={checkbox_class()}
+            />
+          </span>
+        </div>
+      </div>
+
+      <div>
+        <.button type="submit" id="save-settings">{gettext("Save settings")}</.button>
+      </div>
+    </.form>
+  </.card>
+</div>

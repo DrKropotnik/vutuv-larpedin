@@ -9,6 +9,7 @@ defmodule Vutuv.Profiles.WorkExperience do
   alias Vutuv.Organizations.Organization
   alias Vutuv.Profiles.CvSection
   alias Vutuv.Profiles.Qualification
+  alias Vutuv.Profiles.SectionKinds
 
   # The CV categories (issue #840): a paid job, a Beamtenverhältnis (a
   # Dienstverhältnis, not an employment contract), self-employment/freelance,
@@ -27,6 +28,12 @@ defmodule Vutuv.Profiles.WorkExperience do
     field(:end_month, :integer)
     field(:end_year, :integer)
     field(:slug, :string)
+    # Phase 4f: the member's manual order; NULL keeps the date ordering.
+    field(:position, :integer)
+    # Phase 4g: the member's "leave this out of my CV downloads by default"
+    # flag. The builder pre-hides a flagged entry; a per-export toggle can
+    # still put it back.
+    field(:auto_hide?, :boolean, default: false)
     # The author's "tell my followers about this" choice (issue #980), taken
     # once when the entry is created — `CvSection.cast_announcement/2` ignores
     # the param on an update. Deliberately NOT in @cast_fields.
@@ -52,7 +59,7 @@ defmodule Vutuv.Profiles.WorkExperience do
     timestamps()
   end
 
-  @cast_fields ~w(title description kind start_month start_year organization end_month end_year slug organization_id qualification_id)a
+  @cast_fields ~w(title description kind start_month start_year organization end_month end_year slug organization_id qualification_id auto_hide?)a
 
   @doc "The known categories, in display order."
   def kinds, do: @kinds
@@ -69,7 +76,7 @@ defmodule Vutuv.Profiles.WorkExperience do
     |> ChangesetHelpers.trim_fields([:title, :organization])
     |> CvSection.cast_announcement(params)
     |> validate_required([:title, :organization, :kind])
-    |> validate_inclusion(:kind, @kinds)
+    |> validate_kind()
     # Match the varchar(255) columns (and cap the text description sanely) so
     # an oversized value is a changeset error, never a raised Postgres 22001 —
     # inside the import transaction that raise 500ed the whole import.
@@ -85,6 +92,16 @@ defmodule Vutuv.Profiles.WorkExperience do
     # still overrun its own varchar(255) column.
     |> validate_length(:slug, max: 255)
     |> unique_constraint(:slug)
+  end
+
+  # A built-in kind or one the member defined (phase 4c).
+  defp validate_kind(changeset) do
+    kind = get_field(changeset, :kind)
+    user_id = get_field(changeset, :user_id)
+
+    if SectionKinds.known?(user_id, "work", kind),
+      do: changeset,
+      else: add_error(changeset, :kind, "is invalid")
   end
 
   # Issue #931: a link is a display convenience the member opts into by accepting
@@ -159,7 +176,7 @@ defmodule Vutuv.Profiles.WorkExperience do
   association not preloaded. This is the one place the display policy lives:
   the citation is deliberately NOT scoped by `Qualification.visible_to/2`, so
   a lapsed credential keeps showing on the jobs it earned (its show page stays
-  reachable by id) even after it drops off the public Certificates & licenses
+  reachable by id) even after it drops off the public Certificates & Licenses
   card. `Markdown.work_qualification_note/1` matches the same shape for the
   doc/CV note.
   """
@@ -189,7 +206,21 @@ defmodule Vutuv.Profiles.WorkExperience do
   grouping for every list rendering, so the profile card, the section page
   and the editor can never disagree on category order.
   """
-  def group_by_kind(work_experiences), do: CvSection.group_by_kind(work_experiences, @kinds)
+  def group_by_kind(work_experiences, kinds \\ nil) do
+    kinds = kinds || kinds_for(work_experiences)
+    CvSection.group_by_kind(work_experiences, kinds)
+  end
+
+  # Phase 4c: the member's ordered visible categories when the entries carry a
+  # member id (they always do in production), else the shipped built-ins.
+  defp kinds_for([%{user_id: user_id} | _]) when is_binary(user_id) do
+    case SectionKinds.ordered_slugs(user_id, "work") do
+      [] -> @kinds
+      slugs -> slugs
+    end
+  end
+
+  defp kinds_for(_entries), do: @kinds
 
   @doc """
   Newest first, the way a CV reads: ongoing roles (no end date) lead, then by

@@ -1,0 +1,101 @@
+<.settings_shell user={@user} active={:custom_sections} title={@section.title}>
+  <div class="space-y-6">
+    <section class="card_section space-y-4">
+      <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{gettext("Section")}</h2>
+
+      <.form
+        for={@changeset}
+        action={~p"/settings/custom_sections/#{@section.id}"}
+        method="post"
+        class="flex flex-wrap items-end gap-3"
+      >
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <input type="hidden" name="_method" value="patch" />
+        <div class="min-w-0 flex-1">
+          <label for="custom_section_title" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+            {gettext("Title")}
+          </label>
+          <input
+            type="text"
+            id="custom_section_title"
+            name="custom_section[title]"
+            value={Ecto.Changeset.get_field(@changeset, :title)}
+            required
+            class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+          />
+        </div>
+        <button
+          type="submit"
+          class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
+        >
+          {gettext("Save")}
+        </button>
+      </.form>
+    </section>
+
+    <section class="card_section space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{gettext("Entries")}</h2>
+        <.link
+          href={~p"/settings/custom_sections/#{@section.id}/entries/new"}
+          class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
+        >
+          {gettext("Add entry")}
+        </.link>
+      </div>
+
+      <p :if={@entries == []} class="text-sm text-slate-600 dark:text-slate-400">
+        {gettext("No entries yet.")}
+      </p>
+
+      <ul :if={@entries != []} class="divide-y divide-slate-100 dark:divide-slate-800">
+        <li :for={entry <- @entries} class="flex flex-wrap items-center gap-2 py-3">
+          <div class="min-w-0">
+            <span class="font-medium text-slate-900 dark:text-white">{entry.title}</span>
+            <span :if={entry.organization} class="ml-2 text-sm text-slate-600 dark:text-slate-400">
+              {entry.organization}
+            </span>
+          </div>
+          <div class="ml-auto flex items-center gap-2 text-sm">
+            <form
+              :for={direction <- ~w(up down)}
+              action={~p"/settings/custom_sections/#{@section.id}/entries/#{entry.id}/move"}
+              method="post"
+            >
+              <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+              <input type="hidden" name="direction" value={direction} />
+              <button
+                type="submit"
+                class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                aria-label={if direction == "up", do: gettext("Move up"), else: gettext("Move down")}
+              >
+                {if direction == "up", do: "↑", else: "↓"}
+              </button>
+            </form>
+
+            <.link
+              href={~p"/settings/custom_sections/#{@section.id}/entries/#{entry.id}/edit"}
+              class="font-semibold text-slate-600 hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-300"
+            >
+              {gettext("Edit")}
+            </.link>
+
+            <form
+              action={~p"/settings/custom_sections/#{@section.id}/entries/#{entry.id}"}
+              method="post"
+            >
+              <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+              <input type="hidden" name="_method" value="delete" />
+              <button
+                type="submit"
+                class="font-semibold text-red-600 hover:text-red-700 dark:text-red-400"
+              >
+                {gettext("Delete")}
+              </button>
+            </form>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </div>
+</.settings_shell>

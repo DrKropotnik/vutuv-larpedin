@@ -44,6 +44,7 @@ defmodule VutuvWeb.SectionReorderLive do
 
   import VutuvWeb.UserHelpers, only: [format_address: 2]
 
+  alias Vutuv.Phone
   alias Vutuv.Profiles.Messenger
   alias Vutuv.Profiles.SocialMediaAccount
   alias Vutuv.Repo
@@ -223,7 +224,7 @@ defmodule VutuvWeb.SectionReorderLive do
   defp entry_body(%{section: "phone_numbers"} = assigns) do
     ~H"""
     <div class="reorder__text">
-      <div class="reorder__title">{@entry.value}</div>
+      <div class="reorder__title">{Phone.display(@entry.value)}</div>
       <div class="reorder__sub">{phone_type_label(@entry.number_type)}</div>
     </div>
     """
@@ -280,7 +281,7 @@ defmodule VutuvWeb.SectionReorderLive do
     ~H"""
     <div class="reorder__text">
       <div class="reorder__title">
-        {language_name(@entry.language_code)}
+        {language_name(@entry)}
         <.proficiency_pill proficiency={@entry.proficiency} class="ml-1" />
       </div>
       <%!-- Order is preference (issue #894): the top entry, once there is a

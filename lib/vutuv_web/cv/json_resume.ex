@@ -9,16 +9,23 @@ defmodule VutuvWeb.CV.JsonResume do
   them), volunteering becomes `volunteer`, tags become `skills`, spoken
   languages become `languages`, the profile links **and** social media
   accounts become `basics.profiles`, and the address becomes
-  `basics.location`. Keys with no value are dropped, as the schema expects.
-  (The schema has no birthdate field, so that personal detail rides only on
-  the human-readable formats, not here.)
+  `basics.location`. An education faculty has no schema field of its own, so
+  it is prefixed to `institution` as `"Faculty, School"`; the bundled HTML
+  theme reads the separate value from the built CV map for its muted second
+  line. Keys with no value are dropped, as the schema expects. (The schema has
+  no birthdate field, so that personal detail rides only on the human-readable
+  formats, not here.)
   """
 
+  alias VutuvWeb.CV.LieExport
   alias VutuvWeb.CV.MarkdownBlocks
+  alias VutuvWeb.Markdown.Lie
 
   @schema_url "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json"
 
   def render(cv) do
+    cv = LieExport.prepare(cv)
+
     %{
       "$schema" => @schema_url,
       "basics" =>
@@ -39,7 +46,22 @@ defmodule VutuvWeb.CV.JsonResume do
       "skills" => Enum.map(cv.skills, &%{"name" => &1.name}),
       "languages" => Enum.map(cv.languages, &%{"language" => &1.name, "fluency" => &1.fluency}),
       "publications" => Enum.map(cv.publications, &publication/1),
-      "certificates" => Enum.map(cv.qualifications, &certificate/1)
+      "certificates" => Enum.map(cv.qualifications, &certificate/1),
+      "customSections" =>
+        for section <- cv.sections, String.starts_with?(section.key, "custom:") do
+          %{
+            "title" => section.heading,
+            "entries" =>
+              for entry <- section.entries do
+                compact(%{
+                  "title" => entry.title,
+                  "organization" => entry.organization,
+                  "period" => entry.period,
+                  "summary" => summary(entry.description)
+                })
+              end
+          }
+        end
     }
     |> Enum.reject(fn {_key, value} -> value == [] end)
     |> Map.new()
@@ -48,14 +70,14 @@ defmodule VutuvWeb.CV.JsonResume do
 
   defp work(work_groups) do
     for {kind, entries} <- work_groups,
-        kind in ["employment", "civil_service", "self_employed", "internship", "other"],
+        kind != "volunteer",
         entry <- entries do
       compact(%{
         "name" => entry.organization,
         "position" => entry.title,
         "startDate" => entry.start,
         "endDate" => entry.end,
-        "summary" => entry.description
+        "summary" => summary(entry.description)
       })
     end
   end
@@ -67,21 +89,21 @@ defmodule VutuvWeb.CV.JsonResume do
         "position" => entry.title,
         "startDate" => entry.start,
         "endDate" => entry.end,
-        "summary" => entry.description
+        "summary" => summary(entry.description)
       })
     end
   end
 
-  # The CV carries the address only as ready-to-print lines, so the whole
-  # address lands in the schema's single `location.address` string rather
-  # than being split back into city/region/postalCode fields.
+  # The CV carries the coarse location (city only) as a ready-to-print line,
+  # which lands in the schema's single `location.address` string.
   defp location([]), do: nil
   defp location(lines), do: %{"address" => Enum.join(lines, ", ")}
 
   # Each profile link and social media account becomes a `profiles` entry (the
-  # link's description / the provider name is the network); a link without a
-  # URL is dropped, a social account keeps its handle as `username` even when
-  # its provider has no URL scheme. No profiles at all drops the whole key.
+  # link's description / the account's network name is the network); a link
+  # without a URL is dropped, a social account keeps its handle as `username`
+  # even when its provider has no URL scheme. No profiles at all drops the
+  # whole key.
   defp profiles(links, social) do
     from_links =
       for %{url: url} = link <- links, is_binary(url) and url != "" do
@@ -91,7 +113,7 @@ defmodule VutuvWeb.CV.JsonResume do
     from_social =
       for account <- social do
         compact(%{
-          "network" => account.provider,
+          "network" => account[:network] || account.provider,
           "username" => account.handle,
           "url" => account.url
         })
@@ -104,14 +126,24 @@ defmodule VutuvWeb.CV.JsonResume do
   end
 
   defp education(entry) do
+    faculty = Map.get(entry, :faculty)
+
     compact(%{
-      "institution" => entry.school,
+      "institution" =>
+        [faculty, entry.school]
+        |> Enum.filter(&present?/1)
+        |> Enum.join(", "),
       "studyType" => entry.degree,
       "area" => entry.field_of_study,
       "startDate" => entry.start,
-      "endDate" => entry.end
+      "endDate" => entry.end,
+      "summary" => summary(entry.description)
     })
   end
+
+  defp present?(value) when is_binary(value), do: String.trim(value) != ""
+  defp present?(nil), do: false
+  defp present?(_value), do: true
 
   # A JSON Resume `certificates[]` entry (name / date / issuer / url); certs
   # and licences alike map here, the only credential section the schema has.
@@ -123,9 +155,15 @@ defmodule VutuvWeb.CV.JsonResume do
       "publisher" => publication.publisher,
       "releaseDate" => publication.date,
       "url" => publication.url,
-      "summary" => publication.summary
+      "summary" => summary(publication.summary)
     })
   end
+
+  # A `summary` keeps the Markdown source (the schema's field is CommonMark),
+  # but an exaggeration mark is an editing mark, not a fact (phase 4g): the
+  # markers come off and the text a theme renders stays.
+  defp summary(nil), do: nil
+  defp summary(text), do: Lie.strip(text)
 
   defp certificate(qualification) do
     compact(%{

@@ -51,6 +51,10 @@
 
   <%= if @publication.description do %>
     <h2 class="card__label">{gettext("Description")}</h2>
-    <.markdown_prose text={@publication.description} class="mt-1" />
+    <.markdown_prose
+      text={@publication.description}
+      lie_mode={VutuvWeb.LieVisibility.profile_mode(@user, @current_user)}
+      class="mt-1"
+    />
   <% end %>
 </.card_section>

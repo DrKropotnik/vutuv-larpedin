@@ -27,6 +27,10 @@
   <.qualification_line user={@user} job={@work_experience} class="mt-1" />
   <%= if @work_experience.description do %>
     <h2 class="card__label"><%= gettext("Description") %></h2>
-    <.markdown_prose text={@work_experience.description} class="mt-1" />
+    <.markdown_prose
+      text={@work_experience.description}
+      lie_mode={VutuvWeb.LieVisibility.profile_mode(@user, @current_user)}
+      class="mt-1"
+    />
   <% end %>
 </.card_section>

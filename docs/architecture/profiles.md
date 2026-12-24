@@ -398,7 +398,7 @@ often not recognized as volunteering. The labels live once in
 `WorkExperienceHTML.kind_name/1` and `kind_label/1`.
 
 The agent formats carry the category too (`kind` in the entry maps, a
-`[Volunteering & hobbies]` / `[Internship]` note on the md/txt lines), as does
+`[Volunteering & Hobbies]` / `[Internship]` note on the md/txt lines), as does
 the GDPR export; the LinkedIn import maps `Volunteering.csv` into volunteer
 entries.
 The profile-job-title chooser is category-agnostic: the pin (and the automatic
@@ -651,7 +651,7 @@ preview shows them whose papers these are first. Gated by
 `:import_orcid_works` (env `IMPORT_ORCID_WORKS=false`), throttled on the
 LinkedIn import's budget (`RateLimit.check_orcid_import/2`).
 
-## Certificates & licenses profile section
+## Certificates & Licenses profile section
 
 Members list **certificates and licenses** (issue #859,
 `Vutuv.Profiles.Qualification`, `/:slug/qualifications`): an AWS certification,

@@ -41,7 +41,7 @@ defmodule VutuvWeb.AgentDocs.Text do
         Enum.map(doc.educations, &entry_line("educations", &1))
       ),
       section(
-        gettext("Certificates & licenses"),
+        gettext("Certificates & Licenses"),
         Enum.map(doc.qualifications, &entry_line("qualifications", &1))
       ),
       # See the note in the Markdown renderer: the profile card is public and
@@ -58,6 +58,7 @@ defmodule VutuvWeb.AgentDocs.Text do
         gettext("Publications"),
         Enum.map(doc.publications, &entry_line("publications", &1))
       ),
+      custom_sections_blocks(doc),
       section(gettext("Links"), Enum.map(doc.links, &entry_line("links", &1))),
       section(gettext("Media Kit"), Enum.map(doc.press_kit, &press_picture_lines/1)),
       section(gettext("Contact"), Enum.map(doc.emails, &entry_line("emails", &1))),
@@ -696,6 +697,7 @@ defmodule VutuvWeb.AgentDocs.Text do
     do: "* #{tag.name} (#{Markdown.endorsements_label(tag)}#{endorser_names(tag)})"
 
   defp entry_line("work_experiences", work), do: work_line(work)
+  defp entry_line("custom_section_entries", entry), do: work_line(entry)
   defp entry_line("educations", edu), do: education_line(edu)
   defp entry_line("qualifications", qualification), do: qualification_line(qualification)
 
@@ -729,9 +731,16 @@ defmodule VutuvWeb.AgentDocs.Text do
   # A verified social account (proved to be the member's own) carries the same
   # marker its verified mark shows on the profile card.
   defp social_line(%{verified: true} = account),
-    do: "* #{account.provider}: #{account.url} (#{gettext("verified profile")})"
+    do: "* #{social_name(account)}: #{account.url} (#{gettext("verified profile")})"
 
-  defp social_line(account), do: "* #{account.provider}: #{account.url}"
+  defp social_line(account), do: "* #{social_name(account)}: #{account.url}"
+
+  # The network name — the member's own label for the provider when they set
+  # one (phase 7), else the provider — see the Markdown renderer's
+  # `social_name/1` for why the handle is not the label an agent wants.
+  defp social_name(%{network: network}) when is_binary(network) and network != "", do: network
+  defp social_name(%{label: label}) when is_binary(label) and label != "", do: label
+  defp social_name(%{provider: provider}), do: provider
 
   # A messenger: provider, contact (phone number or handle), and its deep link
   # in parentheses (absent for Session, which has no web link). A contact link
@@ -749,7 +758,7 @@ defmodule VutuvWeb.AgentDocs.Text do
   # the account line with its facts (shared wording with the Markdown
   # renderer), then one indented line per top repository.
   defp code_stats_lines(account) do
-    ["* #{account.provider}: #{account.url} (#{Markdown.code_stats_facts(account)})"] ++
+    ["* #{social_name(account)}: #{account.url} (#{Markdown.code_stats_facts(account)})"] ++
       Enum.map(account.top_repos, &code_repo_line/1)
   end
 
@@ -765,6 +774,15 @@ defmodule VutuvWeb.AgentDocs.Text do
       |> Enum.join(" · ")
 
     if details == "", do: "  * #{repo.name}", else: "  * #{repo.name}: #{details}"
+  end
+
+  defp custom_sections_blocks(doc) do
+    for section <- Map.get(doc, :custom_sections, []) do
+      section(
+        section.title,
+        Enum.map(section.entries, &entry_line("custom_section_entries", &1))
+      )
+    end
   end
 
   defp work_line(work) do
@@ -788,7 +806,19 @@ defmodule VutuvWeb.AgentDocs.Text do
     period = Markdown.work_period(edu)
     kind_note = Markdown.education_kind_note(edu)
     title = Enum.join(Enum.filter([edu.degree, edu.school], & &1), ", ")
-    detail = [edu.field_of_study, edu.description] |> Enum.filter(& &1) |> Enum.join(" — ")
+
+    document_links =
+      edu
+      |> Map.get(:documents, [])
+      |> Enum.map_join(", ", & &1.url)
+
+    document_note =
+      if document_links == "", do: nil, else: "#{gettext("documents")}: #{document_links}"
+
+    detail =
+      [Map.get(edu, :faculty), edu.field_of_study, edu.description, document_note]
+      |> Enum.filter(& &1)
+      |> Enum.join(" — ")
 
     "* " <>
       title <>

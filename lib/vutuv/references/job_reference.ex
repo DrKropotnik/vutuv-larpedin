@@ -70,6 +70,8 @@ defmodule Vutuv.References.JobReference do
     field(:document_size, :integer)
     field(:document_moderation, :string)
     field(:document_page_count, :integer)
+    # Phase 4f: the member's manual order; NULL keeps the date ordering.
+    field(:position, :integer)
 
     belongs_to(:user, Vutuv.Accounts.User)
     has_many(:links, Link, on_replace: :delete)
@@ -106,7 +108,9 @@ defmodule Vutuv.References.JobReference do
   preload, so a Zeugnis can never appear on one and not the other.
   """
   def public_scope do
-    from(r in visible(__MODULE__), order_by: [desc_nulls_last: r.issued_on, desc: r.id])
+    from(r in visible(__MODULE__),
+      order_by: [asc_nulls_last: r.position, desc_nulls_last: r.issued_on, desc: r.id]
+    )
   end
 
   @doc "The Zeugnis kinds a member may pick."

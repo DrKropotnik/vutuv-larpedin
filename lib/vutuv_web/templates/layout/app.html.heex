@@ -3,6 +3,7 @@ classic controller pages and LiveViews. The shell (top bar + mobile bottom tab
 bar, with the live unread badges) is an embedded `ShellLive` so the badges stay
 live even on classic pages. `assigns[:conn]` is present on dead requests;
 LiveViews fall through to `@socket`. --%>
+<% theme = site_theme(assigns) %>
 <%!-- The glyphs a timeline repeats, defined once and referenced with `<use>`
 (see `<.icon_sprite>`). First, so every later `<use>` resolves. --%>
 <.icon_sprite />
@@ -131,11 +132,15 @@ finger-sized target instead of a word in a paragraph. --%>
     <div class="mt-8 flex flex-col gap-2 border-t border-slate-200 pt-6 text-slate-600 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:text-slate-400">
       <p class="text-xs">
         © 2016 - {Date.utc_today().year} ·
-        <a href={Application.fetch_env!(:vutuv, :operator_url)} class="underline hover:text-brand-700 dark:hover:text-brand-300">{Application.fetch_env!(:vutuv, :operator_name)}</a>
+        <%= if theme.owner_name do %>
+          <a href={theme.owner_url} class="underline hover:text-brand-700 dark:hover:text-brand-300">{theme.owner_name}</a>
+        <% else %>
+          <a href={Application.fetch_env!(:vutuv, :operator_url)} class="underline hover:text-brand-700 dark:hover:text-brand-300">{Application.fetch_env!(:vutuv, :operator_name)}</a>
+        <% end %>
       </p>
       <%!-- No version number: the commit identifies a release (Vutuv.BuildInfo). --%>
       <p class="text-xs">
-        vutuv <.commit_link />
+        {Vutuv.SiteThemes.name(theme)} <.commit_link />
         <span title={gettext("Last commit (Berlin time)")}>· {gettext("Last change: %{date} at %{time}", date: BuildInfo.berlin_date(), time: BuildInfo.berlin_time())}</span>
       </p>
     </div>

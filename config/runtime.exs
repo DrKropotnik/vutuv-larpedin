@@ -63,6 +63,17 @@ if config_env() == :prod do
     |> String.split(",", trim: true)
     |> Enum.map(&String.trim/1)
 
+  # The site themes' pinned domains (todo #13). `Vutuv.SiteThemes` is the source
+  # of truth for which hosts a theme answers on; their origins are mirrored here
+  # so the LiveView socket origin check accepts them — otherwise a themed page
+  # cannot open its socket. CHECK_ORIGINS still appends installation-specific
+  # origins on top.
+  theme_origins =
+    Enum.map(
+      ["larp.edin.eepy.page", "larped.inoa.cl", "lock.edin.eepy.page", "locked.inoa.cl"],
+      &"#{scheme}://#{&1}"
+    )
+
   url_authority = if url_port in [80, 443], do: host, else: "#{host}:#{url_port}"
 
   config :vutuv, VutuvWeb.Endpoint,
@@ -71,7 +82,8 @@ if config_env() == :prod do
     http: [ip: {127, 0, 0, 1}, port: port],
     secret_key_base: secret_key_base,
     check_origin:
-      ["#{scheme}://#{url_authority}", "#{scheme}://www.#{url_authority}"] ++ extra_origins,
+      ["#{scheme}://#{url_authority}", "#{scheme}://www.#{url_authority}"] ++
+        theme_origins ++ extra_origins,
     public_url: "#{scheme}://#{url_authority}/"
 
   # Outbound SMTP. The defaults deliver in plaintext to a local relay on the
@@ -711,7 +723,8 @@ if config_env() == :prod do
   # AI image moderation via an Ollama vision model. Fail-closed while
   # enabled: with Ollama unreachable, new images wait in owner-only limbo and
   # are scanned automatically once it is back. IMAGE_MODERATION_ENABLED=false
-  # releases images immediately (installations without Ollama). OLLAMA_URL
+  # releases images immediately and auto-approves anything still in the queue
+  # (installations without Ollama). OLLAMA_URL
   # may be a comma-separated list — fast remote GPU box first, patient local
   # fallback last (see docs/architecture/images.md). It is both a priority
   # list for one call and a pool for concurrent ones; OLLAMA_CONCURRENCY says

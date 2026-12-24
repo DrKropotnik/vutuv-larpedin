@@ -1,0 +1,10 @@
+<.email_layout preheader="Ihre vutuv-Registrierung wurde nicht genehmigt" locale={@locale}>
+  <.email_p>{email_greeting(@user)},</.email_p>
+  <.email_p>
+    Die Administration hat Ihre Registrierung geprüft und entschieden, sie nicht zu genehmigen. Ihr Konto auf dieser vutuv-Installation wurde geschlossen.
+  </.email_p>
+  <.email_p>
+    Sie müssen nichts weiter tun. Wenn Sie glauben, dass ein Irrtum vorliegt, können Sie auf diese E-Mail antworten.
+  </.email_p>
+  <.email_signature locale={@locale} />
+</.email_layout>

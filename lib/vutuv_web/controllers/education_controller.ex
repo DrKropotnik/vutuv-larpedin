@@ -4,8 +4,10 @@ defmodule VutuvWeb.EducationController do
   import Ecto.Query
 
   alias Vutuv.Accounts
+  alias Vutuv.EducationDocument, as: EducationDocumentStore
   alias Vutuv.Profiles.CvUpdates
   alias Vutuv.Profiles.Education
+  alias Vutuv.Profiles.EducationDocument
   alias Vutuv.Social
   alias VutuvWeb.AgentDocs
   alias VutuvWeb.AgentDocs.SectionDocs
@@ -124,14 +126,18 @@ defmodule VutuvWeb.EducationController do
 
   def show(conn, _params) do
     # ResolveOwnedSlug scopes :education to conn.assigns[:user], so no re-check.
+    education =
+      Repo.preload(conn.assigns[:education], documents: EducationDocument.ordered())
+
     AgentDocs.respond(conn,
       html:
         &render(&1, "show.html",
-          education: conn.assigns[:education],
-          page_title: entry_page_title(conn.assigns[:user], conn.assigns[:education])
+          education: education,
+          documents: education.documents,
+          page_title: entry_page_title(conn.assigns[:user], education)
         ),
       doc: fn ->
-        SectionDocs.build_show(conn.assigns[:user], :educations, conn.assigns[:education])
+        SectionDocs.build_show(conn.assigns[:user], :educations, education)
       end
     )
   end
@@ -142,40 +148,78 @@ defmodule VutuvWeb.EducationController do
   end
 
   def edit(conn, _params) do
-    education = conn.assigns[:education]
+    education = load_editable(conn.assigns[:education])
     changeset = Education.changeset(education)
 
     render(conn, "edit.html",
       education: education,
+      documents: education.documents,
       changeset: changeset,
       current_year: current_year()
     )
   end
 
   def update(conn, %{"education" => education_params}) do
-    education = conn.assigns[:education]
+    education = load_editable(conn.assigns[:education])
     changeset = Education.changeset(education, education_params)
 
     ControllerHelpers.save(conn, Repo.update(changeset),
       flash: gettext("Education updated successfully."),
       redirect_to: ~p"/settings/educations",
       render: "edit.html",
-      assigns: [education: education, current_year: current_year()]
+      assigns: [
+        education: education,
+        documents: education.documents,
+        current_year: current_year()
+      ]
     )
   end
+
+  # The edit page also manages this entry's documents (phase 6), so they ride
+  # along preloaded and in upload order.
+  defp load_editable(education),
+    do: Repo.preload(education, documents: EducationDocument.ordered())
 
   defp current_year, do: Vutuv.BerlinTime.today().year
 
   def delete(conn, _params) do
-    ControllerHelpers.delete(conn, conn.assigns[:education],
+    education = Repo.preload(conn.assigns[:education], :documents)
+
+    # The document rows cascade with the entry, but their on-disk files (keyed
+    # by the document row's id) would be orphaned — remove them first (phase 6).
+    Enum.each(education.documents, &EducationDocumentStore.delete(&1.id))
+
+    ControllerHelpers.delete(conn, education,
       flash: gettext("Education deleted successfully."),
       redirect_to: ~p"/settings/educations"
     )
   end
 
-  defp user_with_educations(conn),
-    do:
-      Repo.preload(conn.assigns[:user],
-        educations: from(e in Education) |> Education.order_by_date()
+  # Phase 4f: reorder within the profile's CV category.
+  def move(conn, %{"direction" => direction}) do
+    education = conn.assigns[:education]
+    user = conn.assigns[:user]
+
+    query =
+      from(e in Education,
+        where: e.user_id == ^user.id and e.kind == ^education.kind
       )
+      |> Education.order_by_date()
+
+    Vutuv.Ordering.move_ordered(query, education.id, direction_atom(direction))
+
+    conn
+    |> redirect(to: ~p"/settings/educations")
+  end
+
+  defp direction_atom("up"), do: :up
+  defp direction_atom(_), do: :down
+
+  defp user_with_educations(conn) do
+    Repo.preload(conn.assigns[:user],
+      educations:
+        {from(e in Education) |> Education.order_by_date(),
+         documents: EducationDocument.ordered()}
+    )
+  end
 end

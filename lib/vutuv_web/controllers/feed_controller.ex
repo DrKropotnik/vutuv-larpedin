@@ -25,15 +25,28 @@ defmodule VutuvWeb.FeedController do
   @site_feed_limit 20
 
   def user(conn, %{"slug" => slug}) do
-    case Vutuv.Repo.get_by(Vutuv.Accounts.User, username: slug) do
-      %{email_confirmed?: true} = author ->
-        posts = Posts.recent_public_posts(author, limit: @author_feed_limit)
-        send_feed(conn, Feeds.render_user_feed(author, posts), author.noindex?, author.noai?)
+    # The installation's privacy gate covers the member feed like the
+    # profile itself. Plain text, not the withheld-profile card: this scope
+    # runs without the :browser pipeline (no session, no flash, no layout
+    # assigns), so the HTML error page cannot render here — the same reason
+    # this action's unknown-slug answer is a plain 404. And with no session
+    # in this scope, every feed reader counts as anonymous, which is what
+    # feed readers are.
+    if Vutuv.Settings.profiles_private?() do
+      conn
+      |> put_resp_content_type("text/plain")
+      |> send_resp(403, "Forbidden")
+    else
+      case Vutuv.Repo.get_by(Vutuv.Accounts.User, username: slug) do
+        %{email_confirmed?: true} = author ->
+          posts = Posts.recent_public_posts(author, limit: @author_feed_limit)
+          send_feed(conn, Feeds.render_user_feed(author, posts), author.noindex?, author.noai?)
 
-      _unknown_or_unactivated ->
-        conn
-        |> put_resp_content_type("text/plain")
-        |> send_resp(404, "Not Found")
+        _unknown_or_unactivated ->
+          conn
+          |> put_resp_content_type("text/plain")
+          |> send_resp(404, "Not Found")
+      end
     end
   end
 

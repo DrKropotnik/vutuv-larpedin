@@ -46,10 +46,12 @@ defmodule Vutuv.Accounts do
   alias Vutuv.Ordering
   alias Vutuv.Pages
   alias Vutuv.PeopleCounter
+  alias Vutuv.Phone
   alias Vutuv.Profiles.Address
   alias Vutuv.Profiles.Education
   alias Vutuv.Profiles.WorkExperience
   alias Vutuv.Repo
+  alias Vutuv.Settings
   alias Vutuv.SignupTrap
   alias Vutuv.Social.Block
   alias Vutuv.Uploads.Crop
@@ -185,6 +187,13 @@ defmodule Vutuv.Accounts do
       |> put_registration_username(slug_value)
       |> Ecto.Changeset.put_change(:locale, conn.assigns[:locale])
       |> put_viewer_clock(conn, user_params)
+      # A registration lands approved unless the installation requires an
+      # admin's decision first (Vutuv.Settings). The flag is read at the door,
+      # so toggling it later never retroactively holds members who are already
+      # on the installation; a pending account stays hidden from everybody but
+      # the owner and admins (the `account_hidden?/1` arm) until /admin/users
+      # rules on it, and it does not federate until then.
+      |> Ecto.Changeset.put_change(:approval_pending?, Settings.registration_requires_approval?())
 
     Enum.reduce([changeset | assocs], fn {type, params}, changeset ->
       Ecto.Changeset.put_assoc(changeset, type, [params])
@@ -980,6 +989,17 @@ defmodule Vutuv.Accounts do
         )
       )
 
+    # The education documents (transcripts, letters of attendance, phase 6):
+    # the rows cascade with the account, but their on-disk files (keyed by the
+    # document row's id) would be orphaned.
+    education_document_ids =
+      Repo.all(
+        from(d in Vutuv.Profiles.EducationDocument,
+          where: d.user_id == ^user.id,
+          select: d.id
+        )
+      )
+
     # The moderation cases cascade with the account; their on-disk evidence
     # screenshots would be orphaned otherwise.
     evidence_case_ids =
@@ -1039,6 +1059,7 @@ defmodule Vutuv.Accounts do
     Enum.each(review_ids, &Vutuv.ReviewCover.delete_files/1)
     Enum.each(qualification_document_ids, &Vutuv.QualificationDocument.delete/1)
     Enum.each(job_reference_document_ids, &Vutuv.JobReferenceDocument.delete/1)
+    Enum.each(education_document_ids, &Vutuv.EducationDocument.delete/1)
     Moderation.EvidenceScreenshot.delete_for_cases(evidence_case_ids)
     Vutuv.Avatar.delete(user)
     Vutuv.Cover.delete(user)
@@ -1120,7 +1141,8 @@ defmodule Vutuv.Accounts do
       phone_numbers:
         Repo.all(
           from(p in Vutuv.Profiles.PhoneNumber, where: p.user_id == ^user.id, select: p.value)
-        ),
+        )
+        |> Enum.map(&Phone.display/1),
       post_count:
         Repo.aggregate(from(p in Vutuv.Posts.Post, where: p.user_id == ^user.id), :count),
       joined_at: user.inserted_at
@@ -2786,6 +2808,52 @@ defmodule Vutuv.Accounts do
     end
   end
 
+  @doc """
+  Approves a registration that waited for the installation's admin decision
+  (`registration_requires_approval` in `Vutuv.Settings`): the pending flag
+  drops, the profile and everything it owns become visible like any member's,
+  and — when the member opted into federation at sign-up — the actor is minted
+  now, the first moment `Fediverse.federated?/1` says yes (it refuses pending
+  accounts, so nothing about them reached the Fediverse before this). The
+  member is told by email.
+  """
+  def approve_registration(%User{} = user) do
+    user
+    |> Ecto.Changeset.change(%{approval_pending?: false})
+    |> Repo.update()
+    |> case do
+      {:ok, user} ->
+        if Vutuv.Fediverse.federated?(user), do: Vutuv.Fediverse.ensure_actor(user)
+        user |> Emailer.registration_approved_notice() |> Emailer.deliver()
+        {:ok, user}
+
+      error ->
+        error
+    end
+  end
+
+  @doc """
+  Rejects a pending registration: the account is deactivated for good — the
+  same permanent 410 state every other gone account carries — and the member
+  is told by email. Like any deactivated account it stays restorable
+  (`admin_restore_user/1`), should the admin change their mind.
+  """
+  def reject_registration(%User{} = user) do
+    now = NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)
+
+    user
+    |> Ecto.Changeset.change(%{approval_pending?: false, deactivated_at: now})
+    |> Repo.update()
+    |> case do
+      {:ok, user} ->
+        user |> Emailer.registration_rejected_notice() |> Emailer.deliver()
+        {:ok, user}
+
+      error ->
+        error
+    end
+  end
+
   # ── Admin member browser (/admin/users) ──
 
   @admin_users_per_page 50
@@ -2806,7 +2874,7 @@ defmodule Vutuv.Accounts do
   # table renders.
   @admin_listing_fields ~w(id first_name last_name honorific_prefix honorific_suffix username
     avatar_image_id avatar avatar_fingerprint updated_at inserted_at email_confirmed? admin?
-    identity_verified? frozen_at suspended_until deactivated_at unreachable_at
+    identity_verified? approval_pending? frozen_at suspended_until deactivated_at unreachable_at
     moderation_reason)a
 
   @doc "The member-browser page size, shared by the query and the pager."
@@ -2818,7 +2886,7 @@ defmodule Vutuv.Accounts do
   @doc """
   Normalizes raw request params into a validated filter map for the member
   browser: `reg` (registration: "pin" PIN-confirmed — the default — / "unconfirmed"
-  / "all"), `flag` (account flag: "all" — the default — / "admin" / "verified" /
+  / "pending" awaiting the admin's registration decision / "all"), `flag` (account flag: "all" — the default — / "admin" / "verified" /
   "unverified" identity-verification queue / "frozen" / "suspended" / "deactivated"
   / "unreachable" / "spam" moderation-removed), `q` (search term, trimmed), `sort`
   (a known column, default "joined") and `dir` ("asc"/"desc", default "desc", so
@@ -2827,7 +2895,7 @@ defmodule Vutuv.Accounts do
   """
   def admin_user_filters(params) when is_map(params) do
     %{
-      reg: validated_param(params["reg"], ~w(pin unconfirmed all)) || "pin",
+      reg: validated_param(params["reg"], ~w(pin unconfirmed pending all)) || "pin",
       flag:
         validated_param(
           params["flag"],
@@ -2874,6 +2942,8 @@ defmodule Vutuv.Accounts do
 
   defp filter_registration(query, "unconfirmed"),
     do: where(query, [u], u.email_confirmed? == false)
+
+  defp filter_registration(query, "pending"), do: where(query, [u], u.approval_pending? == true)
 
   defp filter_registration(query, _all), do: query
 

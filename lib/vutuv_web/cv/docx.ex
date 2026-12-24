@@ -18,15 +18,19 @@ defmodule VutuvWeb.CV.Docx do
 
   use Gettext, backend: VutuvWeb.Gettext
 
+  alias Vutuv.Phone
+  alias VutuvWeb.CV.LieExport
   alias VutuvWeb.CV.MarkdownBlocks
 
   @word_ns "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
   def render(cv) do
+    cv = LieExport.prepare(cv)
+
     files = [
       {~c"[Content_Types].xml", content_types()},
       {~c"_rels/.rels", package_rels()},
-      {~c"word/_rels/document.xml.rels", document_rels()},
+      {~c"word/_rels/document.xml.rels", document_rels(cv)},
       {~c"word/styles.xml", styles()},
       {~c"word/document.xml", document(cv)}
     ]
@@ -56,13 +60,27 @@ defmodule VutuvWeb.CV.Docx do
     """
   end
 
-  defp document_rels do
+  defp document_rels(cv) do
+    links =
+      [
+        cv.email && hyperlink_rel("rId2", "mailto:" <> cv.email),
+        cv.phone && hyperlink_rel("rId3", "tel:" <> Phone.tel(cv.phone)),
+        cv.profile_url && hyperlink_rel("rId4", cv.profile_url)
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join("\n")
+
     """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
     <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+    #{links}
     </Relationships>
     """
+  end
+
+  defp hyperlink_rel(id, target) do
+    ~s(<Relationship Id="#{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="#{esc(target)}" TargetMode="External"/>)
   end
 
   # Calibri 11pt base, a big bold Title, small-caps-ish slate Heading1 —
@@ -111,7 +129,7 @@ defmodule VutuvWeb.CV.Docx do
 
     """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-    <w:document xmlns:w="#{@word_ns}">
+    <w:document xmlns:w="#{@word_ns}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
     <w:body>
     #{body}
     <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417"/></w:sectPr>
@@ -121,12 +139,27 @@ defmodule VutuvWeb.CV.Docx do
   end
 
   defp contact(cv) do
-    line =
-      [cv.email, cv.phone, cv.profile_url]
-      |> Enum.filter(& &1)
-      |> Enum.join(" | ")
+    parts =
+      [
+        cv.email && hyperlink("rId2", cv.email),
+        cv.phone && hyperlink("rId3", cv.phone),
+        cv.profile_url && hyperlink("rId4", cv.profile_url)
+      ]
+      |> Enum.reject(&is_nil/1)
 
-    if line != "", do: paragraph(line, muted: true)
+    if parts != [] do
+      separator = ~s(<w:r>#{muted_rpr()}<w:t xml:space="preserve"> | </w:t></w:r>)
+
+      ~s(<w:p>#{Enum.join(parts, separator)}</w:p>)
+    end
+  end
+
+  defp hyperlink(id, text) do
+    ~s(<w:hyperlink r:id="#{id}"><w:r>#{muted_rpr()}<w:t xml:space="preserve">#{esc(text)}</w:t></w:r></w:hyperlink>)
+  end
+
+  defp muted_rpr do
+    ~s(<w:rPr><w:color w:val="64748B"/><w:sz w:val="20"/></w:rPr>)
   end
 
   defp address(%{address_lines: []}), do: nil
@@ -151,6 +184,7 @@ defmodule VutuvWeb.CV.Docx do
   defp entry(entry) do
     [
       paragraph(entry.role, bold: true, after: 20),
+      Map.get(entry, :faculty) && paragraph(entry.faculty, muted: true),
       entry.period && paragraph(entry.period, muted: true),
       entry.description && description_paragraphs(entry.description)
     ]
@@ -181,7 +215,7 @@ defmodule VutuvWeb.CV.Docx do
 
   defp qualifications(qualifications) do
     [
-      paragraph(gettext("Certificates & licenses"), style: "Heading1"),
+      paragraph(gettext("Certificates & Licenses"), style: "Heading1"),
       paragraph(Enum.map_join(qualifications, " | ", & &1.label))
     ]
   end
@@ -222,7 +256,7 @@ defmodule VutuvWeb.CV.Docx do
   defp social_media(accounts) do
     lines =
       for account <- accounts do
-        paragraph("#{account.provider}: #{account.url || account.handle}")
+        paragraph("#{account[:network] || account.provider}: #{account.url || account.handle}")
       end
 
     [paragraph(gettext("Profiles"), style: "Heading1") | lines]
@@ -240,15 +274,12 @@ defmodule VutuvWeb.CV.Docx do
 
     p_props = if props == "", do: "", else: "<w:pPr>#{props}</w:pPr>"
 
-    run_props =
-      [
-        opts[:bold] && "<w:b/>",
-        opts[:muted] && ~s(<w:color w:val="64748B"/><w:sz w:val="20"/>)
-      ]
-      |> Enum.filter(& &1)
-      |> Enum.join()
-
-    r_props = if run_props == "", do: "", else: "<w:rPr>#{run_props}</w:rPr>"
+    r_props =
+      cond do
+        opts[:muted] -> muted_rpr()
+        opts[:bold] -> "<w:rPr><w:b/></w:rPr>"
+        true -> ""
+      end
 
     runs =
       text

@@ -23,12 +23,65 @@
   <p>
     <%= format_duration(@education.start_month, @education.start_year, @education.end_month, @education.end_year) %>
   </p>
+  <%= if @education.faculty do %>
+    <h2 class="card__label"><%= gettext("Faculty or Department") %></h2>
+    <p><%= @education.faculty %></p>
+  <% end %>
   <%= if @education.field_of_study do %>
     <h2 class="card__label"><%= gettext("Field of study") %></h2>
     <p><%= @education.field_of_study %></p>
   <% end %>
   <%= if @education.description do %>
     <h2 class="card__label"><%= gettext("Description") %></h2>
-    <.markdown_prose text={@education.description} class="mt-1" />
+    <.markdown_prose
+      text={@education.description}
+      lie_mode={VutuvWeb.LieVisibility.profile_mode(@user, @current_user)}
+      class="mt-1"
+    />
   <% end %>
+
+  <div
+    :if={show_documents?(@documents, same_user?(@user, @current_user))}
+    class="mt-6"
+    data-education-documents
+  >
+    <h2 class="card__label">{gettext("Documents")}</h2>
+    <div
+      :for={document <- @documents}
+      :if={show_document?(document, same_user?(@user, @current_user))}
+      class="mb-5 last:mb-0"
+      data-document-thumb
+    >
+      <a
+        href={public_document_url(@user, @education, document)}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-block overflow-hidden rounded-lg ring-1 ring-slate-200 hover:ring-brand-400 dark:ring-slate-700"
+      >
+        <img
+          src={public_document_thumb_url(@user, @education, document)}
+          alt={gettext("Document for %{school}", school: @education.school)}
+          loading="lazy"
+          class="max-h-64 w-auto"
+        />
+      </a>
+      <p class="mt-2">
+        <a
+          href={public_document_url(@user, @education, document, dl: true)}
+          class="font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+          data-document-download
+        >
+          {gettext("Download (%{label})", label: document_label(document))}
+        </a>
+      </p>
+      <p :if={same_user?(@user, @current_user) and not EducationDocument.released?(document)}>
+        <span
+          data-document-pending
+          class="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+        >
+          {gettext("Being reviewed")}
+        </span>
+      </p>
+    </div>
+  </div>
 </.card_section>

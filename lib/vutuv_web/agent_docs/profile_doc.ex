@@ -18,10 +18,10 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
   alias Vutuv.Fediverse.RemotePost
   alias Vutuv.PressKit
   alias Vutuv.Profiles.Address
+  alias Vutuv.Profiles.CustomSections
   alias Vutuv.Profiles.Education
   alias Vutuv.Profiles.Language
   alias Vutuv.Profiles.Messenger
-  alias Vutuv.Profiles.PhoneNumber
   alias Vutuv.Profiles.Publication
   alias Vutuv.Profiles.Qualification
   alias Vutuv.Profiles.SocialMediaAccount
@@ -35,6 +35,7 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
   alias VutuvWeb.AgentDocs.PressKitDoc
   alias VutuvWeb.AgentDocs.SectionDocs
   alias VutuvWeb.Fediverse.Docs
+  alias VutuvWeb.Markdown.Lie
   alias VutuvWeb.PostTeaser
   alias VutuvWeb.UserHelpers
 
@@ -47,12 +48,16 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
       must stay cache-safe.
     * `:emails` — override the email list (the legacy session-aware vCard
       route passes the viewer-visible set; default is what `:viewer` sees).
+    * `:phones` — override the phone list (the legacy session-aware vCard
+      route passes the viewer-visible set; default is what `:viewer` sees).
     * `:include_photo` — embed the avatar as a base64 data URI for the
       vCard renderer (skipped for md/txt/json, where it would be dead weight).
   """
   def build(user, opts \\ []) do
     user = preload(user)
     viewer = Keyword.get(opts, :viewer)
+    title_visible? = User.profile_title_visible?(user, viewer)
+    display_name = if title_visible?, do: UserHelpers.full_name(user), else: user.username
     path = "/" <> user.username
     # The header job, resolved against the already-preloaded experiences
     # (current_job_in_memory mirrors the page's DB-backed current_job/1 on
@@ -68,7 +73,7 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
     # "Degree, School", else the job's "Title @ Org" — the same resolution the
     # HTML header uses, so the doc's description/work_info can never drift from
     # the page. `user` has :educations preloaded here, so it resolves in memory.
-    work_info = UserHelpers.profile_headline(user, job, 256)
+    work_info = if title_visible?, do: UserHelpers.profile_headline(user, job, 256)
     posts = Vutuv.Posts.profile_posts(user, viewer)
     # The showcased post (issue #1110): it leads the list, marked `pinned`, and
     # drops out of the timeline below — exactly the order the page renders. nil
@@ -87,28 +92,33 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
     emails =
       Keyword.get_lazy(opts, :emails, fn -> UserHelpers.emails_for_display(user, viewer) end)
 
+    # Phone numbers use the same owner-only private rule as emails: public
+    # numbers in the anonymous view, every number only for the owner's viewer.
+    phones =
+      Keyword.get_lazy(opts, :phones, fn -> UserHelpers.phones_for_display(user, viewer) end)
+
     AgentDocs.doc_meta("profile", path,
       noindex: user.noindex?,
       noai: user.noai?,
       formats: AgentDocs.formats()
     )
     |> Map.merge(%{
-      title: UserHelpers.full_name(user),
+      title: display_name,
       description: work_info,
-      name: UserHelpers.full_name(user),
-      first_name: user.first_name,
-      middle_name: user.middle_name,
-      last_name: user.last_name,
-      nickname: user.nickname,
-      honorific_prefix: user.honorific_prefix,
-      honorific_suffix: user.honorific_suffix,
+      name: display_name,
+      first_name: if(title_visible?, do: user.first_name),
+      middle_name: if(title_visible?, do: user.middle_name),
+      last_name: if(title_visible?, do: user.last_name),
+      nickname: if(title_visible?, do: user.nickname),
+      honorific_prefix: if(title_visible?, do: user.honorific_prefix),
+      honorific_suffix: if(title_visible?, do: user.honorific_suffix),
       # How the name is said out loud (issue #1112), exactly as the profile
       # shows it under the name. nil for nearly every member, and the md/txt
       # renderers drop the line then — an agent reading a profile aloud is one
       # of the places this hint is worth the most.
-      name_pronunciation: User.name_pronunciation(user),
+      name_pronunciation: if(title_visible?, do: User.name_pronunciation(user)),
       username: user.username,
-      verified: user.identity_verified?,
+      verified: title_visible? and user.identity_verified?,
       # The job-availability signal (issue #870), the machine value nil /
       # "open" / "looking". The md/txt renderers turn it into the same human
       # label the profile badge shows; JSON/XML keep the raw value. Viewer-
@@ -136,14 +146,15 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
             period: user.desired_salary_period
           }
         end,
-      headline_markdown: user.headline,
+      # Phase 4g: exports carry the member's facts, not their editing marks.
+      headline_markdown: if(title_visible?, do: Lie.strip(user.headline)),
       work_info: work_info,
-      current_position: current_position(job),
+      current_position: if(title_visible?, do: current_position(job)),
       avatar_url: avatar_url(user),
       counts: profile_counts(user, viewer),
       tags: Enum.map(user.user_tags, &SectionDocs.tag_entry/1),
       work_experiences: Enum.map(user.work_experiences, &SectionDocs.work_entry/1),
-      educations: Enum.map(user.educations, &SectionDocs.education_entry/1),
+      educations: Enum.map(user.educations, &SectionDocs.education_entry(&1, user)),
       qualifications: Enum.map(user.qualifications, &SectionDocs.qualification_entry(&1, user)),
       # The published Zeugnisse the profile card shows every viewer. Scoped by
       # `JobReference.public_scope/0` in the preload below, so an unpublished
@@ -152,6 +163,10 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
       job_references: Enum.map(user.job_references, &SectionDocs.job_reference_entry(&1, user)),
       languages: SectionDocs.language_entries(user.languages),
       publications: Enum.map(user.publications, &SectionDocs.publication_entry/1),
+      # Phase 4e: the member-defined profile sections (Interests, etc.) in
+      # the member's chosen order. Part of the public doc like every other
+      # profile section; the renderers print each under its own heading.
+      custom_sections: Enum.map(user.custom_sections, &SectionDocs.custom_section_entry/1),
       links: Enum.map(user.urls, &SectionDocs.link_entry/1),
       # The press kit the profile card shows (issue #2086), whole rather than
       # capped: a member offers at most fifteen pictures, and an agent asked to
@@ -159,7 +174,7 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
       # page for it. The full page is `/<username>/media-kit`.
       press_kit: press_kit_entries(user),
       emails: Enum.map(emails, &SectionDocs.email_entry/1),
-      phone_numbers: Enum.map(user.phone_numbers, &SectionDocs.phone_entry/1),
+      phone_numbers: Enum.map(phones, &SectionDocs.phone_entry/1),
       addresses: Enum.map(user.addresses, &SectionDocs.address_entry/1),
       # The inline Mastodon/Bluesky posts (Vutuv.SocialFeed) are deliberately
       # absent: they are connected-only dynamic external content, fetched
@@ -253,7 +268,7 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
       # profile card.
       work_experiences:
         {WorkExperience.order_by_date(WorkExperience), WorkExperience.display_preloads()},
-      educations: Education.order_by_date(Education),
+      educations: {Education.order_by_date(Education), :documents},
       publications: Publication.ordered(),
       # Valid credentials first, then the expired ones, each flagged
       # `expired`. The citing
@@ -265,9 +280,9 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
       # and the page cannot disagree about which Zeugnisse are public.
       job_references: {JobReference.public_scope(), :links},
       languages: Language.ordered(),
+      custom_sections: CustomSections.preload(),
       # The owner's chosen order (see Vutuv.Ordering), so the profile's agent
       # documents list these contact sections the same way the HTML pages do.
-      phone_numbers: PhoneNumber.ordered(),
       messengers: Messenger.ordered(),
       urls: Url.ordered(),
       addresses: Address.ordered()
@@ -318,6 +333,7 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
     %{
       id: account.id,
       provider: account.provider,
+      network: SocialMediaAccount.network_name(account),
       url: SocialMediaAccount.url(account),
       total_stars: stats["total_stars"],
       public_repos: stats["public_repos"],

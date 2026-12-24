@@ -2314,15 +2314,18 @@ defmodule Vutuv.Moderation do
 
   @doc """
   Whether this profile (and everything it owns) is hidden from other members:
-  frozen pending review, currently suspended, deactivated for good, or frozen
-  because it is unreachable (every email bounced; see `Vutuv.Deliverability`).
+  frozen pending review, currently suspended, deactivated for good, frozen
+  because it is unreachable (every email bounced; see `Vutuv.Deliverability`),
+  or a registration still awaiting the admin's decision (`approval_pending?`).
   The unreachable case is a deliverability fact, not a moderation ruling, but it
   hides the profile the same way - a zombie account nobody can reach should not
-  sit in the public network.
+  sit in the public network. A pending registration hides the same way until
+  `/admin/users` rules on it — login stays open, so the owner reaches the page
+  and its banner, exactly like a frozen member's.
   """
   def account_hidden?(%User{} = user) do
-    user.frozen_at != nil or user.deactivated_at != nil or user.unreachable_at != nil or
-      login_block(user) != nil
+    user.approval_pending? or user.frozen_at != nil or user.deactivated_at != nil or
+      user.unreachable_at != nil or login_block(user) != nil
   end
 
   @doc """

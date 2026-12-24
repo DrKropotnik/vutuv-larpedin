@@ -6,7 +6,8 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
   `/emails`, `/tags`) and their single-entry show pages (same path plus the
   entry's id or slug).
 
-  Anonymous view only — the email pages carry just the public addresses.
+  Anonymous view only — the email and phone pages carry just the public
+  addresses/numbers.
   All these pages run through the `NoIndex` pipeline in HTML, so their
   docs are `noindex: true` (and `noai: true` — the page-level restriction
   covers both axes) and answer with an all-no `Content-Signal`.
@@ -19,10 +20,12 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
 
   use Gettext, backend: VutuvWeb.Gettext
 
+  alias Vutuv.EducationDocument, as: EducationDocumentStore
   alias Vutuv.JobReferenceDocument
-  alias Vutuv.Languages
   alias Vutuv.Organizations
   alias Vutuv.Phone
+  alias Vutuv.Profiles.EducationDocument
+  alias Vutuv.Profiles.Language
   alias Vutuv.Profiles.Messenger
   alias Vutuv.Profiles.Qualification
   alias Vutuv.Profiles.SocialMediaAccount
@@ -33,6 +36,7 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
   alias VutuvWeb.AgentDocs
   alias VutuvWeb.CV
   alias VutuvWeb.LanguageHTML
+  alias VutuvWeb.Markdown.Lie
   alias VutuvWeb.UserHelpers
 
   # section (= URL segment = index doc type) => show doc type. The doc maps
@@ -100,7 +104,7 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
   defp index_title(:educations, name), do: gettext("Education of %{name}", name: name)
 
   defp index_title(:qualifications, name),
-    do: gettext("Certificates & licenses of %{name}", name: name)
+    do: gettext("Certificates & Licenses of %{name}", name: name)
 
   defp index_title(:languages, name), do: gettext("Languages of %{name}", name: name)
   defp index_title(:publications, name), do: gettext("Publications by %{name}", name: name)
@@ -130,7 +134,10 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
   defp entry_title(:publications, entry), do: entry.title
 
   defp entry_title(:links, entry), do: entry.description || entry.url
-  defp entry_title(:social_media_accounts, entry), do: entry.provider
+
+  defp entry_title(:social_media_accounts, entry),
+    do: entry[:network] || entry[:label] || entry.provider
+
   defp entry_title(:messengers, entry), do: entry.provider
   defp entry_title(:addresses, entry), do: entry.description || entry.city || gettext("Address")
   defp entry_title(:phone_numbers, entry), do: entry.value
@@ -163,8 +170,9 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
   defp index_entries(section, records, user),
     do: Enum.map(records, &entry(section, &1, user))
 
-  # Only the qualification entry needs the user (its document URL lives under
-  # the member's slug); every other section's vocabulary stays user-less.
+  # The entries whose public document URLs live under the member's slug need
+  # the user; every other section's vocabulary stays user-less.
+  defp entry(:educations, record, user), do: education_entry(record, user)
   defp entry(:qualifications, record, user), do: qualification_entry(record, user)
   defp entry(:job_references, record, user), do: job_reference_entry(record, user)
   defp entry(section, record, _user), do: entry(section, record)
@@ -200,7 +208,9 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
       id: work.id,
       title: work.title,
       organization: work.organization,
-      description: work.description,
+      # Phase 4g: an exaggeration mark is an editing mark, and these documents
+      # are exports — the text stays, the mark does not.
+      description: Lie.strip(work.description),
       # The CV category (issue #840): employment | civil_service |
       # self_employed | internship | volunteer | other.
       kind: work.kind,
@@ -244,17 +254,70 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
   end
 
   @doc false
-  def education_entry(edu) do
+  def education_entry(edu, user \\ nil) do
     %{
       id: edu.id,
       school: edu.school,
       degree: edu.degree,
+      faculty: edu.faculty,
       field_of_study: edu.field_of_study,
-      description: edu.description,
+      description: Lie.strip(edu.description),
       # The CV category (issue #849): university | apprenticeship | school.
       kind: edu.kind,
       start: CV.year_month(edu.start_year, edu.start_month),
-      end: CV.year_month(edu.end_year, edu.end_month)
+      end: CV.year_month(edu.end_year, edu.end_month),
+      documents: education_document_refs(edu, user)
+    }
+  end
+
+  # Public transcript / attendance-certificate documents: only when the member
+  # opted the document into public display and the AI scan released it, and only
+  # when the caller supplied the user whose slug its URL lives under.
+  defp education_document_refs(%{documents: documents} = education, %{username: username})
+       when is_list(documents) do
+    education_param = Phoenix.Param.to_param(education)
+
+    documents
+    |> Enum.filter(&EducationDocument.publicly_visible?/1)
+    |> Enum.map(fn document ->
+      file =
+        document.fingerprint <> EducationDocumentStore.public_ext(document.content_type)
+
+      %{
+        url:
+          AgentDocs.abs_url(
+            "/#{username}/educations/#{education_param}/documents/#{document.id}/#{file}"
+          ),
+        content_type: document.content_type,
+        size: document.size
+      }
+    end)
+  end
+
+  defp education_document_refs(_education, _user), do: []
+
+  # Phase 4e: a member-defined section and its entries, in the shared entry
+  # shape (the same date fields `work_entry/1` exposes, so every renderer
+  # prints them with its existing work-line formatter).
+  @doc false
+  def custom_section_entry(section) do
+    %{
+      id: section.id,
+      title: section.title,
+      position: section.position,
+      entries: Enum.map(section.entries, &custom_entry/1)
+    }
+  end
+
+  @doc false
+  def custom_entry(entry) do
+    %{
+      id: entry.id,
+      title: entry.title,
+      organization: entry.organization,
+      description: Lie.strip(entry.description),
+      start: CV.year_month(entry.start_year, entry.start_month),
+      end: CV.year_month(entry.end_year, entry.end_month)
     }
   end
 
@@ -268,7 +331,7 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
       # "2019" or "2019-03", the same shape the CV entries' dates take.
       published: CV.year_month(publication.published_year, publication.published_month),
       url: publication.url,
-      description: publication.description
+      description: Lie.strip(publication.description)
     }
   end
 
@@ -430,9 +493,12 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
       id: language.id,
       # The stored ISO 639-1 code (a BCP 47 primary subtag) for machines, the
       # localized name for humans, and the raw proficiency level (native /
-      # a1..c2) — the same facts the profile card shows.
+      # a1..c2) — the same facts the profile card shows. A custom language
+      # (phase 4d) carries its member-written `custom_name` and a synthesized
+      # `code`.
       code: language.language_code,
-      name: Languages.name(language.language_code),
+      custom_name: language.custom_name,
+      name: Language.display_name(language),
       proficiency: language.proficiency,
       level: LanguageHTML.proficiency_badge(language.proficiency)
     }
@@ -457,6 +523,14 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
     %{
       id: account.id,
       provider: account.provider,
+      # The member's optional custom network name (phase 7) and the handle,
+      # kept separate so renaming "Mastodon" to "Vutuv" never touches the
+      # handle. `name` is the human-readable network name the text/markdown
+      # renderers print; `label` is the raw stored value for API clients.
+      network: SocialMediaAccount.network_name(account),
+      name: SocialMediaAccount.network_name(account),
+      label: account.label,
+      handle: SocialMediaAccount.display(account),
       url: SocialMediaAccount.url(account),
       # Whether the member proved this account is really theirs
       # (Vutuv.Profiles.SocialAccountVerification) — the same fact the profile

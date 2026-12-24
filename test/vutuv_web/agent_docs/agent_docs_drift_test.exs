@@ -139,6 +139,7 @@ defmodule VutuvWeb.AgentDocsDriftTest do
       user: user,
       school: "Bridge University",
       degree: "MSc Structures",
+      faculty: "Faculty of Engineering",
       field_of_study: "Structural Engineering",
       description: "Thesis on load distribution"
     )
@@ -171,7 +172,7 @@ defmodule VutuvWeb.AgentDocsDriftTest do
     )
 
     insert(:url, user: user, value: "http://bridges.example.org/", description: "Bridge blog")
-    insert(:phone_number, user: user, value: "+49 30 5550100", number_type: "Cell")
+    insert(:phone_number, user: user, value: "+49 (30) 5550100", number_type: "Cell")
     insert(:address, user: user, description: "Office", city: "Berlin", zip_code: "10115")
     insert(:social_media_account, user: user, provider: "GitHub", value: "gretagradient")
     insert(:messenger, user: user, provider: "Telegram", value: "gretachats")
@@ -272,7 +273,7 @@ defmodule VutuvWeb.AgentDocsDriftTest do
       "Zeugnis Spannbau",
       "Spannbau AG",
       # the volunteer entry and its category (issue #840): HTML shows the
-      # "Volunteering & hobbies" heading, md/txt the "[Volunteering & hobbies]"
+      # "Volunteering & Hobbies" heading, md/txt the "[Volunteering & Hobbies]"
       # note, json/xml the kind field — the case-insensitive "volunteer" is the
       # common substring of all of them
       "River Guardian",
@@ -307,7 +308,7 @@ defmodule VutuvWeb.AgentDocsDriftTest do
       # the messenger's handle and its click-to-chat deep link (issue #949)
       "gretachats",
       "t.me/gretachats",
-      "+49 30 5550100",
+      "+49 (30) 5550100",
       "Berlin",
       # the press kit (issue #2086): the card names the photo's label and its
       # credit, so the profile document lists them beside the links
@@ -513,7 +514,7 @@ defmodule VutuvWeb.AgentDocsDriftTest do
     assert body =~ "FN:Greta Gradient"
     assert body =~ "ORG:Span AG"
     assert body =~ "TITLE:Bridge Engineer"
-    assert body =~ "TEL;TYPE=Cell:+49 30 5550100"
+    assert body =~ "TEL;TYPE=Cell:+49 (30) 5550100"
     assert body =~ "EMAIL;TYPE=Work:greta.public@example.com"
     assert body =~ "Berlin"
     assert body =~ "URL:"
@@ -1234,6 +1235,7 @@ defmodule VutuvWeb.AgentDocsDriftTest do
       educations: [
         "Bridge University",
         "MSc Structures",
+        "Faculty of Engineering",
         "Structural Engineering",
         "Thesis on load distribution"
       ],
@@ -1244,7 +1246,7 @@ defmodule VutuvWeb.AgentDocsDriftTest do
       social_media_accounts: ["github.com/gretagradient"],
       messengers: ["gretachats", "t.me/gretachats"],
       addresses: ["Berlin", "10115"],
-      phone_numbers: ["+49 30 5550100"],
+      phone_numbers: ["+49 (30) 5550100"],
       emails: ["greta.public@example.com"],
       tags: [tag.name],
       job_references: ["Zeugnis Spannbau", "Spannbau AG"]
@@ -1316,7 +1318,12 @@ defmodule VutuvWeb.AgentDocsDriftTest do
 
     rendered = formats_for("/drift_tester/educations/#{edu.id}")
 
-    for fact <- ["Bridge University", "Structural Engineering", "Thesis on load distribution"],
+    for fact <- [
+          "Bridge University",
+          "Faculty of Engineering",
+          "Structural Engineering",
+          "Thesis on load distribution"
+        ],
         do: assert_fact_everywhere(rendered, fact)
 
     rendered = formats_for("/drift_tester/languages/fr")

@@ -6,6 +6,8 @@ defmodule VutuvWeb.LayoutHTML do
   import VutuvWeb.WelcomeComponents, only: [welcome_modal: 1]
   alias Vutuv.BuildInfo
   alias Vutuv.SourceRepo
+  alias VutuvWeb.LieVisibility
+  alias VutuvWeb.Markdown.Lie
   alias VutuvWeb.OpenGraph
 
   embed_templates("../templates/layout/*")
@@ -155,10 +157,17 @@ defmodule VutuvWeb.LayoutHTML do
   """
   def page_title(%{page_title: title}) when is_binary(title), do: title
 
-  def page_title(%{conn: conn}) when not is_nil(conn) do
+  def page_title(%{conn: conn} = assigns) when not is_nil(conn) do
     case conn.assigns[:user] do
-      %Vutuv.Accounts.User{} = user -> member_title(user, conn.assigns[:header_job])
-      _ -> nil
+      %Vutuv.Accounts.User{} = user ->
+        viewer = assigns[:current_user] || conn.assigns[:current_user]
+
+        if Vutuv.Accounts.User.profile_title_visible?(user, viewer) do
+          member_title(user, conn.assigns[:header_job], viewer)
+        end
+
+      _ ->
+        nil
     end
   end
 
@@ -168,19 +177,29 @@ defmodule VutuvWeb.LayoutHTML do
   # headline when there is none) — the page's strongest search signal, and
   # what og:title shares as the link-preview heading. Pages that set their
   # own :page_title (the posts, the section pages) never reach this.
-  defp member_title(user, header_job) do
-    case member_title_detail(user, header_job) do
+  defp member_title(user, header_job, viewer) do
+    case member_title_detail(user, header_job, viewer) do
       "" -> full_name(user)
       detail -> "#{full_name(user)} · #{detail}"
     end
   end
 
-  defp member_title_detail(user, header_job) do
+  defp member_title_detail(user, header_job, viewer) do
     # A pinned education (issue #882) leads the title too, else the job line —
     # profile_headline/3 folds both, and returns "" when there is neither.
+    # A member whose profile withholds exaggeration spans must not have their
+    # hidden words leak through `<title>` / `og:title` either (phase 4g iv).
     case profile_headline(user, header_job, 60) do
-      "" -> headline_text(user.headline, 60)
-      work -> work
+      "" ->
+        headline =
+          if LieVisibility.profile_mode(user, viewer) == :hide,
+            do: Lie.hide(user.headline),
+            else: user.headline
+
+        headline_text(headline, 60)
+
+      work ->
+        work
     end
   end
 
@@ -224,15 +243,38 @@ defmodule VutuvWeb.LayoutHTML do
   def robots_directives(_assigns), do: nil
 
   @doc """
+  The site theme for this render. The plug / LiveView mount assigns it; the
+  fallbacks cover the error layout and hand-built assigns, where no request
+  identity is available. Never raises on a missing assign.
+  """
+  def site_theme(%{site_theme: %{id: _id, name: _name} = theme}), do: theme
+
+  def site_theme(%{conn: %Plug.Conn{} = conn}) do
+    Vutuv.SiteThemes.for_request(conn.assigns[:current_user], VutuvWeb.PublicHost.host())
+  end
+
+  def site_theme(_assigns), do: Vutuv.SiteThemes.default()
+
+  @doc "The browser theme-color for a site theme and scheme."
+  def theme_color(%{id: "larpedin"}, :light), do: "#0a66c2"
+  def theme_color(%{id: "larpedin"}, :dark), do: "#004182"
+  def theme_color(%{id: "lockedin"}, _scheme), do: "#020617"
+  def theme_color(_theme, :light), do: "#ffffff"
+  def theme_color(_theme, :dark), do: "#020617"
+
+  @doc """
   Minimal, serializable session map handed to the embedded `ShellLive` so it can
   render the logged-in chrome (name, avatar, profile link) over both a dead
   request and a LiveView socket. `"user_avatar"` is `nil` when the user has no
-  picture - the shell then falls back to initials. Empty map when logged out.
+  picture - the shell then falls back to initials. A logged-out visitor still
+  carries the installation's site theme, so the anonymous shell is branded too.
   """
   def shell_session(assigns) do
+    theme = %{"site_theme" => site_theme(assigns).id}
+
     case assigns[:current_user] do
       %Vutuv.Accounts.User{} = user ->
-        %{
+        Map.merge(theme, %{
           "user_id" => user.id,
           "user_name" => full_name(user),
           # The monogram is built from first+last only (the shared name_initials/1
@@ -251,10 +293,10 @@ defmodule VutuvWeb.LayoutHTML do
           "acting_as_name" => acting_as_name(assigns),
           "acting_as_path" => acting_as_path(assigns),
           "path" => current_path(assigns)
-        }
+        })
 
       _ ->
-        %{}
+        theme
     end
   end
 
@@ -279,10 +321,12 @@ defmodule VutuvWeb.LayoutHTML do
   purpose - the error layout must never raise on a missing assign.
   """
   def error_title(assigns) do
+    name = site_theme(assigns).name
+
     case {Map.get(assigns, :status), Map.get(assigns, :page_title)} do
-      {status, _} when is_integer(status) -> "#{status} - vutuv"
-      {_, title} when is_binary(title) and title != "" -> "#{title} - vutuv"
-      _neither -> "vutuv"
+      {status, _} when is_integer(status) -> "#{status} - #{name}"
+      {_, title} when is_binary(title) and title != "" -> "#{title} - #{name}"
+      _neither -> name
     end
   end
 

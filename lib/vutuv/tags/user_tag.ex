@@ -12,6 +12,9 @@ defmodule Vutuv.Tags.UserTag do
     # Filled by ordered_by_endorsements/0 via select_merge, so counting does
     # not require loading the endorsement rows.
     field(:endorsement_count, :integer, virtual: true)
+    # CV visibility: the universal "is this tag in the CV at all" flag the
+    # builder writes on an explicit save. Per user–tag pair. See Vutuv.CvVisibility.
+    field(:auto_hide?, :boolean, default: false)
 
     timestamps()
   end

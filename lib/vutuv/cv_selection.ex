@@ -1,0 +1,325 @@
+defmodule Vutuv.CvSelection do
+  @moduledoc """
+  The CV builder's include/exclude selection, persisted **per item**.
+
+  Every toggle in `VutuvWeb.CVLive` maps to `auto_hide?` on the item it
+  governs — the universal "is this in the CV at all" flag
+  (`Vutuv.CvVisibility`):
+
+    * entries (work, education, custom-section), tags, links, qualifications,
+      languages, publications and social media accounts each carry their own
+      `auto_hide?` column;
+    * the contact rows (emails, phone numbers, addresses) do too — for the two
+      contact tables the flag stays in lockstep with `cv_member_display`
+      through their `cv_changeset/2`;
+    * the identity fields that live on the user row (name, photo, headline,
+      date of birth, profile link) are the `auto_hide_*?` columns on `users`.
+
+  Section-level and card-level toggles ("hide the whole Tags card") sink to
+  *every* item in that section or card — per-item storage, no separate
+  remembered key list (`Vutuv.CvPreferences` is retired for this).
+
+  `hide_keys/2` derives the builder's starting hide set from the persisted
+  flags; `persist/3` writes the current selection back on the builder's
+  explicit **Save**.
+  """
+
+  import Ecto.Changeset, only: [change: 2]
+
+  alias Vutuv.Accounts.Email
+  alias Vutuv.Profiles.Address
+  alias Vutuv.Profiles.CustomSectionEntry
+  alias Vutuv.Profiles.Education
+  alias Vutuv.Profiles.Language
+  alias Vutuv.Profiles.PhoneNumber
+  alias Vutuv.Profiles.Publication
+  alias Vutuv.Profiles.Qualification
+  alias Vutuv.Profiles.SocialMediaAccount
+  alias Vutuv.Profiles.Url
+  alias Vutuv.Profiles.WorkExperience
+  alias Vutuv.Repo
+  alias Vutuv.Tags.UserTag
+
+  # The identity fields that live on the user row rather than on an item of
+  # their own, as `{builder key, users column}`.
+  @identity_columns [
+    {"name", :auto_hide_name?},
+    {"photo", :auto_hide_photo?},
+    {"headline", :auto_hide_headline?},
+    {"birthdate", :auto_hide_birthdate?},
+    {"url", :auto_hide_url?}
+  ]
+
+  # The card-level toggles and the CV list each one sinks into.
+  @card_lists %{
+    "tags" => :skills,
+    "links" => :links,
+    "qualifications" => :qualifications,
+    "languages" => :languages,
+    "publications" => :publications,
+    "social_media" => :social_media
+  }
+
+  # A card list and the schema its rows live in.
+  @card_schemas %{
+    skills: UserTag,
+    links: Url,
+    qualifications: Qualification,
+    languages: Language,
+    publications: Publication,
+    social_media: SocialMediaAccount
+  }
+
+  # The contact rows behind the email/phone/address identity toggles, as
+  # `{builder key, user association, schema, cv_changeset?}`. The two contact
+  # tables keep `auto_hide?` in lockstep with `cv_member_display`
+  # (`Vutuv.CvVisibility.cast_cv_fields/2`), so they go through their
+  # `cv_changeset/2`; addresses have no display mode and take a plain change.
+  @contact_keys [
+    {"email", :emails, Email, true},
+    {"phone", :phone_numbers, PhoneNumber, true},
+    {"address", :addresses, Address, false}
+  ]
+
+  @doc """
+  The builder's starting hide set: every key whose persisted state says "leave
+  this out of my CV" — the identity columns that are on, the contact rows
+  where every row of a kind is flagged, the section/card keys whose every item
+  is flagged, and every individually flagged entry. A key for something the
+  member no longer has simply never appears.
+  """
+  def hide_keys(_cv, nil), do: MapSet.new()
+
+  def hide_keys(cv, user) do
+    (identity_keys(user) ++
+       contact_keys(user) ++ card_keys(cv) ++ section_keys(cv) ++ entry_keys(cv))
+    |> MapSet.new()
+  end
+
+  defp identity_keys(user) do
+    for {key, column} <- @identity_columns, Map.get(user, column) == true, do: key
+  end
+
+  # An email/phone/address toggle is hidden only when every row of that kind is
+  # flagged: the builder offers one toggle per kind, so a mixed state reads as
+  # "shown" (the visible rows still render). The associations may be unloaded
+  # (the controller does not preload them); an unloaded kind simply contributes
+  # no key — `CV.build` already drops contact rows hidden for the viewer, so a
+  # direct render never shows them either way.
+  defp contact_keys(user) do
+    for {key, assoc, _schema, _cv?} <- @contact_keys,
+        rows = assoc_rows(user, assoc),
+        rows != [],
+        Enum.all?(rows, & &1.auto_hide?),
+        do: key
+  end
+
+  # The association's rows, or `[]` when it is not loaded. An unloaded
+  # association reads as `%Ecto.Association.NotLoaded{}` (the key exists on the
+  # struct), so `Map.get/3`'s default never applies and it must be filtered.
+  defp assoc_rows(user, assoc) do
+    case Map.get(user, assoc, []) do
+      rows when is_list(rows) -> rows
+      _not_loaded -> []
+    end
+  end
+
+  defp card_keys(cv) do
+    for {key, list_key} <- @card_lists,
+        entries = Map.fetch!(cv, list_key),
+        entries != [],
+        Enum.all?(entries, & &1.auto_hide?),
+        do: key
+  end
+
+  defp section_keys(cv) do
+    for section <- cv.sections,
+        section.entries != [],
+        Enum.all?(section.entries, & &1.auto_hide?),
+        do: section.key
+  end
+
+  defp entry_keys(cv) do
+    for section <- cv.sections, entry <- section.entries, entry[:auto_hide?], do: entry.id
+  end
+
+  @doc """
+  Write the builder's current selection back to the items: every entry, card
+  row and contact row gets `auto_hide?` set from the hide set (a section or
+  card key hides all of its items), and the identity columns on the user
+  follow their keys. Runs in one transaction; a failing changeset rolls the
+  whole save back. Rows the member deleted since the builder loaded are
+  skipped.
+  """
+  def persist(user, cv, hide, opts \\ []) do
+    Repo.transaction(fn ->
+      user = Repo.preload(user, Enum.map(@contact_keys, fn {_key, assoc, _s, _cv?} -> assoc end))
+
+      with :ok <- persist_identity(user, hide),
+           :ok <- persist_contacts(user, hide),
+           :ok <- persist_primary_contacts(user, Keyword.get(opts, :primary_contacts)),
+           :ok <-
+             persist_section_order(
+               user,
+               cv,
+               Keyword.get(opts, :section_order),
+               Keyword.get(opts, :original_section_order)
+             ),
+           :ok <- persist_entries(cv, hide) do
+        user
+      else
+        {:error, changeset} -> Repo.rollback(changeset)
+      end
+    end)
+  end
+
+  defp persist_identity(user, hide) do
+    attrs =
+      for {key, column} <- @identity_columns,
+          value = MapSet.member?(hide, key),
+          value != Map.get(user, column),
+          into: %{},
+          do: {column, value}
+
+    if attrs == %{} do
+      :ok
+    else
+      case Repo.update(change(user, attrs)) do
+        {:ok, _user} -> :ok
+        {:error, changeset} -> {:error, changeset}
+      end
+    end
+  end
+
+  # The member's chosen CV contact per kind (todo #15). Only ids that belong to
+  # one of the member's own rows of that kind are written; a stale or foreign id
+  # is ignored rather than failing the whole save (the row may have been deleted
+  # between loading the builder and saving). nil clears the choice.
+  defp persist_primary_contacts(user, primary) when is_map(primary) do
+    attrs =
+      for {key, column, assoc} <- [
+            {"email", :cv_primary_email_id, :emails},
+            {"phone", :cv_primary_phone_id, :phone_numbers},
+            {"address", :cv_primary_address_id, :addresses}
+          ],
+          id = Map.get(primary, key),
+          rows = assoc_rows(user, assoc),
+          is_nil(id) or Enum.any?(rows, &(&1.id == id)),
+          Map.get(user, column) != id,
+          into: %{},
+          do: {column, id}
+
+    update_user(user, attrs)
+  end
+
+  defp persist_primary_contacts(_user, _primary), do: :ok
+
+  # The member's chosen whole-section order (todo #14). Unknown keys are
+  # dropped and unlisted sections keep their current relative order after the
+  # listed ones, so a stale builder page can never empty the CV. An order that
+  # matches the current one writes nothing.
+  defp persist_section_order(user, cv, order, original) when is_list(order) do
+    # `cv` may already be the builder's re-ordered preview, so the fallback
+    # order is the one the CV was built with (the caller passes it), not the
+    # preview's current order — otherwise a move would look like no change.
+    current = original || Enum.map(cv.sections, & &1.key)
+    known = MapSet.new(current)
+    listed = order |> Enum.filter(&MapSet.member?(known, &1)) |> Enum.uniq()
+    full = listed ++ Enum.reject(current, &(&1 in listed))
+    stored = user.cv_section_order || current
+
+    if full == stored do
+      :ok
+    else
+      update_user(user, %{cv_section_order: full})
+    end
+  end
+
+  defp persist_section_order(_user, _cv, _order, _original), do: :ok
+
+  defp update_user(_user, attrs) when attrs == %{}, do: :ok
+
+  defp update_user(user, attrs) do
+    case Repo.update(change(user, attrs)) do
+      {:ok, _user} -> :ok
+      {:error, changeset} -> {:error, changeset}
+    end
+  end
+
+  defp persist_contacts(user, hide) do
+    results =
+      for {key, assoc, schema, cv?} <- @contact_keys do
+        hidden? = MapSet.member?(hide, key)
+
+        Enum.map(assoc_rows(user, assoc), &update_contact(&1, hidden?, schema, cv?))
+      end
+
+    collect(results)
+  end
+
+  # One contact row's flag. The two contact tables keep `auto_hide?` in
+  # lockstep with `cv_member_display`, so they go through their `cv_changeset/2`;
+  # a plain table takes a bare change.
+  defp update_contact(row, hidden?, schema, cv?) do
+    changeset =
+      if cv?,
+        do: schema.cv_changeset(row, %{auto_hide?: hidden?}),
+        else: change(row, %{auto_hide?: hidden?})
+
+    Repo.update(changeset)
+  end
+
+  defp persist_entries(cv, hide) do
+    section_results =
+      for section <- cv.sections do
+        module = section_module(section)
+        section_hidden? = MapSet.member?(hide, section.key)
+
+        Enum.map(section.entries, fn entry ->
+          update_row(module, entry.id, MapSet.member?(hide, entry.id) or section_hidden?)
+        end)
+      end
+
+    card_results =
+      for {key, list_key} <- @card_lists do
+        card_hidden? = MapSet.member?(hide, key)
+        schema = Map.fetch!(@card_schemas, list_key)
+
+        Enum.map(Map.fetch!(cv, list_key), fn entry ->
+          update_row(schema, entry.id, MapSet.member?(hide, entry.id) or card_hidden?)
+        end)
+      end
+
+    collect(section_results ++ card_results)
+  end
+
+  defp section_module(%{source: :work_experiences}), do: WorkExperience
+  defp section_module(%{source: :educations}), do: Education
+  defp section_module(%{source: :custom_section_entries}), do: CustomSectionEntry
+
+  # A row the member deleted between loading the builder and saving has
+  # nothing to sink; every other row takes the flag (a plain change — these
+  # schemas' own changesets do not all cast `auto_hide?`, and the builder only
+  # ever writes this one boolean).
+  defp update_row(module, id, hidden?) do
+    case Repo.get_by(module, id: id) do
+      nil ->
+        :ok
+
+      row ->
+        case Repo.update(change(row, %{auto_hide?: hidden?})) do
+          {:ok, _row} -> :ok
+          {:error, changeset} -> {:error, changeset}
+        end
+    end
+  end
+
+  # `results` is a nested list of `:ok` / `{:error, changeset}`; the first
+  # error wins (the transaction rolls the whole save back anyway).
+  defp collect(results) do
+    case results |> List.flatten() |> Enum.find(&match?({:error, _}, &1)) do
+      nil -> :ok
+      {:error, changeset} -> {:error, changeset}
+    end
+  end
+end

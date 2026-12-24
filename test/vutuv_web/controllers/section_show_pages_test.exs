@@ -54,7 +54,7 @@ defmodule VutuvWeb.SectionShowPagesTest do
       assert html =~ ~s(href="tel:+49305550100")
       # Shown in canonical international grouping (Vutuv.Phone.display/1), so a
       # non-canonically-spaced stored value is regrouped, not echoed verbatim.
-      assert html =~ "+49 30 5550100"
+      assert html =~ "+49 (30) 5550100"
       refute html =~ "About this Phone Number"
     end
   end

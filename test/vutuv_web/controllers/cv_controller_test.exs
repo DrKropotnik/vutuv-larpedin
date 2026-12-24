@@ -3,14 +3,17 @@ defmodule VutuvWeb.CVControllerTest do
   The formatted CV at /:slug/cv (issue #841): the print-ready view and the
   file downloads (HTML / LaTeX / Word / OpenDocument / JSON Resume). Public
   like the profile — every viewer gets the CV built from the data they may
-  see (private emails stay owner-only) — and every part is excludable via
-  the `?hide=` selection so a recruiter can tailor or anonymize it.
+  see, with contacts following the member's per-audience CV visibility
+  settings — and every part is excludable via the `?hide=` selection so a
+  recruiter can tailor or anonymize it.
   """
   use VutuvWeb.ConnCase
 
   alias Ecto.Changeset
+  alias Vutuv.Accounts.Email
   alias Vutuv.Avatar
   alias Vutuv.ImageHelpers
+  alias Vutuv.Profiles.SocialMediaAccount
   alias Vutuv.Profiles.WorkExperience
   alias Vutuv.Repo
 
@@ -76,6 +79,7 @@ defmodule VutuvWeb.CVControllerTest do
       user: user,
       school: "Universität Bremen",
       degree: "BSc",
+      faculty: "Faculty 0",
       field_of_study: "Informatik",
       kind: "university",
       start_year: 2014,
@@ -113,11 +117,13 @@ defmodule VutuvWeb.CVControllerTest do
       body = conn |> get(~p"/#{owner}/cv") |> html_response(200)
 
       # The shared-link card reads as this person's CV, not the site pitch.
-      assert body =~ ~s(<meta property="og:title" content="CV of Erika Beispiel">)
+      assert body =~
+               ~r{<meta[^>]+property="og:title"[^>]+content="CV of Erika Beispiel">}
+
       assert body =~ ~s(property="og:description" content="The CV of Erika Beispiel on vutuv)
       refute body =~ "Your Fast and Free Career Network"
       # The avatar stays the OG image (og:type profile), so the card shows the face.
-      assert body =~ ~s(<meta property="og:type" content="profile">)
+      assert body =~ ~r{<meta[^>]+property="og:type"[^>]+content="profile">}
     end
   end
 
@@ -185,10 +191,18 @@ defmodule VutuvWeb.CVControllerTest do
     test "the thumbnail shows each viewer the CV they would download", %{conn: conn} do
       {conn, owner} = login_with_profile(conn)
 
-      # The registration address is private: the owner's own CV carries it,
-      # a guest's does not.
+      # The owner's own CV carries the address; a guest gets it too when the
+      # member allows it for logged-out visitors…
       assert conn |> get(~p"/#{owner}") |> html_response(200) |> cv_thumbnail() =~
                "cv-owner@example.com"
+
+      assert build_conn() |> get(~p"/#{owner}") |> html_response(200) |> cv_thumbnail() =~
+               "cv-owner@example.com"
+
+      # …and not when the anonymous CV display mode hides it.
+      Repo.get_by!(Email, user_id: owner.id)
+      |> Changeset.change(%{cv_anonymous_display: "hidden"})
+      |> Repo.update!()
 
       refute build_conn() |> get(~p"/#{owner}") |> html_response(200) |> cv_thumbnail() =~
                "cv-owner@example.com"
@@ -255,6 +269,7 @@ defmodule VutuvWeb.CVControllerTest do
       assert body =~ "Werkstudent"
       assert body =~ "Jugendtrainer"
       assert body =~ "Universität Bremen"
+      assert body =~ ~s(<div class="entry-faculty">Faculty 0, Universität Bremen</div>)
       assert body =~ "blog.example.org"
       assert body =~ "cv-owner@example.com"
       assert body =~ "alpha-tag"
@@ -322,39 +337,232 @@ defmodule VutuvWeb.CVControllerTest do
       assert body =~ "Senior Developer"
       assert body =~ "Universität Bremen"
     end
+
+    test "a direct render honors the member's auto_hide? flags without ?hide", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+      werkstudent = Repo.get_by(WorkExperience, title: "Werkstudent", user_id: user.id)
+      Repo.update!(Changeset.change(werkstudent, auto_hide?: true))
+
+      # A print with no ?hide= leaves the flagged entry out on its own…
+      body = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+
+      refute body =~ "Werkstudent"
+      assert body =~ "Senior Developer"
+      assert body =~ "Universität Bremen"
+
+      # …and so does a download.
+      html = conn |> recycle() |> get(~p"/#{user}/cv/download/html") |> html_response(200)
+      refute html =~ "Werkstudent"
+    end
+
+    test "ignore_auto_hide brings auto-hidden items back in HTML only, keeping contacts obfuscated",
+         %{conn: conn} do
+      owner = seed_profile(insert(:activated_user))
+      werkstudent = Repo.get_by(WorkExperience, title: "Werkstudent", user_id: owner.id)
+      Repo.update!(Changeset.change(werkstudent, auto_hide?: true))
+
+      insert(:email,
+        user: owner,
+        value: "hidden-contact@example.com",
+        public?: false,
+        cv_anonymous_display: "hidden"
+      )
+
+      insert(:email,
+        user: owner,
+        value: "encoded-contact@example.com",
+        public?: false,
+        cv_anonymous_display: "encoded"
+      )
+
+      # Print and HTML download bring the auto-hidden entry back…
+      print =
+        conn
+        |> get(~p"/#{owner}/cv/print?#{[ignore_auto_hide: "1"]}")
+        |> html_response(200)
+
+      assert print =~ "Werkstudent"
+
+      html =
+        conn
+        |> recycle()
+        |> get(~p"/#{owner}/cv/download/html?#{[ignore_auto_hide: "1"]}")
+        |> html_response(200)
+
+      assert html =~ "Werkstudent"
+
+      # …while the contacts keep their per-audience display modes: hidden stays
+      # out, encoded stays obfuscated.
+      for body <- [print, html] do
+        refute body =~ "hidden-contact@example.com"
+        refute body =~ "encoded-contact@example.com"
+        assert body =~ "&#101;"
+      end
+
+      # An explicit ?hide= still trims the HTML view.
+      trimmed =
+        conn
+        |> recycle()
+        |> get(~p"/#{owner}/cv/print?#{[ignore_auto_hide: "1", hide: "#{werkstudent.id}"]}")
+        |> html_response(200)
+
+      refute trimmed =~ "Werkstudent"
+
+      # The file formats never take the HTML-only escape hatch.
+      docx =
+        conn
+        |> recycle()
+        |> get(~p"/#{owner}/cv/download/docx?#{[ignore_auto_hide: "1"]}")
+
+      assert docx.status == 200
+      refute docx.resp_body =~ "Werkstudent"
+    end
+
+    test "a custom social network name labels the CV but keeps the handle and provider URL", %{
+      conn: conn
+    } do
+      owner = seed_profile(insert(:activated_user))
+      account = Repo.get_by(SocialMediaAccount, user_id: owner.id)
+
+      account
+      |> Changeset.change(
+        provider: "Mastodon",
+        value: "user@example.social",
+        label: "Vutuv"
+      )
+      |> Repo.update!()
+
+      body = conn |> get(~p"/#{owner}/cv/print") |> html_response(200)
+      assert body =~ "Vutuv"
+      assert body =~ "https://example.social/@user"
+      refute body =~ "Mastodon"
+
+      resume = conn |> recycle() |> get(~p"/#{owner}/cv/download/json") |> json_response(200)
+
+      assert Enum.any?(
+               resume["basics"]["profiles"],
+               &(&1["network"] == "Vutuv" and &1["username"] == "@user@example.social" and
+                   &1["url"] == "https://example.social/@user")
+             )
+    end
+
+    test "the Wikipedia style is selectable and combines with ?hide", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+
+      classic = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+      assert classic =~ ~s(<body class="cv-style-classic">)
+      refute classic =~ "cv-style-wikipedia"
+
+      wikipedia =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/print?#{[style: "wikipedia", hide: "tags"]}")
+        |> html_response(200)
+
+      assert wikipedia =~ ~s(<body class="cv-style-wikipedia">)
+      assert wikipedia =~ "#36c"
+      refute wikipedia =~ "alpha-tag"
+      assert wikipedia =~ "Erika Beispiel"
+    end
   end
 
   describe "the downloads" do
-    test "HTML is a document attachment", %{conn: conn} do
+    test "HTML opens in the browser instead of downloading", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
 
       conn = get(conn, ~p"/#{user}/cv/download/html")
 
       assert response_content_type(conn, :html) =~ "text/html"
       assert [disposition] = get_resp_header(conn, "content-disposition")
-      assert disposition =~ "attachment"
+      assert disposition =~ "inline"
       assert disposition =~ "cv-#{user.username}"
       assert conn.resp_body =~ "Erika Beispiel"
     end
 
-    test "names the country in the reader's language", %{conn: conn} do
+    test "the HTML download honors the Wikipedia style", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+
+      conn = get(conn, ~p"/#{user}/cv/download/html?#{[style: "wikipedia"]}")
+
+      assert conn.resp_body =~ ~s(<body class="cv-style-wikipedia">)
+      assert conn.resp_body =~ "Linux Libertine"
+    end
+
+    test "the print and file downloads honor ?period=seasons", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+
+      print = conn |> get(~p"/#{user}/cv/print?#{[period: "seasons"]}") |> html_response(200)
+      assert print =~ "Spring 2020 - Present"
+      refute print =~ "3/2020"
+
+      tex =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/tex?#{[period: "seasons"]}")
+        |> response(200)
+
+      assert tex =~ "Spring 2020 \\textendash{} Present"
+    end
+
+    test "the file formats stay attachments", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+
+      conn = get(conn, ~p"/#{user}/cv/download/docx")
+
+      assert [disposition] = get_resp_header(conn, "content-disposition")
+      assert disposition =~ "attachment"
+    end
+
+    test "shows only the city, never the full street address", %{conn: conn} do
+      owner = seed_profile(insert(:activated_user))
+
+      html = conn |> get(~p"/#{owner}/cv/download/html") |> html_response(200)
+      tex = conn |> recycle() |> get(~p"/#{owner}/cv/download/tex") |> response(200)
+
+      docx =
+        conn
+        |> recycle()
+        |> get(~p"/#{owner}/cv/download/docx")
+        |> response(200)
+        |> unzipped()
+        |> Map.fetch!("word/document.xml")
+
+      odt =
+        conn
+        |> recycle()
+        |> get(~p"/#{owner}/cv/download/odt")
+        |> response(200)
+        |> unzipped()
+        |> Map.fetch!("content.xml")
+
+      resume = conn |> recycle() |> get(~p"/#{owner}/cv/download/json") |> json_response(200)
+
+      assert resume["basics"]["location"] == %{"address" => "Musterstadt"}
+
+      for body <- [html, tex, docx, odt] do
+        assert body =~ "Musterstadt"
+        refute body =~ "Musterstraße"
+        refute body =~ "12345"
+        refute body =~ "Deutschland"
+      end
+    end
+
+    test "a known province is abbreviated with its ISO subdivision suffix", %{conn: conn} do
       owner = insert(:activated_user)
-      insert(:address, user: owner, city: "Koblenz", country: "Germany")
 
-      german =
-        conn
-        |> put_req_header("accept-language", "de-DE,de")
-        |> get(~p"/#{owner}/cv/download/html")
+      insert(:address,
+        user: owner,
+        line_1: "1 Rue Exemple",
+        city: "Montréal",
+        state: "Quebec",
+        country: "Canada"
+      )
 
-      assert german.resp_body =~ "Deutschland"
-      refute german.resp_body =~ "Germany"
+      html = conn |> get(~p"/#{owner}/cv/download/html") |> html_response(200)
 
-      english =
-        conn
-        |> put_req_header("accept-language", "en")
-        |> get(~p"/#{owner}/cv/download/html")
-
-      assert english.resp_body =~ "Germany"
+      assert html =~ "Montréal, QC"
+      refute html =~ "1 Rue Exemple"
+      refute html =~ "Canada"
     end
 
     test "an anonymized download drops the username from the filename", %{conn: conn} do
@@ -370,19 +578,62 @@ defmodule VutuvWeb.CVControllerTest do
     test "LaTeX escapes the specials and carries every section", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
 
+      insert(:phone_number, user: user, value: "+49 (30) 123456")
+
       body = conn |> get(~p"/#{user}/cv/download/tex") |> response(200)
 
       assert body =~ "\\documentclass"
       assert body =~ "Erika Beispiel"
-      assert body =~ "Universität Bremen"
+      assert body =~ ~S(Universit\"{a}t Bremen)
       assert body =~ "\\& 100\\% maintainable code\\_bases"
       refute body =~ "& 100% maintainable"
+
+      # Clickable contact links and entry-level outline bookmarks. The macro
+      # carries `\pdfbookmark[2]{#2}...`; each entry supplies its role as #2.
+      assert body =~ ~S(\href{mailto:cv-owner@example.com}{cv-owner@example.com})
+      assert body =~ ~S|\href{tel:+4930123456}{+49 (30) 123456}|
+
+      assert body =~
+               ~S(\cventry{\textbf{Senior Developer, ACME GmbH}\nobreak\hfill\mbox{\small 3/2020 \textendash{} Present}\par}{Senior Developer, ACME GmbH})
+
+      assert body =~
+               ~S(\cventry{\textbf{BSc, Informatik}\nobreak\hfill\mbox{\small 2014 \textendash{} 2018}\par}{BSc, Informatik})
+
+      assert body =~
+               "\\nopagebreak\n{\\small\\color{cvmuted} Faculty 0, Universit\\\"{a}t Bremen}\\par"
 
       # The description's Markdown list becomes a real itemize; inline
       # markers are stripped, the link's URL survives as text (issue #920).
       assert body =~ "\\begin{itemize}"
       assert body =~ "\\item Led the platform (https://acme.example/docs) team"
       refute body =~ "**Led**"
+    end
+
+    test "Word and OpenDocument make the contact details clickable", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+      insert(:phone_number, user: user, value: "+49 (30) 123456")
+
+      docx =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/docx")
+        |> response(200)
+        |> unzipped()
+
+      assert docx["word/document.xml"] =~ ~s(<w:hyperlink r:id="rId2">)
+      assert docx["word/document.xml"] =~ ~s(<w:hyperlink r:id="rId3">)
+      assert docx["word/_rels/document.xml.rels"] =~ ~s(Target="mailto:cv-owner@example.com")
+      assert docx["word/_rels/document.xml.rels"] =~ ~s(Target="tel:+4930123456")
+
+      odt =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/odt")
+        |> response(200)
+        |> unzipped()
+
+      assert odt["content.xml"] =~ ~s(<text:a xlink:href="mailto:cv-owner@example.com">)
+      assert odt["content.xml"] =~ ~s(<text:a xlink:href="tel:+4930123456">)
     end
 
     test "the .docx is a valid OOXML package, honoring ?hide", %{conn: conn} do
@@ -399,6 +650,7 @@ defmodule VutuvWeb.CVControllerTest do
       document = Map.fetch!(files, "word/document.xml")
       assert document =~ "Erika Beispiel"
       assert document =~ "Senior Developer"
+      assert document =~ "Faculty 0"
       assert document =~ "Shipping &lt;fast&gt; &amp; 100% maintainable"
       refute document =~ "<fast>"
       # The description's Markdown list becomes bulleted paragraphs with the
@@ -424,6 +676,7 @@ defmodule VutuvWeb.CVControllerTest do
       assert files["mimetype"] == "application/vnd.oasis.opendocument.text"
       content = Map.fetch!(files, "content.xml")
       assert content =~ "SV Musterstadt"
+      assert content =~ "Faculty 0"
       # The description's Markdown renders as stripped bulleted paragraphs
       # here too (issue #920).
       assert content =~ "• Cut deploy times"
@@ -443,7 +696,7 @@ defmodule VutuvWeb.CVControllerTest do
       assert "Werkstudent" in positions
 
       assert [%{"organization" => "SV Musterstadt"}] = resume["volunteer"]
-      assert [%{"institution" => "Universität Bremen"}] = resume["education"]
+      assert [%{"institution" => "Faculty 0, Universität Bremen"}] = resume["education"]
       [first_tag | _] = Vutuv.Tags.parse_tag_names(@registration_tags)
       assert Enum.any?(resume["skills"], &(&1["name"] == first_tag))
 
@@ -479,7 +732,10 @@ defmodule VutuvWeb.CVControllerTest do
 
     test "an unknown format is a 404", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
-      assert conn |> get(~p"/#{user}/cv/download/pdf") |> response(404)
+      # "pdf" used to be the example of an unknown format; phase 5b made it a
+      # real (capability-gated) one, so the unknown-format probe moves to a
+      # name that is still not in the inventory.
+      assert conn |> get(~p"/#{user}/cv/download/xyz") |> response(404)
     end
   end
 
@@ -527,19 +783,41 @@ defmodule VutuvWeb.CVControllerTest do
   end
 
   describe "access & privacy" do
-    test "a guest downloads the CV, with public contact data only", %{conn: conn} do
+    test "a guest downloads the CV with contacts governed by the anonymous CV mode", %{
+      conn: conn
+    } do
       owner = seed_profile(insert(:activated_user))
-      insert(:email, user: owner, value: "visible@example.com", public?: true)
-      insert(:email, user: owner, value: "secret@example.com", public?: false)
+
+      # The profile `public?` flag does not gate the CV: the per-audience
+      # `cv_anonymous_display` setting does (normal shows, hidden drops).
+      insert(:email, user: owner, value: "visible@example.com", public?: false)
+
+      insert(:email,
+        user: owner,
+        value: "secret@example.com",
+        public?: true,
+        cv_anonymous_display: "hidden"
+      )
+
+      insert(:phone_number, user: owner, value: "+49 (30) 111111", cv_anonymous_display: "normal")
+
+      insert(:phone_number,
+        user: owner,
+        value: "+49 (30) 222222",
+        cv_anonymous_display: "hidden"
+      )
 
       body = conn |> get(~p"/#{owner}/cv/print") |> html_response(200)
       assert body =~ "Senior Developer"
       assert body =~ "visible@example.com"
+      assert body =~ "+49 (30) 111111"
       refute body =~ "secret@example.com"
+      refute body =~ "+49 (30) 222222"
 
       docx = conn |> recycle() |> get(~p"/#{owner}/cv/download/docx")
       assert docx.status == 200
       refute docx.resp_body =~ "secret@example.com"
+      refute docx.resp_body =~ "+49 (30) 222222"
     end
 
     test "the owner's own CV carries their private email", %{conn: conn} do

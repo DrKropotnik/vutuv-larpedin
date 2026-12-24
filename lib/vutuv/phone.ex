@@ -15,66 +15,61 @@ defmodule Vutuv.Phone do
   # Numbers are stored by a mostly-German userbase; this is the region used to
   # interpret a value typed without an international `+` prefix.
   @default_region "DE"
-  @german_country_code 49
 
   @doc """
   The number as it should be *shown* to a viewer using `locale`.
 
-  German viewers (`"de"`) see German numbers (`+49…`) in national format, which
-  drops the `+49` in favour of the leading `0` trunk code (`"+49 261 9886803"`
-  -> `"0261 9886803"`). Every other displayed number keeps its international
-  `+country` prefix but is grouped with spaces (`"+447840875616"` ->
-  `"+44 7840 875616"`), so a foreign number, or any number shown to a non-German
-  viewer, reads cleanly instead of running together. A country code is never
-  stripped off a foreign number such as `+421…` or `+41…`; an unparseable or
+  Phone numbers are always displayed in one canonical international shape: the
+  `+country` prefix, then the national area code in parentheses, then the
+  remaining subscriber digits (`"+49 261 9886803"` -> `"+49 (261) 9886803"`).
+  The `locale` argument is accepted for call-site compatibility, but the
+  presentation no longer changes with the viewer's language. An unparseable or
   invalid value returns the stored text unchanged.
   """
   def national(value, locale)
 
-  def national(value, "de") when is_binary(value) do
-    case parse(value) do
-      {:ok, %{country_code: @german_country_code} = number} ->
-        format_valid(number, :national, value)
-
-      {:ok, number} ->
-        format_valid(number, :international, value)
-
-      _ ->
-        value
-    end
-  end
-
   def national(value, _locale) when is_binary(value), do: display(value)
-
   def national(value, _locale), do: value
 
   @doc """
-  The number in a readable, **locale-independent** form: canonical international
-  format (`"+44 7840 875616"`) whenever it parses as a valid number, else the
-  stored text unchanged.
-
-  This is the form used wherever a number is shown without a viewer locale — the
-  phone-number section/show pages and the agent-doc siblings (Markdown / text /
-  JSON / XML / vCard) — so a legacy value stored without spaces
-  (`"+447840875616"`) still reads cleanly. Newly entered numbers are already
-  stored in this shape by `normalize/1`, so `display/1` leaves them untouched.
+  The number in the canonical display form (`"+49 (261) 9886803"`): the
+  international `+country` prefix, the area code in parentheses, and the rest
+  grouped as libphonenumber formats it. Whenever the value parses as a valid
+  number this is used everywhere a number is shown (profile, CVs, agent docs,
+  email bodies); an unparseable or invalid value returns the stored text
+  unchanged.
   """
   def display(value) when is_binary(value) do
     case parse(value) do
-      {:ok, number} -> format_valid(number, :international, value)
+      {:ok, number} -> format_valid(number, value)
       _ -> value
     end
   end
 
-  # Formats `number` in `format` only when libphonenumber recognises it as a
-  # *valid* number, otherwise falls back to the original `value` text. Same
-  # guard `normalize/1` uses: junk that merely parses (wrong length or pattern)
-  # is never reformatted, it passes through untouched.
-  defp format_valid(number, format, value) do
+  # Formats `number` in the canonical parenthesised international shape only
+  # when libphonenumber recognises it as a *valid* number, otherwise falls back
+  # to the original `value` text. Same guard `normalize/1` uses: junk that
+  # merely parses (wrong length or pattern) is never reformatted, it passes
+  # through untouched.
+  defp format_valid(number, value) do
     if ExPhoneNumber.is_valid_number?(number) do
-      ExPhoneNumber.format(number, format)
+      international_with_area_code(number)
     else
       value
+    end
+  end
+
+  defp international_with_area_code(number) do
+    country = "+#{number.country_code}"
+    national = ExPhoneNumber.format(number, :national)
+
+    if String.starts_with?(national, "(") do
+      "#{country} #{national}"
+    else
+      case national |> String.replace_prefix("0", "") |> String.split(" ", parts: 2) do
+        [area, rest] -> "#{country} (#{area}) #{rest}"
+        [only] -> "#{country} (#{only})"
+      end
     end
   end
 
@@ -110,34 +105,18 @@ defmodule Vutuv.Phone do
   `Vutuv.Cldr.Territory`) and `region`/`calling_code` feed the "+49 is the
   calling code of DE" tooltip.
 
-  It is deliberately gated on `national/2`: the flag appears **only when the
-  displayed number still carries its international `+` prefix**. A German number
-  shown to a German viewer renders in national form (`0261 9886803`, no prefix),
-  so it gets no flag; a foreign number, or any number shown to a non-German
-  viewer, keeps its `+…` prefix and is annotated. Unparseable values and unknown
-  regions return `nil`.
+  Every valid number keeps its international `+` prefix in the canonical
+  display form, so every parseable number gets its flag regardless of the
+  viewer's locale. Unparseable values and unknown regions return `nil`.
   """
-  def country_flag(value, locale) when is_binary(value) do
+  def country_flag(value, _locale) when is_binary(value) do
     with {:ok, number} <- parse(value),
-         true <- shown_with_plus?(number, locale, value),
+         true <- ExPhoneNumber.is_valid_number?(number),
          region when is_binary(region) <- Metadata.get_region_code_for_number(number),
          {:ok, flag} <- Territory.to_unicode_flag(region) do
       {flag, region, number.country_code}
     else
       _ -> nil
-    end
-  end
-
-  # Whether `national/2` would still display this number with its international
-  # `+` prefix (so it warrants a flag), decided from the single parse above:
-  # a valid number reads in international form ("+…") unless it is a German
-  # number shown to a German viewer (national "0…"); anything not valid falls
-  # back to the stored text, so the gate follows that text's leading `+`.
-  defp shown_with_plus?(number, locale, value) do
-    if ExPhoneNumber.is_valid_number?(number) do
-      not (locale == "de" and number.country_code == @german_country_code)
-    else
-      String.starts_with?(value, "+")
     end
   end
 

@@ -7,10 +7,12 @@ defmodule VutuvWeb.CV do
 
   Built through a viewer's eyes: anyone may download the CV of data they can
   already see — work, education, tags, links, phone numbers and addresses
-  are public profile sections, and the email resolves per viewer
-  (`UserHelpers.emails_for_display/2`), so a private address only ever
-  appears in the owner's own download. Pass the `:viewer` option; nil is
-  the anonymous public view.
+  are public profile sections. Contacts (emails and phone numbers) follow the
+  member's per-audience CV visibility settings (`cv_member_display` /
+  `cv_anonymous_display`, see `Vutuv.CvVisibility`), independent of the
+  profile's `public?` email flag: a contact hidden for this viewer is dropped,
+  and the chosen `encoded`/`javascript` mode rides along for the renderer.
+  Pass the `:viewer` option; nil is the anonymous public view.
 
   **Every part carries a stable key** so the builder can offer per-item
   include/exclude and encode the choice in the download URLs — a recruiter
@@ -37,12 +39,14 @@ defmodule VutuvWeb.CV do
 
   use Gettext, backend: VutuvWeb.Gettext
 
+  alias Vutuv.Accounts.Email
   alias Vutuv.Accounts.User
   alias Vutuv.Avatar
+  alias Vutuv.Cldr.Territory
   alias Vutuv.Countries
-  alias Vutuv.Languages
   alias Vutuv.Phone
   alias Vutuv.Profiles.Address
+  alias Vutuv.Profiles.CustomSections
   alias Vutuv.Profiles.Education
   alias Vutuv.Profiles.Language
   alias Vutuv.Profiles.PhoneNumber
@@ -102,30 +106,70 @@ defmodule VutuvWeb.CV do
     * `:photo` — `true` also derives the avatar as a JPEG data URI (used by
       the HTML/print rendering only, so the text formats skip the image
       work); `:url` takes the served avatar's URL instead.
+    * `:period` — `:months` (default) keeps the `3/2018 - 2/2020` date ranges;
+      `:seasons` writes meteorological seasons instead (`Winter 2026`,
+      `Summer 2026`), the CV's coarser date display (todo #14). Machine
+      formats keep their ISO `year_month` values either way.
   """
   def build(user, opts \\ []) do
     user = preload(user)
-    emails = UserHelpers.emails_for_display(user, Keyword.get(opts, :viewer))
+    viewer = Keyword.get(opts, :viewer)
+    vk = Vutuv.CvVisibility.viewer_kind(viewer)
+    period_mode = Keyword.get(opts, :period, :months)
+    custom_sections = custom_section_maps(CustomSections.list_for_user(user.id), period_mode)
+
+    # Every address/number this viewer may see, each carrying the anti-scrape
+    # display mode the renderer applies to it. The CV's own per-audience
+    # visibility decides what appears — not the profile's `public?` email flag,
+    # so an address the member enabled for logged-out CV visitors actually
+    # reaches them. A contact whose mode is `hidden` for this viewer is dropped
+    # entirely, so one the member hides from this audience never reaches the
+    # document. The member's saved primary contact (todo #15) wins when it is
+    # still visible to this viewer; otherwise the first visible row keeps the
+    # historical behaviour. HTML shows the full list either way.
+    emails = visible_contacts(user.emails, vk, &presence(&1.value))
+    phones = visible_contacts(user.phone_numbers, vk, &phone_display(&1.value))
+    primary_email = chosen_contact(emails, user.cv_primary_email_id)
+    primary_phone = chosen_contact(phones, user.cv_primary_phone_id)
+    primary_address = chosen_address(user.addresses, user.cv_primary_address_id)
+    theme = Vutuv.SiteThemes.for_user(user)
 
     %{
       name: UserHelpers.full_name(user),
       headline: presence(user.headline),
       username: user.username,
-      profile_url: VutuvWeb.Endpoint.url() <> "/" <> user.username,
-      email: first_value(emails),
-      phone: phone_display(first_value(user.phone_numbers)),
-      address_lines: address_lines(List.first(user.addresses)),
+      # The profile owner's site theme (todo #13): the Wikipedia-style CV
+      # header/footer brand themselves with it, and its pinned domain (when the
+      # theme has one) is the address the document advertises.
+      site_theme: theme.id,
+      profile_url: theme_origin(theme) <> "/" <> user.username,
+      email: primary_email && primary_email.value,
+      email_mode: primary_email && primary_email.mode,
+      emails: emails,
+      phone: primary_phone && primary_phone.value,
+      phone_mode: primary_phone && primary_phone.mode,
+      phones: phones,
+      address_lines: address_lines(primary_address),
       birthdate: birthdate(user),
-      links: Enum.map(user.urls, &%{id: &1.id, label: presence(&1.description), url: &1.value}),
+      links:
+        Enum.map(
+          user.urls,
+          &%{id: &1.id, label: presence(&1.description), url: &1.value, auto_hide?: &1.auto_hide?}
+        ),
       social_media: Enum.map(user.social_media_accounts, &social_media_entry/1),
-      sections: sections(user),
-      skills: Enum.map(user.user_tags, &%{id: &1.id, name: UserTag.name(&1)}),
+      sections:
+        order_sections(sections(user, period_mode) ++ custom_sections, user.cv_section_order),
+      skills:
+        Enum.map(user.user_tags, &%{id: &1.id, name: UserTag.name(&1), auto_hide?: &1.auto_hide?}),
       qualifications: Enum.map(user.qualifications, &qualification_entry/1),
       languages: Enum.map(user.languages, &language_entry/1),
       publications: Enum.map(user.publications, &publication_entry/1),
       photo: photo(user, opts),
       work_groups: work_groups(user),
-      educations: Enum.map(user.educations, &education_raw/1)
+      educations: Enum.map(user.educations, &education_raw/1),
+      # Phase 4g iv: `:strip` keeps an exaggeration span's words in exports
+      # (the mark itself always comes off); `:hide` drops the span's words too.
+      lie: VutuvWeb.LieVisibility.cv_mode(user)
     }
   end
 
@@ -144,8 +188,17 @@ defmodule VutuvWeb.CV do
   fits on that page, and links the served avatar instead of inlining it.
   """
   def first_page_document(user, viewer) do
-    user
-    |> build(viewer: viewer, photo: :url)
+    cv = build(user, viewer: viewer, photo: :url)
+
+    # The card sits on the profile page, so it obeys profile prose visibility
+    # as well as the CV preference: a visitor who may not read an exaggeration
+    # span on the page must not read it in the thumbnail either.
+    lie =
+      if cv.lie == :hide or VutuvWeb.LieVisibility.profile_mode(user, viewer) == :hide,
+        do: :hide,
+        else: :strip
+
+    %{cv | lie: lie}
     |> first_page()
     |> Html.render()
   end
@@ -182,6 +235,16 @@ defmodule VutuvWeb.CV do
   defp take_entries(_entries, left, kept), do: {Enum.reverse(kept), left}
 
   @doc """
+  Re-order a built CV's whole sections by `order` (a list of section keys),
+  the same rule `build/2` applies to a member's saved `cv_section_order`.
+  Used by the builder while a move is still staged, so the preview agrees with
+  what **Save** will persist.
+  """
+  def apply_section_order(cv, order) when is_list(order) do
+    %{cv | sections: order_sections(cv.sections, order)}
+  end
+
+  @doc """
   Trim a built CV to the viewer's selection: drop every identity field,
   section and entry whose key is in `hide` (a `MapSet` of strings), and any
   section left empty. `MapSet.new()` is a no-op that returns the full CV.
@@ -193,7 +256,11 @@ defmodule VutuvWeb.CV do
         photo: hidden(cv.photo, "photo", hide),
         headline: hidden(cv.headline, "headline", hide),
         email: hidden(cv.email, "email", hide),
+        email_mode: hidden(cv[:email_mode], "email", hide),
+        emails: if(MapSet.member?(hide, "email"), do: [], else: cv[:emails]),
         phone: hidden(cv.phone, "phone", hide),
+        phone_mode: hidden(cv[:phone_mode], "phone", hide),
+        phones: if(MapSet.member?(hide, "phone"), do: [], else: cv[:phones]),
         profile_url: hidden(cv.profile_url, "url", hide),
         birthdate: hidden(cv.birthdate, "birthdate", hide),
         address_lines: if(MapSet.member?(hide, "address"), do: [], else: cv.address_lines),
@@ -269,33 +336,69 @@ defmodule VutuvWeb.CV do
       languages: Language.ordered(),
       publications: Publication.ordered(),
       social_media_accounts: SocialMediaAccount.ordered(),
+      emails: Email.ordered(),
       phone_numbers: PhoneNumber.ordered(),
       urls: Url.ordered(),
       addresses: Address.ordered()
     )
   end
 
-  defp sections(user) do
+  defp sections(user, period_mode) do
     work =
       for {kind, entries} <- WorkExperience.group_by_kind(user.work_experiences) do
         %{
           key: kind,
-          heading: WorkExperienceHTML.kind_label(kind),
-          entries: Enum.map(entries, &work_entry/1)
+          heading: WorkExperienceHTML.kind_heading(kind, entries),
+          entries: Enum.map(entries, &work_entry(&1, period_mode)),
+          # Which table the entries live in, so the builder's per-item sink
+          # (Vutuv.CvSelection) can write each entry's `auto_hide?` back to the
+          # right schema. Renderers ignore it.
+          source: :work_experiences
         }
       end
 
-    work ++ education_sections(user.educations)
+    work ++ education_sections(user.educations, period_mode)
   end
 
-  defp work_entry(work) do
+  # Phase 4e: member-defined sections join the same `sections` list every
+  # renderer already walks, keyed `custom:<id>` so the builder's hide keys
+  # and per-entry hiding work without a special case. Empty sections drop.
+  defp custom_section_maps(sections, period_mode) do
+    for section <- sections, section.entries != [] do
+      %{
+        key: "custom:" <> section.id,
+        heading: section.title,
+        entries: Enum.map(section.entries, &custom_entry(&1, period_mode)),
+        source: :custom_section_entries
+      }
+    end
+  end
+
+  defp custom_entry(entry, period_mode) do
+    organization = presence(entry.organization)
+
+    %{
+      id: entry.id,
+      period: period(entry, period_mode),
+      title: entry.title,
+      organization: organization,
+      role: role_line(entry.title, organization),
+      description: presence(entry.description),
+      # Phase 4g: the builder pre-hides a flagged entry (and the member can put
+      # it back for this export). Renderers ignore the flag.
+      auto_hide?: entry.auto_hide?
+    }
+  end
+
+  defp work_entry(work, period_mode) do
     %{
       id: work.id,
-      period: period(work),
+      period: period(work, period_mode),
       title: work.title,
       organization: work.organization,
       role: role_line(work.title, work.organization),
-      description: description_with_qualification(work)
+      description: description_with_qualification(work),
+      auto_hide?: work.auto_hide?
     }
   end
 
@@ -318,19 +421,20 @@ defmodule VutuvWeb.CV do
   defp role_line(title, organization),
     do: [title, organization] |> Enum.filter(& &1) |> Enum.join(", ")
 
-  defp education_sections([]), do: []
+  defp education_sections([], _period_mode), do: []
 
   # The issue #849 education categories, mirroring the profile's rule: the
   # common degrees-only member keeps one plain "Education" section (key
   # "education"), and the Studium / Berufsausbildung / Schulbildung headings
   # (keyed by kind) appear only once a non-university entry exists.
-  defp education_sections(educations) do
+  defp education_sections(educations, period_mode) do
     if EducationHTML.show_kind_headings?(educations) do
       for {kind, entries} <- Education.group_by_kind(educations) do
         %{
           key: kind,
-          heading: EducationHTML.kind_label(kind),
-          entries: Enum.map(entries, &education_entry/1)
+          heading: EducationHTML.kind_heading(kind, entries),
+          entries: Enum.map(entries, &education_entry(&1, period_mode)),
+          source: :educations
         }
       end
     else
@@ -338,7 +442,8 @@ defmodule VutuvWeb.CV do
         %{
           key: "education",
           heading: gettext("Education"),
-          entries: Enum.map(educations, &education_entry/1)
+          entries: Enum.map(educations, &education_entry(&1, period_mode)),
+          source: :educations
         }
       ]
     end
@@ -346,7 +451,7 @@ defmodule VutuvWeb.CV do
 
   # A degree line ("BSc, Informatik") reads as the role, the school as the
   # organization; a school-only entry promotes the school to the role line.
-  defp education_entry(edu) do
+  defp education_entry(edu, period_mode) do
     degree_line =
       [edu.degree, edu.field_of_study]
       |> Enum.filter(&presence/1)
@@ -355,21 +460,41 @@ defmodule VutuvWeb.CV do
     {title, organization} =
       if degree_line == "", do: {edu.school, nil}, else: {degree_line, edu.school}
 
+    # The CV's two-line education format (todo #14): the degree line leads and
+    # the faculty + school close the entry on their own full-width line. The
+    # school joins the faculty line only when it is not already the lead — a
+    # school-only entry has no degree line, so `organization` is nil there.
+    faculty_line =
+      [edu.faculty, organization]
+      |> Enum.filter(&presence/1)
+      |> Enum.join(", ")
+
     %{
       id: edu.id,
-      period: period(edu),
+      period: period(edu, period_mode),
       title: title,
       organization: organization,
-      role: role_line(title, organization),
-      description: presence(edu.description)
+      role: title,
+      faculty: faculty_line,
+      description: presence(edu.description),
+      auto_hide?: edu.auto_hide?
     }
   end
 
   # An entirely undated entry shows no period (format_duration/4 would call
   # the missing end date "Present", which is only right when a start exists).
-  defp period(%{start_year: nil, end_year: nil}), do: nil
+  defp period(%{start_year: nil, end_year: nil}, _period_mode), do: nil
 
-  defp period(entry) do
+  defp period(entry, :seasons) do
+    [
+      season_endpoint(entry.start_month, entry.start_year),
+      " - ",
+      season_endpoint(entry.end_month, entry.end_year)
+    ]
+    |> IO.iodata_to_binary()
+  end
+
+  defp period(entry, _period_mode) do
     IO.iodata_to_binary(
       WorkExperienceHTML.format_duration(
         entry.start_month,
@@ -379,6 +504,53 @@ defmodule VutuvWeb.CV do
       )
     )
   end
+
+  # One end of a season-style range. A month becomes its meteorological season
+  # ("Winter 2026"); a year-only endpoint stays the bare year; a missing end
+  # reads "Present", exactly as the month-range formatter does.
+  defp season_endpoint(month, year) when is_integer(month) and is_integer(year),
+    do: "#{season_name(month)} #{year}"
+
+  defp season_endpoint(_month, year) when is_integer(year), do: Integer.to_string(year)
+  defp season_endpoint(_month, _year), do: gettext("Present")
+
+  defp season_name(month) when month in [12, 1, 2], do: gettext("Winter")
+  defp season_name(month) when month in [3, 4, 5], do: gettext("Spring")
+  defp season_name(month) when month in [6, 7, 8], do: gettext("Summer")
+  defp season_name(_month), do: gettext("Autumn")
+
+  # The member's saved primary contact when it is still one this viewer may
+  # see; otherwise the first visible row (todo #15). The pointer is an id on
+  # the contact row, so a deleted row (the DB nilifies it) or a row hidden for
+  # this audience falls through rather than leaking or crashing.
+  defp chosen_contact(contacts, id) when is_binary(id) do
+    Enum.find(contacts, &(&1.id == id)) || List.first(contacts)
+  end
+
+  defp chosen_contact(contacts, _id), do: List.first(contacts)
+
+  defp chosen_address(addresses, id) when is_binary(id) do
+    Enum.find(addresses, &(&1.id == id)) || List.first(addresses)
+  end
+
+  defp chosen_address(addresses, _id), do: List.first(addresses)
+
+  # The member's chosen whole-section order (todo #14). Keys the CV does not
+  # offer (a deleted custom section, a stale category) are ignored; sections
+  # the order does not mention keep their shipped relative order after the
+  # listed ones. nil / [] is the shipped order.
+  defp order_sections(sections, order) when is_list(order) and order != [] do
+    ranks = Map.new(Enum.with_index(order))
+    {listed, rest} = Enum.split_with(sections, &Map.has_key?(ranks, &1.key))
+
+    listed
+    |> Enum.map(&{Map.fetch!(ranks, &1.key), &1})
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(&elem(&1, 1))
+    |> Kernel.++(rest)
+  end
+
+  defp order_sections(sections, _order), do: sections
 
   defp work_groups(user) do
     for {kind, entries} <- WorkExperience.group_by_kind(user.work_experiences) do
@@ -403,6 +575,7 @@ defmodule VutuvWeb.CV do
       kind: edu.kind,
       school: edu.school,
       degree: presence(edu.degree),
+      faculty: presence(edu.faculty),
       field_of_study: presence(edu.field_of_study),
       description: presence(edu.description),
       start: year_month(edu.start_year, edu.start_month),
@@ -415,8 +588,9 @@ defmodule VutuvWeb.CV do
   defp language_entry(language) do
     %{
       id: language.id,
-      name: Languages.name(language.language_code),
-      fluency: LanguageHTML.proficiency_label(language.proficiency)
+      name: Language.display_name(language),
+      fluency: LanguageHTML.proficiency_label(language.proficiency),
+      auto_hide?: language.auto_hide?
     }
   end
 
@@ -435,7 +609,8 @@ defmodule VutuvWeb.CV do
       date: date,
       url: presence(publication.url),
       summary: presence(publication.description),
-      label: qualification_label(publication.title, [publisher, date])
+      label: qualification_label(publication.title, [publisher, date]),
+      auto_hide?: publication.auto_hide?
     }
   end
 
@@ -453,7 +628,8 @@ defmodule VutuvWeb.CV do
       issuer: issuer,
       date: date,
       url: presence(qualification.url),
-      label: qualification_label(qualification.name, [issuer, date, expired_note(qualification)])
+      label: qualification_label(qualification.name, [issuer, date, expired_note(qualification)]),
+      auto_hide?: qualification.auto_hide?
     }
   end
 
@@ -473,22 +649,26 @@ defmodule VutuvWeb.CV do
     end
   end
 
-  # A social media account for the CV: the provider name, the visitor-facing
-  # handle and the public profile URL (nil for a provider with no canonical
-  # URL scheme, e.g. Snapchat — then the renderers fall back to the handle).
+  # A social media account for the CV: the display network name (the member's
+  # custom label else the provider), the visitor-facing handle and the public
+  # profile URL (nil for a provider with no canonical URL scheme, e.g. Snapchat
+  # — then the renderers fall back to the handle).
   defp social_media_entry(account) do
     url = SocialMediaAccount.url(account)
 
     %{
       id: account.id,
       provider: account.provider,
+      network: SocialMediaAccount.network_name(account),
       handle: social_handle(account),
-      url: if(String.starts_with?(url, "http"), do: url, else: nil)
+      url: if(String.starts_with?(url, "http"), do: url, else: nil),
+      auto_hide?: account.auto_hide?
     }
   end
 
   # The visitor-facing handle, from the schema that owns the leading "@" (the
   # same source VutuvWeb.UserHTML reads) rather than a third copy of the list.
+  # A custom network label never replaces the handle.
   defp social_handle(account), do: SocialMediaAccount.display(account)
 
   # The member's date of birth line, obeying the same birthday-visibility gate
@@ -506,34 +686,98 @@ defmodule VutuvWeb.CV do
     end
   end
 
-  defp first_value([%{value: value} | _rest]), do: presence(value)
-  defp first_value(_none), do: nil
+  # The origin a themed profile belongs to: its pinned theme domain when the
+  # theme has one, else the installation's current public origin.
+  defp theme_origin(theme) do
+    Vutuv.SiteThemes.origin(theme) || VutuvWeb.PublicHost.url()
+  end
 
   # Readable international grouping for the CV's contact line (Vutuv.Phone.display/1),
   # matching the profile and spacing a legacy run-together value.
   defp phone_display(nil), do: nil
   defp phone_display(value), do: Phone.display(value)
 
+  # Every contact in `contacts` whose CV display mode for viewer kind `vk` is
+  # not "hidden", as `%{id, value, mode}` in source order. `value_fun` turns the
+  # contact struct into the string the CV shows (the raw address, or the readable
+  # phone grouping); a contact whose rendered value is blank is dropped.
+  defp visible_contacts(contacts, vk, value_fun) do
+    for contact <- contacts,
+        mode = Vutuv.CvVisibility.display_for(contact, vk),
+        mode != "hidden",
+        value = value_fun.(contact),
+        value do
+      %{id: contact.id, value: value, mode: mode}
+    end
+  end
+
+  # The CV shows the coarse location only: `City` or `City, ST` where the
+  # stored state/province matches a CLDR subdivision for the address country
+  # (abbreviated to its ISO 3166-2 suffix, e.g. Quebec -> QC). Street, postal
+  # code and country never enter the CV.
   defp address_lines(nil), do: []
 
   defp address_lines(address) do
-    city_line =
-      [address.zip_code, address.city]
-      |> Enum.filter(&presence/1)
-      |> Enum.join(" ")
-
-    [
-      address.line_1,
-      address.line_2,
-      address.line_3,
-      address.line_4,
-      city_line,
-      address.state,
-      Countries.localize_english_name(address.country)
-    ]
-    |> Enum.map(&presence/1)
-    |> Enum.filter(& &1)
+    case presence(address.city) do
+      nil -> []
+      city -> [address_line(city, address)]
+    end
   end
+
+  defp address_line(city, address) do
+    case presence(address.state) do
+      nil -> city
+      state -> "#{city}, #{state_abbreviation(address.country, state) || state}"
+    end
+  end
+
+  defp state_abbreviation(country, state) do
+    case known_subdivisions(country) do
+      nil -> nil
+      subdivisions -> Enum.find_value(subdivisions, &subdivision_abbreviation(&1, state))
+    end
+  end
+
+  defp known_subdivisions(country) do
+    with code when is_binary(code) <- country_code(country),
+         {:ok, subdivisions} when is_list(subdivisions) <-
+           Territory.known_territory_subdivisions(code) do
+      subdivisions
+    else
+      _ -> nil
+    end
+  end
+
+  defp subdivision_abbreviation(subdivision, state) do
+    abbreviation = subdivision |> String.slice(2..-1//1) |> String.upcase()
+
+    if String.upcase(state) == abbreviation or
+         subdivision_name_match?(subdivision, fold(state)),
+       do: abbreviation
+  end
+
+  defp country_code(country) when is_binary(country) do
+    code = Countries.code_for_english_name(country)
+
+    cond do
+      code -> code
+      Countries.valid?(country) -> country
+      true -> nil
+    end
+  end
+
+  defp country_code(_country), do: nil
+
+  defp subdivision_name_match?(subdivision, state_folded) do
+    Enum.any?(["en", "de", "fr", "it"], fn locale ->
+      case Territory.from_subdivision_code(subdivision, locale: locale) do
+        {:ok, name} -> fold(name) == state_folded
+        _ -> false
+      end
+    end)
+  end
+
+  defp fold(value), do: Countries.fold(value)
 
   # Only a real picture makes it into the CV — the silhouette placeholder
   # Avatar.binary/2 falls back to has no place on a Lebenslauf, and

@@ -1,0 +1,30 @@
+<.settings_shell user={@user} active={:custom_sections} title={@page_title}>
+  <section class="card_section space-y-4">
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{gettext("Edit entry")}</h2>
+
+    <.form
+      for={@changeset}
+      action={~p"/settings/custom_sections/#{@section.id}/entries/#{@entry.id}"}
+      method="post"
+      class="space-y-3"
+    >
+      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+      <input type="hidden" name="_method" value="patch" />
+      <%= render "entry_fields.html", assigns %>
+      <div class="flex items-center gap-3">
+        <button
+          type="submit"
+          class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
+        >
+          {gettext("Save")}
+        </button>
+        <.link
+          href={~p"/settings/custom_sections/#{@section.id}/edit"}
+          class="text-sm text-slate-600 hover:text-brand-700"
+        >
+          {gettext("Cancel")}
+        </.link>
+      </div>
+    </.form>
+  </section>
+</.settings_shell>

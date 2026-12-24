@@ -252,7 +252,7 @@ defmodule VutuvWeb.UserControllerTest do
       )
 
     insert(:email, user: user, value: "public.contact@example.com")
-    insert(:phone_number, user: user, value: "+49 30 5551234")
+    insert(:phone_number, user: user, value: "+49 (30) 5551234")
     insert(:url, user: user, value: "https://example.org/my-site", description: "My Site")
     insert(:address, user: user, city: "Berlin")
     insert(:social_media_account, user: user, provider: "GitHub", value: "octocat")
@@ -270,7 +270,7 @@ defmodule VutuvWeb.UserControllerTest do
     assert html =~ ~s(id="profile-contact")
     assert html =~ "public.contact@example.com"
     refute html =~ ~s(id="profile-phone-numbers")
-    assert html =~ "+49 30 5551234"
+    assert html =~ "+49 (30) 5551234"
     assert html =~ ~s(id="profile-links")
     assert html =~ "https://example.org/my-site"
     assert html =~ ~s(id="profile-addresses")
@@ -342,10 +342,30 @@ defmodule VutuvWeb.UserControllerTest do
     refute html =~ "@octocat"
   end
 
+  test "the Social Media card shows a custom network name beside the unchanged handle", %{
+    conn: conn
+  } do
+    user = insert_activated_user()
+
+    insert(:social_media_account,
+      user: user,
+      provider: "Mastodon",
+      value: "user@example.social",
+      label: "Vutuv"
+    )
+
+    html = conn |> get(~p"/#{user}") |> html_response(200)
+
+    assert html =~ "Vutuv"
+    assert html =~ "@user@example.social"
+    assert html =~ ~s(aria-label="Vutuv: @user@example.social")
+    assert html =~ ~s(href="https://example.social/@user")
+  end
+
   test "merges e-mail and phone into one Contact card, ordered about-first", %{conn: conn} do
     user = insert_activated_user(gender: "female", birthdate: ~D[1990-04-15])
     insert(:email, user: user, value: "public.contact@example.com")
-    insert(:phone_number, user: user, value: "+49 30 5551234")
+    insert(:phone_number, user: user, value: "+49 (30) 5551234")
     insert(:social_media_account, user: user, provider: "GitHub", value: "octocat")
     insert(:address, user: user, city: "Berlin")
 
@@ -357,8 +377,8 @@ defmodule VutuvWeb.UserControllerTest do
     # e-mail rows.
     refute html =~ ~s(id="profile-phone-numbers")
     assert source_pos(html, "profile-contact") < source_pos(html, "public.contact@example.com")
-    assert source_pos(html, "public.contact@example.com") < source_pos(html, "+49 30 5551234")
-    assert source_pos(html, "+49 30 5551234") < source_pos(html, "profile-social-media")
+    assert source_pos(html, "public.contact@example.com") < source_pos(html, "+49 (30) 5551234")
+    assert source_pos(html, "+49 (30) 5551234") < source_pos(html, "profile-social-media")
 
     # About-first rail order: General Info, then Contact, then Social Media,
     # then Addresses.
@@ -421,7 +441,7 @@ defmodule VutuvWeb.UserControllerTest do
       user = insert_activated_user()
       insert(:email, user: user, value: "work.addr@example.com", email_type: "Work")
       insert(:email, user: user, value: "private.addr@example.com", email_type: "Personal")
-      insert(:phone_number, user: user, value: "+49 30 5551234", number_type: "Home")
+      insert(:phone_number, user: user, value: "+49 (30) 5551234", number_type: "Home")
 
       html = conn |> get(~p"/#{user}") |> html_response(200)
 
@@ -441,13 +461,13 @@ defmodule VutuvWeb.UserControllerTest do
                source_pos(html, "private.addr@example.com")
 
       assert source_pos(html, ~s(data-contact-group="private")) <
-               source_pos(html, "+49 30 5551234")
+               source_pos(html, "+49 (30) 5551234")
     end
 
     test "stays one ungrouped list when every channel is work", %{conn: conn} do
       user = insert_activated_user()
       insert(:email, user: user, value: "only.work@example.com", email_type: "Work")
-      insert(:phone_number, user: user, value: "+49 30 5551234", number_type: "Work")
+      insert(:phone_number, user: user, value: "+49 (30) 5551234", number_type: "Work")
 
       html = conn |> get(~p"/#{user}") |> html_response(200)
 
@@ -459,14 +479,14 @@ defmodule VutuvWeb.UserControllerTest do
     test "a private mobile (Cell) groups as private, not work (issue #948)", %{conn: conn} do
       user = insert_activated_user()
       insert(:email, user: user, value: "work.addr@example.com", email_type: "Work")
-      insert(:phone_number, user: user, value: "+49 30 5551234", number_type: "Cell")
+      insert(:phone_number, user: user, value: "+49 (30) 5551234", number_type: "Cell")
 
       html = conn |> get(~p"/#{user}") |> html_response(200)
 
       assert html =~ ~s(data-contact-group="private")
 
       assert source_pos(html, ~s(data-contact-group="private")) <
-               source_pos(html, "+49 30 5551234")
+               source_pos(html, "+49 (30) 5551234")
     end
   end
 
@@ -486,7 +506,7 @@ defmodule VutuvWeb.UserControllerTest do
 
     test "read singular when a section holds exactly one entry", %{conn: conn} do
       user = insert_activated_user()
-      insert(:phone_number, user: user, value: "+49 30 5551234")
+      insert(:phone_number, user: user, value: "+49 (30) 5551234")
       insert(:address, user: user, city: "Berlin")
       insert(:url, user: user, value: "https://example.org/", description: "My Site")
       {:ok, _} = Vutuv.Posts.create_post(user, %{body: "only post"})
@@ -502,7 +522,7 @@ defmodule VutuvWeb.UserControllerTest do
 
     test "read plural when a section holds more than one entry", %{conn: conn} do
       user = insert_activated_user()
-      insert(:phone_number, user: user, value: "+49 30 5551234")
+      insert(:phone_number, user: user, value: "+49 (30) 5551234")
       insert(:phone_number, user: user, value: "+49 30 5559999")
       insert(:address, user: user, city: "Berlin")
       insert(:address, user: user, city: "Hamburg")
@@ -526,12 +546,12 @@ defmodule VutuvWeb.UserControllerTest do
       # "ADRESSEN"); guard the German plural forms in the .po, not just the
       # English ngettext wiring.
       one = insert_activated_user()
-      insert(:phone_number, user: one, value: "+49 30 5551234")
+      insert(:phone_number, user: one, value: "+49 (30) 5551234")
       insert(:address, user: one, city: "Berlin")
       {:ok, _} = Vutuv.Posts.create_post(one, %{body: "einziger Beitrag"})
 
       many = insert_activated_user()
-      insert(:phone_number, user: many, value: "+49 30 5551234")
+      insert(:phone_number, user: many, value: "+49 (30) 5551234")
       insert(:phone_number, user: many, value: "+49 30 5559999")
       insert(:address, user: many, city: "Berlin")
       insert(:address, user: many, city: "Hamburg")
@@ -680,7 +700,15 @@ defmodule VutuvWeb.UserControllerTest do
     {conn, viewer} = create_and_login_user(conn)
 
     owner = insert_activated_user(first_name: "Paula", last_name: "Permissions")
-    insert(:email, user: owner, value: "paula.private@example.com", public?: false)
+
+    insert(:email,
+      user: owner,
+      value: "paula.private@example.com",
+      public?: false,
+      cv_member_display: "hidden",
+      cv_anonymous_display: "hidden"
+    )
+
     insert(:email, user: owner, value: "paula.public@example.com", public?: true)
 
     # The owner follows the viewer. "Private" used to mean "visible to everyone
@@ -1424,7 +1452,15 @@ defmodule VutuvWeb.UserControllerTest do
     # the public one, because a private address is owner-only.
     defp owner_with_emails(conn) do
       {conn, user} = create_and_login_user(conn)
-      insert(:email, user: user, value: "secret@example.com", public?: false)
+
+      insert(:email,
+        user: user,
+        value: "secret@example.com",
+        public?: false,
+        cv_member_display: "hidden",
+        cv_anonymous_display: "hidden"
+      )
+
       insert(:email, user: user, value: "shown@example.com", public?: true)
       {conn, user}
     end
@@ -1499,7 +1535,15 @@ defmodule VutuvWeb.UserControllerTest do
     test "a member the owner follows (mutual) sees only public emails on the live profile",
          %{conn: conn} do
       owner = insert_activated_user(username: "owner-with-private")
-      insert(:email, user: owner, value: "secret@example.com", public?: false)
+
+      insert(:email,
+        user: owner,
+        value: "secret@example.com",
+        public?: false,
+        cv_member_display: "hidden",
+        cv_anonymous_display: "hidden"
+      )
+
       insert(:email, user: owner, value: "shown@example.com", public?: true)
 
       {conn, viewer} = create_and_login_user(conn)

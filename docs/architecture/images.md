@@ -1763,8 +1763,9 @@ rejection, the image they concern is still there to look at.
 Config: `:moderate_images` / `:ollama_url` / `:ollama_vision_model` /
 `:image_scan_votes` / `:image_scan_reject_votes` (`IMAGE_MODERATION_ENABLED`,
 `OLLAMA_URL`, `OLLAMA_VISION_MODEL` in `config/runtime.exs`; the two vote
-knobs are `config/config.exs` flags). Off = images release immediately
-(tests, installations without Ollama); both vote knobs at 1 = the old
+knobs are `config/config.exs` flags). Off = images release immediately and
+the worker auto-approves anything still waiting in the queue (tests,
+installations without Ollama); both vote knobs at 1 = the old
 single-opinion behaviour. `mix vutuv.moderation.backfill` queues the
 grandfathered catalog through the same pipeline without hiding anything while
 it waits.

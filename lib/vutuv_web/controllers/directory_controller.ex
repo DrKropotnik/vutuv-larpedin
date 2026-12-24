@@ -18,10 +18,19 @@ defmodule VutuvWeb.DirectoryController do
   use VutuvWeb, :controller
 
   alias Vutuv.Directory
+  alias Vutuv.Settings
   alias VutuvWeb.AgentDocs
   alias VutuvWeb.AgentDocs.ListDocs
   alias VutuvWeb.ContentPolicy
+  alias VutuvWeb.ControllerHelpers
   alias VutuvWeb.UserHelpers
+
+  # The directory lists every member, so it is a privacy surface too: when the
+  # installation hides it (Settings.directory_private) logged-out visitors get
+  # the generic 403, while every signed-in member — admins included — keeps
+  # browsing it. The plug runs after the :browser pipeline, so :current_user is
+  # already assigned.
+  plug(:ensure_directory_accessible)
 
   # Also served as Markdown / text / JSON / XML via VutuvWeb.AgentDocs.ListDocs.
   # Keep index.html/show.html and the doc builders in sync
@@ -99,5 +108,17 @@ defmodule VutuvWeb.DirectoryController do
         ListDocs.build_directory_letter(letter, label, users, total, work_info_by_id, tags_by_id)
       end
     )
+  end
+
+  # `directory_private` is the directory-wide sibling of `profiles_private`:
+  # off (the default) the listing stays public exactly as before; on, a visitor
+  # who is not logged in gets the generic 403 for the HTML page and every
+  # agent-format sibling alike, and any signed-in member passes.
+  defp ensure_directory_accessible(conn, _opts) do
+    if Settings.directory_private?() && is_nil(conn.assigns[:current_user]) do
+      ControllerHelpers.render_error(conn, 403)
+    else
+      conn
+    end
   end
 end

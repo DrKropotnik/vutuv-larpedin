@@ -37,7 +37,6 @@ defmodule VutuvWeb.HelpController do
   alias Vutuv.SourceRepo
   alias VutuvWeb.AgentDocs
   alias VutuvWeb.DevDocMarkdown
-  alias VutuvWeb.Endpoint
 
   @locales ~w(de en fr it)
   @default_locale "en"
@@ -122,7 +121,7 @@ defmodule VutuvWeb.HelpController do
 
   defp fill_host(text) do
     text
-    |> String.replace("{{host}}", Endpoint.host())
+    |> String.replace("{{host}}", VutuvWeb.PublicHost.host())
     |> String.replace("{{issues}}", SourceRepo.issues_url())
   end
 

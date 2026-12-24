@@ -28,6 +28,7 @@ defmodule VutuvWeb.UserHelpers do
   alias Vutuv.Social.Follow
   alias Vutuv.Tags
   alias Vutuv.Tags.UserTag
+  alias VutuvWeb.Markdown.Lie
 
   def full_name(%User{} = user), do: Vutuv.Identity.display_name(user)
 
@@ -275,11 +276,34 @@ defmodule VutuvWeb.UserHelpers do
   end
 
   @doc """
-  Whether `visitor` may see `user`'s private (`public?: false`) email addresses.
-  A private address is **owner-only**: visible to the member themselves and to
-  nobody else. (It previously also granted access to everyone the owner
-  *followed* — one-directional, no follow-back required — which silently exposed
-  a "private" address to every account the owner subscribed to.)
+  The phone numbers to show `visitor`: every number for the owner, public-only
+  for everyone else (mirrors `emails_for_display/2`).
+  """
+  def phones_for_display(user, visitor),
+    do: phones_for_permission(user, user_has_permissions?(user, visitor))
+
+  @doc """
+  The phone numbers to show given an already-resolved permission verdict, so a
+  caller that has already decided whether the visitor may see private numbers
+  doesn't re-run the permission check. `true` = every number, falsy = public only.
+  """
+  def phones_for_permission(user, allowed?) do
+    if allowed? do
+      Repo.all(Vutuv.Ordering.by_position(assoc(user, :phone_numbers)))
+    else
+      Repo.all(
+        Vutuv.Ordering.by_position(from(p in assoc(user, :phone_numbers), where: p.public?))
+      )
+    end
+  end
+
+  @doc """
+  Whether `visitor` may see `user`'s private (`public?: false`) email addresses
+  and phone numbers. A private contact is **owner-only**: visible to the member
+  themselves and to nobody else. (Private emails previously also granted access
+  to everyone the owner *followed* — one-directional, no follow-back required —
+  which silently exposed a "private" address to every account the owner
+  subscribed to.)
   """
   def user_has_permissions?(user, visitor), do: same_user?(user, visitor)
 
@@ -565,6 +589,7 @@ defmodule VutuvWeb.UserHelpers do
   def headline_text(headline, len) do
     text =
       headline
+      |> Lie.strip()
       |> String.replace(~r/\[([^\]]*)\]\([^)]*\)/, "\\1")
       |> String.replace(~r/[*_`~#>]/, "")
       |> String.replace(~r/\s+/, " ")
@@ -994,6 +1019,11 @@ defmodule VutuvWeb.UserHelpers do
   def image_kind_label("post_video_frame", _locale), do: "a video from one of your posts"
 
   def image_kind_label("press_kit", _locale), do: "a picture from your press section"
+
+  # Phase 6 (todo #8). English-only per the i18n policy (decision #11); the
+  # de/fr/it catch-alls above cover the other locales.
+  def image_kind_label("education_document", _locale),
+    do: "an uploaded document on one of your education entries"
 
   def image_kind_label(_kind, _locale), do: "an image"
 

@@ -13,7 +13,10 @@ defmodule VutuvWeb.CVLive do
   panel: the current selection is encoded into every download link as
   `?hide=…`, and the `VutuvWeb.CVController` print/download actions honor it.
 
-  Nothing is persisted; the selection lives in the socket and in the links.
+  The selection is persisted **per item**: on an explicit save every toggle
+  writes the item's own `auto_hide?` flag (`Vutuv.CvSelection`), and the next
+  visit (and every direct print/download without `?hide=`) starts from those
+  flags. A visitor's clicks stay in their session alone.
   """
   use VutuvWeb, :live_view
 
@@ -21,13 +24,24 @@ defmodule VutuvWeb.CVLive do
 
   alias Vutuv.Accounts
   alias Vutuv.Accounts.User
+  alias Vutuv.CvSelection
   alias Vutuv.Moderation
+  alias Vutuv.Phone
+  alias Vutuv.Repo
   alias VutuvWeb.CV
+  alias VutuvWeb.CV.JsonResumeTheme
   alias VutuvWeb.CV.MarkdownBlocks
   alias VutuvWeb.Live.InitAssigns
 
+  # The public `/:slug/cv` socket must never accumulate arbitrary client strings.
+  # A CV offers only a few hundred toggleable keys, so this is generous headroom
+  # while a hard backstop against the hide set growing without bound (F12). It
+  # also caps the hide set derived from the items' `auto_hide?` flags at mount,
+  # so a huge profile cannot blow the socket up.
+  @max_hide_keys 500
+
   @impl true
-  def mount(_params, session, socket) do
+  def mount(params, session, socket) do
     socket = InitAssigns.assign_embedded(socket, session)
     current_user = socket.assigns.current_user
 
@@ -41,47 +55,240 @@ defmodule VutuvWeb.CVLive do
     # OpenGraph description, so a shared link reads as "<Name>'s Lebenslauf",
     # not the generic site pitch (the socket assigns reach VutuvWeb.OpenGraph
     # in the document head, like the profile's do). The on-page h1 stays the
-    # short "CV" from the template.
-    name = full_name(user)
+    # short "CV" from the template. A member who hid their title from
+    # logged-out visitors keeps the name out of the head too: the title falls
+    # back to the bare "CV" and the back-link to their username.
+    title_visible? = User.profile_title_visible?(user, current_user)
+    name = if title_visible?, do: full_name(user), else: user.username
+    head_name = if title_visible?, do: full_name(user), else: nil
 
-    cv = CV.build(user, viewer: current_user, photo: true)
+    # The contact rows drive the builder's email/phone/address toggles (the CV
+    # map only carries what this viewer may see), so they are loaded here too.
+    user = Repo.preload(user, [:emails, :phone_numbers, :addresses])
+
+    period_mode = period_from_params(params) || period_from_session(session) || :months
+
+    cv = CV.build(user, viewer: current_user, photo: true, period: period_mode)
+
+    # The selection starts from the per-item `auto_hide?` flags every toggle
+    # sinks to (`Vutuv.CvSelection`) — for the member and for a visitor alike,
+    # so the builder agrees with a direct print/download. It is filtered
+    # against the keys this CV actually offers, so a deleted entry or a forged
+    # row hides nothing.
+    owner? =
+      is_struct(current_user, User) and is_struct(user, User) and current_user.id == user.id
+
+    allowed_keys = allowed_keys(cv)
+
+    auto_hide =
+      CvSelection.hide_keys(cv, user)
+      |> MapSet.intersection(allowed_keys)
+      |> MapSet.to_list()
+      |> Enum.take(@max_hide_keys)
+      |> MapSet.new()
+
+    hide = auto_hide
 
     socket =
       socket
       |> assign(:user, user)
-      |> assign(:page_title, gettext("CV of %{name}", name: name))
+      |> assign(:display_name, name)
+      |> assign(:owner?, owner?)
+      |> assign(
+        :page_title,
+        if(head_name, do: gettext("CV of %{name}", name: head_name), else: gettext("CV"))
+      )
       |> assign(
         :meta_description,
-        gettext(
-          "The CV of %{name} on vutuv: work experience, education and skills to view and download.",
-          name: name
+        if(head_name,
+          do:
+            gettext(
+              "The CV of %{name} on vutuv: work experience, education and skills to view and download.",
+              name: head_name
+            ),
+          else:
+            gettext("A CV on vutuv: work experience, education and skills to view and download.")
         )
       )
       |> assign(:cv, cv)
-      |> assign(:allowed_keys, allowed_keys(cv))
-      |> put_hide(MapSet.new())
+      |> assign(:allowed_keys, allowed_keys)
+      |> assign(:auto_hide, auto_hide)
+      |> assign(:touched, MapSet.new())
+      |> assign(:style, style_from_params(params) || style_from_session(session) || :classic)
+      |> assign(:period, period_mode)
+      |> assign(:primary_contacts, primary_contacts(user))
+      |> assign(:section_order, Enum.map(cv.sections, & &1.key))
+      |> assign(:original_section_order, Enum.map(cv.sections, & &1.key))
+      |> assign(
+        :ignore_auto_hide?,
+        ignore_auto_hide_from_params(params) || ignore_auto_hide_from_session(session) || false
+      )
+      |> assign(:pdf_supported?, Vutuv.CvPdf.supported?())
+      |> assign_template_selections(current_user)
+      |> put_hide(hide)
 
     {:ok, socket}
   end
 
-  # The public `/:slug/cv` socket must never accumulate arbitrary client strings.
-  # A CV offers only a few hundred toggleable keys, so this is generous headroom
-  # while a hard backstop against the hide set growing without bound (F12).
-  @max_hide_keys 500
-
   @impl true
   def handle_event("toggle", %{"key" => key}, socket) do
     hide = apply_toggle(socket.assigns.hide, key, socket.assigns.allowed_keys)
-    {:noreply, put_hide(socket, hide)}
+
+    touched =
+      if hide == socket.assigns.hide,
+        do: socket.assigns.touched,
+        else: MapSet.put(socket.assigns.touched, key)
+
+    {:noreply,
+     socket
+     |> assign(:touched, touched)
+     |> put_hide(hide)}
+  end
+
+  def handle_event("style", %{"style" => style}, socket) do
+    case style_from_string(style) do
+      nil -> {:noreply, socket}
+      style -> {:noreply, put_style(socket, style)}
+    end
+  end
+
+  # The CV's date-display choice (todo #14): months or seasons. Like the style
+  # toggle it rides along in every download link, so a shared print/download
+  # URL reproduces the choice.
+  def handle_event("period", %{"period" => period}, socket) do
+    case period_from_string(period) do
+      nil -> {:noreply, socket}
+      period -> {:noreply, put_period(socket, period)}
+    end
+  end
+
+  # The member's chosen CV contact per kind (todo #15). Only the owner sees the
+  # controls; an id that is not one of their own loaded rows is ignored, and ""
+  # clears the choice back to "first visible row". Staged until **Save**.
+  def handle_event("select_primary_contact", %{"kind" => kind, "id" => id}, socket)
+      when kind in ~w(email phone address) do
+    id = if id == "", do: nil, else: id
+    rows = contact_rows_for(socket.assigns.user, kind)
+
+    valid? = is_nil(id) or Enum.any?(rows, &(&1.id == id))
+
+    if valid? do
+      primary = Map.put(socket.assigns.primary_contacts, kind, id)
+      {:noreply, assign(socket, :primary_contacts, primary)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  # Move one whole CV section up or down (todo #14). The preview re-orders at
+  # once; **Save** persists the order. Only the owner sees the controls, and a
+  # key the CV does not offer is ignored.
+  def handle_event("move_section", %{"key" => key, "dir" => dir}, socket)
+      when dir in ~w(up down) do
+    order = socket.assigns.section_order
+
+    if key in order do
+      direction = if dir == "up", do: :up, else: :down
+      new_order = Vutuv.Ordering.swap(order, key, direction)
+
+      if new_order != order do
+        cv = CV.apply_section_order(socket.assigns.cv, new_order)
+
+        {:noreply, socket |> assign(:cv, cv) |> assign(:section_order, new_order)}
+      else
+        {:noreply, socket}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("ignore_auto_hide", _params, socket) do
+    socket = assign(socket, :ignore_auto_hide?, not socket.assigns.ignore_auto_hide?)
+    {:noreply, put_query(socket)}
+  end
+
+  # The export-template / JSON Resume-theme selectors (phases 5a/5c). The id is
+  # remembered for the socket's life only (like the style toggle): a download
+  # link carries it as `?template=` / `?theme=`, and the controller resolves it
+  # against the member's own or an installation-wide template.
+  def handle_event("template", %{"format" => format, "id" => id}, socket)
+      when format in ["latex", "html"] do
+    key = String.to_atom("#{format}_template")
+    id = if id == "", do: nil, else: id
+
+    valid? =
+      id == nil or Enum.any?(socket.assigns[key], &(&1.id == id))
+
+    if valid? do
+      {:noreply, socket |> assign(key, id) |> put_query()}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("jsonresume_theme", %{"theme" => theme}, socket) do
+    theme = if theme == "", do: nil, else: theme
+
+    valid? =
+      theme == nil or
+        Enum.any?(socket.assigns.jsonresume_themes, &(&1.id == theme))
+
+    if valid? do
+      {:noreply, socket |> assign(:jsonresume_theme, theme) |> put_query()}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_event("anonymize", _params, socket) do
-    hide = MapSet.union(socket.assigns.hide, MapSet.new(CV.anonymize_keys()))
-    {:noreply, put_hide(socket, hide)}
+    keys = CV.anonymize_keys()
+    hide = MapSet.union(socket.assigns.hide, MapSet.new(keys))
+
+    {:noreply,
+     socket
+     |> assign(:touched, MapSet.union(socket.assigns.touched, MapSet.new(keys)))
+     |> put_hide(hide)}
   end
 
   def handle_event("reset", _params, socket) do
-    {:noreply, put_hide(socket, MapSet.new())}
+    {:noreply,
+     socket
+     |> assign(:touched, MapSet.new())
+     |> put_hide(MapSet.new())}
+  end
+
+  # The explicit save: the current selection sinks to every item's own
+  # `auto_hide?` flag (`Vutuv.CvSelection.persist/3`), so the next visit — and
+  # every direct print/download — starts from it. Only the owner can save; a
+  # visitor's clicks belong to their session alone.
+  def handle_event("save", _params, socket) do
+    case CvSelection.persist(socket.assigns.user, socket.assigns.cv, socket.assigns.hide,
+           primary_contacts: socket.assigns.primary_contacts,
+           section_order: socket.assigns.section_order,
+           original_section_order: socket.assigns.original_section_order
+         ) do
+      {:ok, _user} ->
+        {:noreply, put_flash(socket, :info, gettext("Selection saved to your CV items."))}
+
+      {:error, _changeset} ->
+        {:noreply, put_flash(socket, :error, gettext("Could not save the selection."))}
+    end
+  end
+
+  defp assign_template_selections(socket, current_user) do
+    user_id = if current_user, do: current_user.id
+
+    socket
+    |> assign(
+      :latex_templates,
+      Vutuv.CvTemplates.list_available(user_id, "latex")
+    )
+    |> assign(:html_templates, Vutuv.CvTemplates.list_available(user_id, "html"))
+    |> assign(:jsonresume_themes, JsonResumeTheme.themes_for(user_id))
+    |> assign(:latex_template, nil)
+    |> assign(:html_template, nil)
+    |> assign(:jsonresume_theme, nil)
   end
 
   @doc """
@@ -137,24 +344,204 @@ defmodule VutuvWeb.CVLive do
   defp ids(list), do: Enum.map(list, & &1.id)
 
   # Recompute the download query whenever the selection changes, so every
-  # link in the render reflects the current include/exclude set.
+  # link in the render reflects the current include/exclude set. Persisting is
+  # a separate, explicit step (the **Save** button) — toggling only stages.
   defp put_hide(socket, hide) do
-    query = if MapSet.size(hide) == 0, do: %{}, else: %{"hide" => Enum.join(Enum.sort(hide), ",")}
+    socket |> assign(:hide, hide) |> put_query()
+  end
+
+  defp put_style(socket, style), do: socket |> assign(:style, style) |> put_query()
+
+  defp put_period(socket, period), do: socket |> assign(:period, period) |> put_query()
+
+  # The export query carried by every print/download link: the hide selection
+  # and, for the HTML/print document, the chosen Wikipedia-style toggle. The
+  # HTML/print links also carry the "ignore auto-hide" toggle: when on, the
+  # keys hidden only because of persisted `auto_hide?` flags are left out of
+  # the HTML selection (an explicitly toggled key stays hidden), and the
+  # controller is told to ignore the flags instead of falling back to them.
+  # Non-HTML formats always keep the full persisted selection.
+  defp put_query(socket) do
+    style = socket.assigns.style
+    period = socket.assigns.period
+    query = query_map(socket.assigns.hide, style, period, false)
+    html_query = query_map(html_hide(socket), style, period, socket.assigns.ignore_auto_hide?)
+
+    tex_query = Map.merge(query, template_param(socket, :latex_template))
+    html_template_query = Map.merge(html_query, template_param(socket, :html_template))
+    jsonresume_query = Map.merge(query, template_param(socket, :jsonresume_theme, "theme"))
 
     socket
-    |> assign(:hide, hide)
     |> assign(:query, query)
+    |> assign(:html_query, html_query)
+    |> assign(:tex_query, tex_query)
+    |> assign(:html_template_query, html_template_query)
+    |> assign(:jsonresume_query, jsonresume_query)
+    |> assign(
+      :download_queries,
+      %{
+        "docx" => query,
+        "odt" => query,
+        "html" => html_template_query,
+        "tex" => tex_query,
+        "pdf" => tex_query,
+        "json" => query,
+        "jsonresume" => jsonresume_query
+      }
+    )
   end
+
+  # The `?template=` / `?theme=` param a selector carries, empty when the
+  # built-in renderer is selected.
+  defp template_param(socket, key, param \\ "template") do
+    case Map.get(socket.assigns, key) do
+      nil -> %{}
+      id -> %{param => id}
+    end
+  end
+
+  defp html_hide(socket) do
+    if socket.assigns.ignore_auto_hide? do
+      auto_only = MapSet.difference(socket.assigns.auto_hide, socket.assigns.touched)
+      MapSet.difference(socket.assigns.hide, auto_only)
+    else
+      socket.assigns.hide
+    end
+  end
+
+  defp query_map(hide, style, period, ignore_auto_hide?) do
+    %{
+      "hide" =>
+        if(MapSet.size(hide) == 0,
+          do: nil,
+          else: hide |> Enum.sort() |> Enum.join(",")
+        ),
+      "style" => if(style == :wikipedia, do: "wikipedia"),
+      "period" => if(period == :seasons, do: "seasons"),
+      "ignore_auto_hide" => if(ignore_auto_hide?, do: "1")
+    }
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Map.new()
+  end
+
+  defp style_from_params(%{"style" => style}), do: style_from_string(style)
+  defp style_from_params(_params), do: nil
+
+  # The controller embeds this LiveView, so the query parameter arrives in the
+  # session map rather than the router params.
+  defp style_from_session(session), do: style_from_string(session["style"])
+
+  defp ignore_auto_hide_from_params(%{"ignore_auto_hide" => value}),
+    do: truthy_flag(value)
+
+  defp ignore_auto_hide_from_params(_params), do: nil
+
+  defp ignore_auto_hide_from_session(session),
+    do: truthy_flag(session["ignore_auto_hide"])
+
+  defp truthy_flag(value) when value in ["1", "true", true], do: true
+  defp truthy_flag(_value), do: false
+
+  defp style_from_string("wikipedia"), do: :wikipedia
+  defp style_from_string("classic"), do: :classic
+  defp style_from_string(_style), do: nil
+
+  defp period_from_params(%{"period" => period}), do: period_from_string(period)
+  defp period_from_params(_params), do: nil
+
+  defp period_from_session(session), do: period_from_string(session["period"])
+
+  defp period_from_string("seasons"), do: :seasons
+  defp period_from_string("months"), do: :months
+  defp period_from_string(_period), do: nil
 
   defp shown?(hide, key), do: not MapSet.member?(hide, key)
 
+  defp style_button_class(true),
+    do: "rounded-md bg-brand-600 px-3 py-1 text-xs font-medium text-white"
+
+  defp style_button_class(false),
+    do:
+      "rounded-md px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+
   # The identity fields that have a value, as `{key, label, preview}` rows.
-  defp identity_rows(cv) do
-    for {key, field} <- CV.identity_fields(),
-        value = Map.fetch!(cv, field),
-        present?(value) do
-      {key, identity_label(key), identity_preview(key, value)}
-    end
+  # The member's own builder reads the contact toggles from their own rows
+  # (the CV map only carries what this viewer may see), so an address they hid
+  # from the CV still offers the toggle — unticked — to bring it back.
+  defp identity_rows(cv, user, owner?) do
+    skip = if owner?, do: MapSet.new(~w(email phone address)), else: MapSet.new()
+
+    base =
+      for {key, field} <- CV.identity_fields(),
+          key not in skip,
+          value = Map.fetch!(cv, field),
+          present?(value) do
+        {key, identity_label(key), identity_preview(key, value, Map.get(cv, :lie, :strip))}
+      end
+
+    if owner?, do: base ++ contact_rows(user), else: base
+  end
+
+  defp contact_rows(user) do
+    [
+      contact_row(user.emails, "email"),
+      contact_row(user.phone_numbers, "phone"),
+      contact_row(user.addresses, "address")
+    ]
+    |> Enum.reject(&is_nil/1)
+  end
+
+  # The member's saved CV contact per kind, as the builder stages it. nil is
+  # "first visible row" (the historical behaviour).
+  defp primary_contacts(user) do
+    %{
+      "email" => user.cv_primary_email_id,
+      "phone" => user.cv_primary_phone_id,
+      "address" => user.cv_primary_address_id
+    }
+  end
+
+  defp contact_rows_for(user, "email"), do: user.emails
+  defp contact_rows_for(user, "phone"), do: user.phone_numbers
+  defp contact_rows_for(user, "address"), do: user.addresses
+
+  # `{key, label, preview}` for one contact kind, or nil when the member has no
+  # row of that kind at all. Hidden reads as "every row of the kind flagged".
+  defp contact_row([], _key), do: nil
+
+  defp contact_row(rows, key) do
+    {key, identity_label(key), contact_preview(key, rows)}
+  end
+
+  defp contact_preview("email", rows), do: rows |> hd() |> Map.get(:value)
+
+  defp contact_preview("phone", rows),
+    do: rows |> hd() |> Map.get(:value) |> Phone.display()
+
+  # A one-line hint beside the toggle — the label carries the rest of the
+  # address, which lives on the entry itself. The fields are named in the order
+  # they should read (a `Map.take/2` would iterate them in term order).
+  defp contact_preview("address", rows) do
+    address = hd(rows)
+
+    [:description, :line_1, :city]
+    |> Enum.map(&Map.get(address, &1))
+    |> Enum.filter(&present?/1)
+    |> Enum.join(", ")
+  end
+
+  # One radio row's label in the owner-only contact picker. The address carries
+  # the same description/street/city hint the kind toggle previews; the CV
+  # document itself still only exports the coarse location.
+  defp contact_option_label("email", row), do: row.value
+
+  defp contact_option_label("phone", row), do: Phone.display(row.value)
+
+  defp contact_option_label("address", row) do
+    [:description, :line_1, :city]
+    |> Enum.map(&Map.get(row, &1))
+    |> Enum.filter(&present?/1)
+    |> Enum.join(", ")
   end
 
   defp present?(nil), do: false
@@ -173,23 +560,36 @@ defmodule VutuvWeb.CVLive do
 
   # A short preview of the field's value beside its toggle (the photo has no
   # text, so its label carries the meaning).
-  defp identity_preview("photo", _value), do: nil
-  defp identity_preview("address", lines), do: Enum.join(lines, ", ")
-  # The headline is Markdown, shown as text like the entry hints below.
-  defp identity_preview("headline", headline), do: MarkdownBlocks.plain(headline)
-  defp identity_preview(_key, value), do: value
+  defp identity_preview("photo", _value, _lie), do: nil
+  defp identity_preview("address", lines, _lie), do: Enum.join(lines, ", ")
+  # The headline is Markdown, shown as text like the entry hints below, and
+  # follows the member's CV lie preference so the hint matches the download.
+  defp identity_preview("headline", headline, lie),
+    do: MarkdownBlocks.plain(headline, lie: lie)
+
+  defp identity_preview(_key, value, _lie), do: value
 
   # Every viewer is offered every format: they all render the same public CV
   # (the private email resolves per viewer in VutuvWeb.CV), so none is gated.
+  # The PDF button appears only where the host can compile it (phase 5b: the
+  # Tectonic capability probe), and the themed JSON Resume HTML (phase 5c)
+  # joins the canonical `.json` download.
   @formats [
     {"Word (.docx)", "docx"},
     {"OpenDocument (.odt)", "odt"},
     {"HTML", "html"},
     {"LaTeX (.tex)", "tex"},
-    {"JSON Resume", "json"}
+    {"JSON Resume", "json"},
+    {"JSON Resume (HTML)", "jsonresume"}
   ]
 
-  defp download_formats, do: @formats
+  defp download_formats(pdf_supported?) do
+    if pdf_supported? do
+      @formats ++ [{"PDF (.pdf)", "pdf"}]
+    else
+      @formats
+    end
+  end
 
   # The linked "jsonresume.org" in the download hint. The sentence around it is
   # developer/translator text and the target is a constant, so the whole line is
@@ -231,7 +631,7 @@ defmodule VutuvWeb.CVLive do
           navigate={~p"/#{@user}"}
           class="text-sm font-medium text-slate-600 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300"
         >
-          ‹ {full_name(@user)}
+          ‹ {@display_name}
         </.link>
         <h1 class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{gettext("CV")}</h1>
       </div>
@@ -252,13 +652,21 @@ defmodule VutuvWeb.CVLive do
                 {gettext("Reset")}
               </.button>
             </div>
+
+            <%!-- The explicit save: the selection sinks to every item's own
+            `auto_hide?` flag, so the next visit — and every direct
+            print/download — starts from it. A visitor never sees the button;
+            their clicks belong to their session alone. --%>
+            <.button :if={@owner?} id="cv-save" variant="secondary" phx-click="save" class="mt-3">
+              {gettext("Save selection")}
+            </.button>
           </.card>
 
           <.card>
             <.section_title class="mb-3">{gettext("Header")}</.section_title>
             <div class="space-y-1">
               <label
-                :for={{key, label, preview} <- identity_rows(@cv)}
+                :for={{key, label, preview} <- identity_rows(@cv, @user, @owner?)}
                 class={[
                   "flex cursor-pointer items-baseline gap-3 rounded-lg px-2 py-1.5",
                   shown?(@hide, key) || "opacity-40"
@@ -287,8 +695,90 @@ defmodule VutuvWeb.CVLive do
             </div>
           </.card>
 
-          <.card :for={section <- @cv.sections}>
-            <.heading_toggle hide={@hide} key={section.key}>{section.heading}</.heading_toggle>
+          <%!-- The member's chosen contact per kind (todo #15). The CV's own
+          include/exclude toggle above still decides whether the kind appears at
+          all; this picks **which** row the single-value formats (and the first
+          HTML entry) carry. Staged until **Save**, like every other builder
+          choice. --%>
+          <.card :if={@owner?} id="cv-contact-details">
+            <.section_title class="mb-1">{gettext("CV contact details")}</.section_title>
+            <p class="text-sm text-slate-600 dark:text-slate-400">
+              {gettext(
+                "Choose which email, phone number and address your CV exports. “Automatic” keeps the first contact visible to the viewer."
+              )}
+            </p>
+
+            <div :for={kind <- ~w(email phone address)} class="mt-4">
+              <% rows = contact_rows_for(@user, kind) %>
+              <div :if={rows != []}>
+                <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {identity_label(kind)}
+                </span>
+
+                <label class="mt-1.5 flex cursor-pointer items-baseline gap-2 text-sm text-slate-700 dark:text-slate-300">
+                  <input
+                    type="radio"
+                    name={"cv-primary-#{kind}"}
+                    class={radio_class()}
+                    checked={is_nil(Map.get(@primary_contacts, kind))}
+                    phx-click="select_primary_contact"
+                    phx-value-kind={kind}
+                    phx-value-id=""
+                  />
+                  <span>{gettext("Automatic (first visible)")}</span>
+                </label>
+
+                <label
+                  :for={row <- rows}
+                  class="flex cursor-pointer items-baseline gap-2 text-sm text-slate-700 dark:text-slate-300"
+                >
+                  <input
+                    type="radio"
+                    name={"cv-primary-#{kind}"}
+                    class={radio_class()}
+                    checked={Map.get(@primary_contacts, kind) == row.id}
+                    phx-click="select_primary_contact"
+                    phx-value-kind={kind}
+                    phx-value-id={row.id}
+                  />
+                  <span class="min-w-0 truncate">{contact_option_label(kind, row)}</span>
+                </label>
+              </div>
+            </div>
+          </.card>
+
+          <.card :for={{section, index} <- Enum.with_index(@cv.sections)}>
+            <div class="flex items-start justify-between gap-3">
+              <.heading_toggle hide={@hide} key={section.key}>{section.heading}</.heading_toggle>
+              <%!-- Move the whole section (todo #14). The owner only; the
+              preview re-orders at once and **Save** persists it. --%>
+              <div :if={@owner?} class="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  id={"cv-move-section-#{section.key}-up"}
+                  phx-click="move_section"
+                  phx-value-key={section.key}
+                  phx-value-dir="up"
+                  disabled={index == 0}
+                  aria-label={gettext("Move section up")}
+                  class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  id={"cv-move-section-#{section.key}-down"}
+                  phx-click="move_section"
+                  phx-value-key={section.key}
+                  phx-value-dir="down"
+                  disabled={index == length(@cv.sections) - 1}
+                  aria-label={gettext("Move section down")}
+                  class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  ↓
+                </button>
+              </div>
+            </div>
             <div class={["mt-3 space-y-2", shown?(@hide, section.key) || "opacity-40"]}>
               <label
                 :for={entry <- section.entries}
@@ -315,7 +805,9 @@ defmodule VutuvWeb.CVLive do
                     :if={entry.description}
                     class="mt-0.5 block truncate text-xs text-slate-600 dark:text-slate-400"
                   >
-                    {MarkdownBlocks.plain(entry.description)}
+                    {MarkdownBlocks.plain(entry.description,
+                      lie: Map.get(@cv, :lie, :strip)
+                    )}
                   </span>
                 </span>
               </label>
@@ -369,7 +861,7 @@ defmodule VutuvWeb.CVLive do
 
           <.card :if={@cv.qualifications != []}>
             <.heading_toggle hide={@hide} key="qualifications">
-              {gettext("Certificates & licenses")}
+              {gettext("Certificates & Licenses")}
             </.heading_toggle>
             <div class={["mt-3 space-y-1", shown?(@hide, "qualifications") || "opacity-40"]}>
               <label
@@ -459,7 +951,7 @@ defmodule VutuvWeb.CVLive do
                   phx-value-key={account.id}
                 />
                 <span class="min-w-0 truncate text-sm text-slate-700 dark:text-slate-300">
-                  <span class="font-medium">{account.provider}:</span> {account.handle}
+                  <span class="font-medium">{account[:network] || account.provider}:</span> {account.handle}
                 </span>
               </label>
             </div>
@@ -474,24 +966,169 @@ defmodule VutuvWeb.CVLive do
             <p class="mb-4 text-xs text-slate-600 dark:text-slate-400">
               {gettext("Every download reflects the parts you selected.")}
             </p>
+            <div class="mb-4">
+              <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {gettext("Print / HTML style")}
+              </span>
+              <div class="mt-1.5 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                <button
+                  type="button"
+                  id="cv-style-classic"
+                  phx-click="style"
+                  phx-value-style="classic"
+                  aria-pressed={to_string(@style == :classic)}
+                  class={style_button_class(@style == :classic)}
+                >
+                  {gettext("Classic")}
+                </button>
+                <button
+                  type="button"
+                  id="cv-style-wikipedia"
+                  phx-click="style"
+                  phx-value-style="wikipedia"
+                  aria-pressed={to_string(@style == :wikipedia)}
+                  class={style_button_class(@style == :wikipedia)}
+                >
+                  {gettext("Wikipedia")}
+                </button>
+              </div>
+            </div>
+            <div class="mb-4">
+              <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {gettext("Dates")}
+              </span>
+              <div class="mt-1.5 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                <button
+                  type="button"
+                  id="cv-period-months"
+                  phx-click="period"
+                  phx-value-period="months"
+                  aria-pressed={to_string(@period == :months)}
+                  class={style_button_class(@period == :months)}
+                >
+                  {gettext("Months")}
+                </button>
+                <button
+                  type="button"
+                  id="cv-period-seasons"
+                  phx-click="period"
+                  phx-value-period="seasons"
+                  aria-pressed={to_string(@period == :seasons)}
+                  class={style_button_class(@period == :seasons)}
+                >
+                  {gettext("Seasons")}
+                </button>
+              </div>
+              <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                {gettext("Seasons write e.g. “Winter 2026” instead of a month range.")}
+              </p>
+            </div>
+            <div>
+              <label class="mt-3 flex cursor-pointer items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                <input
+                  type="checkbox"
+                  id="cv-ignore-auto-hide"
+                  class={checkbox_class()}
+                  checked={@ignore_auto_hide?}
+                  phx-click="ignore_auto_hide"
+                />
+                <span>
+                  <span class="font-medium text-slate-700 dark:text-slate-300">
+                    {gettext("Ignore auto-hide in HTML view")}
+                  </span>
+                  <span class="block">
+                    {gettext("Shows items marked hidden, while keeping contact obfuscation settings.")}
+                  </span>
+                </span>
+              </label>
+            </div>
             <.button
               id="cv-print"
-              href={~p"/#{@user}/cv/print?#{@query}"}
+              href={~p"/#{@user}/cv/print?#{@html_query}"}
               target="_blank"
               rel="noopener"
               class="w-full"
             >
               {gettext("Print / Save as PDF")}
             </.button>
+            <%!-- HTML opens as a page in a new tab — the controller serves it
+            inline now, and an inline response would otherwise navigate the
+            builder away. The file formats download without leaving the page,
+            so they keep navigating in place. --%>
+            <%!-- The template / theme selectors (phases 5a/5c). Each only
+            offers the member's own templates plus the installation-wide ones;
+            the built-in renderer is the empty choice. --%>
+            <div :if={@latex_templates != []} class="mt-3">
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                {gettext("LaTeX template")}
+                <select
+                  id="cv-latex-template"
+                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
+                  phx-change="template"
+                  phx-value-format="latex"
+                >
+                  <option value="">{gettext("Built-in")}</option>
+                  <option
+                    :for={template <- @latex_templates}
+                    value={template.id}
+                    selected={template.id == @latex_template}
+                  >
+                    {template.name}
+                  </option>
+                </select>
+              </label>
+            </div>
+            <div :if={@html_templates != []} class="mt-3">
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                {gettext("HTML template")}
+                <select
+                  id="cv-html-template"
+                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
+                  phx-change="template"
+                  phx-value-format="html"
+                >
+                  <option value="">{gettext("Built-in")}</option>
+                  <option
+                    :for={template <- @html_templates}
+                    value={template.id}
+                    selected={template.id == @html_template}
+                  >
+                    {template.name}
+                  </option>
+                </select>
+              </label>
+            </div>
+            <div class="mt-3">
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                {gettext("JSON Resume theme")}
+                <select
+                  id="cv-jsonresume-theme"
+                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
+                  phx-change="jsonresume_theme"
+                >
+                  <option value="">{gettext("Professional")}</option>
+                  <option
+                    :for={theme <- @jsonresume_themes}
+                    value={theme.id}
+                    selected={theme.id == @jsonresume_theme}
+                  >
+                    {theme.name}
+                  </option>
+                </select>
+              </label>
+            </div>
             <div class="mt-3 grid gap-2">
-              <.button
-                :for={{label, format} <- download_formats()}
-                id={"cv-download-#{format}"}
-                href={~p"/#{@user}/cv/download/#{format}?#{@query}"}
-                variant="secondary"
-              >
-                {label}
-              </.button>
+              <%= for {label, format} <- download_formats(@pdf_supported?) do %>
+                <.button
+                  id={"cv-download-#{format}"}
+                  href={~p"/#{@user}/cv/download/#{format}?#{@download_queries[format]}"}
+                  variant="secondary"
+                  target={if format in ["html", "jsonresume"], do: "_blank"}
+                  rel={if format in ["html", "jsonresume"], do: "noopener"}
+                >
+                  {label}
+                </.button>
+              <% end %>
             </div>
             <p class="mt-4 text-xs text-slate-600 dark:text-slate-400">
               {raw(

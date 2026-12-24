@@ -184,14 +184,38 @@ defmodule VutuvWeb.Plug.ContentSecurityPolicyTest do
 
   test "the strict default never allows eval (the dev escape hatch is off here)",
        %{conn: conn} do
-    # `script-src 'self' 'unsafe-eval'` is added only when
+    # `script-src` pins the one fixed CV contact-reassembly script by its
+    # SHA-256 hash; `'unsafe-eval'` is added only when
     # `config :vutuv, csp: [allow_eval: true]` (dev.exs, so the Tidewave
     # browser_eval tool can run). Test and prod builds never load that config, so
-    # they must carry neither the directive nor `unsafe-eval` — eval is an XSS
+    # they must carry the pinned hash and no `unsafe-eval` — eval is an XSS
     # amplifier. See VutuvWeb.Plug.ContentSecurityPolicy.
     policy = conn |> get(~p"/") |> csp()
 
     refute policy =~ "unsafe-eval"
-    refute policy =~ "script-src"
+    assert policy =~ "script-src 'self' 'sha256-"
+    assert policy =~ Vutuv.CvVisibility.javascript_boot_script_hash()
+  end
+
+  test "the pinned hash matches the CV contact-reassembly script the renderer emits",
+       %{conn: conn} do
+    user = insert(:activated_user)
+
+    insert(:email,
+      user: user,
+      value: "js-contact@example.com",
+      public?: false,
+      cv_anonymous_display: "javascript"
+    )
+
+    response = get(conn, ~p"/#{user}/cv/print")
+    assert response.status == 200
+    assert [_, body] = Regex.run(~r/<script>(.*?)<\/script>/s, response.resp_body)
+
+    # The browser only runs this one inline script because CSP names the hash
+    # of exactly the body the renderer wrote.
+    hash = "sha256-" <> Base.encode64(:crypto.hash(:sha256, body))
+    assert hash == Vutuv.CvVisibility.javascript_boot_script_hash()
+    assert csp(response) =~ "script-src 'self' '#{hash}'"
   end
 end

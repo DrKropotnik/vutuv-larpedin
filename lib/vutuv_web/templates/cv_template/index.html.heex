@@ -1,0 +1,54 @@
+<.settings_shell user={@user} active={:cv_templates} title={gettext("Export templates")}>
+  <.card_section
+    empty={Enum.empty?(@templates)}
+    add_href={~p"/settings/cv_templates/new"}
+    add_label={gettext("Add a template")}
+  >
+    <div class="card__tablewrap">
+      <table class="pure-table">
+        <thead>
+          <tr>
+            <th>{gettext("Name")}</th>
+            <th>{gettext("Format")}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr :for={template <- @templates}>
+            <td>
+              <.link
+                navigate={~p"/settings/cv_templates/#{template.id}/edit"}
+                class="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+              >
+                {template.name}
+              </.link>
+            </td>
+            <td>{format_label(template.format)}</td>
+            <td class="text-right">
+              <.link
+                navigate={~p"/settings/cv_templates/#{template.id}/edit"}
+                class="text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+              >
+                {gettext("Edit")}
+              </.link>
+              <.link
+                method="delete"
+                href={~p"/settings/cv_templates/#{template.id}"}
+                data-confirm={gettext("Delete this template?")}
+                class="ml-3 text-sm font-semibold text-red-600 hover:text-red-700 dark:text-red-400"
+              >
+                {gettext("Delete")}
+              </.link>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </.card_section>
+
+  <p class="mt-6 text-sm text-slate-600 dark:text-slate-400">
+    {gettext(
+      "Templates shape your LaTeX, HTML and JSON Resume exports. They are applied from the CV builder's download panel; every value is escaped for the target format, so a template can never break out of its document."
+    )}
+  </p>
+</.settings_shell>

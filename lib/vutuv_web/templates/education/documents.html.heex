@@ -1,0 +1,131 @@
+<%!-- Phase 6 (todo #8): the documents (transcripts, letters of attendance)
+      attached to this education entry. Kept in its own section — HTML forbids
+      nested forms, so each upload, removal and visibility toggle is its own
+      form/button rather than part of the education form above. Documents are
+      private by default; the member can opt one into public display with an
+      explicit consent tick, after which it appears on the education's show page
+      (once the AI scan has released it). --%>
+<div class="mt-10 border-t border-slate-200 pt-6 dark:border-slate-700">
+  <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+    {gettext("Documents")}
+  </h2>
+  <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+    {gettext(
+      "Transcripts or letters of attendance. Documents you do not make public are visible only to you."
+    )}
+  </p>
+
+  <ul :if={@documents != []} class="mt-4 space-y-5">
+    <li :for={document <- @documents} data-document-thumb>
+      <div class="flex items-start gap-3">
+        <a
+          href={document_url(@education, document)}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={gettext("View the document (%{label})", label: document_label(document))}
+          class="block shrink-0 overflow-hidden rounded-lg ring-1 ring-slate-200 hover:ring-brand-400 dark:ring-slate-700"
+        >
+          <img
+            src={document_thumb_url(@education, document)}
+            alt={gettext("Document thumbnail")}
+            loading="lazy"
+            class="h-20 w-auto max-w-[8rem] object-cover"
+          />
+        </a>
+        <div class="min-w-0 text-sm">
+          <a
+            href={document_url(@education, document, dl: true)}
+            class="font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+          >
+            {gettext("Download")}
+          </a>
+          <span class="block text-xs text-slate-600 dark:text-slate-400">
+            {document_label(document)}
+          </span>
+          <span
+            :if={not EducationDocument.released?(document)}
+            data-document-pending
+            class="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+          >
+            {gettext("Being checked")}
+          </span>
+          <.button
+            href={~p"/settings/educations/#{@education}/documents/#{document.id}"}
+            method="delete"
+            variant="danger-ghost"
+            data-confirm={gettext("Remove this document?")}
+            class="mt-2"
+          >
+            {gettext("Remove")}
+          </.button>
+        </div>
+      </div>
+
+      <.form
+        :let={f}
+        for={EducationDocument.visibility_changeset(document)}
+        action={~p"/settings/educations/#{@education}/documents/#{document.id}/visibility"}
+        method="put"
+        class="mt-3 space-y-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/40"
+        id={"document-visibility-#{document.id}"}
+      >
+        <input type="hidden" name="education_document[public?]" value="false" />
+        <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+          <input
+            type="checkbox"
+            name="education_document[public?]"
+            value="true"
+            checked={document.public?}
+            class={checkbox_class()}
+          />
+          <span>
+            {gettext("Show this document publicly on my profile")}
+            <span class="mt-1 block text-xs text-slate-600 dark:text-slate-400">
+              {gettext(
+                "Anyone can then view and download it from your profile, including search engines."
+              )}
+            </span>
+          </span>
+        </label>
+        <div :if={!document.public?}>
+          <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              name="education_document[public_consent]"
+              value="true"
+              checked={consent_ticked?(f.source, :public_consent)}
+              class={checkbox_class()}
+            />
+            <span>
+              {gettext(
+                "I agree that this document is shown publicly on my profile and can be viewed and downloaded by anyone. Consider redacting sensitive details first."
+              )}
+            </span>
+          </label>
+          <%= error_tag f, :public_consent %>
+        </div>
+        <p :if={document.public?} class="text-xs text-slate-600 dark:text-slate-400">
+          {gettext("Anyone can view and download this document while it is public.")}
+        </p>
+        <.button type="submit" variant="secondary">{gettext("Save visibility")}</.button>
+      </.form>
+    </li>
+  </ul>
+
+  <%!-- The upload: its own multipart form. The raw file input carries the
+        explicit `education_document[file]` name the controller expects. --%>
+  <.form
+    for={%{}}
+    action={~p"/settings/educations/#{@education}/documents"}
+    multipart
+    class="mt-4 flex flex-wrap items-center gap-2"
+  >
+    <input
+      type="file"
+      name="education_document[file]"
+      accept={document_accept()}
+      class="block min-w-0 flex-1 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200 dark:text-slate-400 dark:file:bg-slate-800 dark:file:text-slate-200"
+    />
+    <.button type="submit" variant="secondary">{gettext("Upload")}</.button>
+  </.form>
+</div>

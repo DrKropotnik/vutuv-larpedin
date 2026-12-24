@@ -29,6 +29,11 @@ defmodule Vutuv.Profiles.Publication do
     field(:url, :string)
     field(:description, :string)
     field(:slug, :string)
+    # Phase 4f: the member's manual order; NULL keeps the date ordering.
+    field(:position, :integer)
+    # Phase 4g: pre-hide this entry in CV downloads by default (see
+    # `Vutuv.Profiles.WorkExperience` for the same flag).
+    field(:auto_hide?, :boolean, default: false)
     # The author's "tell my followers about this" choice (issue #980), taken
     # once when the entry is created — `CvSection.cast_announcement/2` ignores
     # the param on an update. Deliberately NOT in @cast_fields.
@@ -39,7 +44,7 @@ defmodule Vutuv.Profiles.Publication do
     timestamps()
   end
 
-  @cast_fields ~w(title authors publisher published_month published_year url description)a
+  @cast_fields ~w(title authors publisher published_month published_year url description auto_hide?)a
 
   # A bare DOI ("10.1000/xyz123", with or without a "doi:" prefix), which is
   # how a paper is cited and what a member is likeliest to paste.
@@ -134,6 +139,7 @@ defmodule Vutuv.Profiles.Publication do
   """
   def ordered(query \\ __MODULE__) do
     order_by(query, [p],
+      asc_nulls_last: p.position,
       desc_nulls_last: p.published_year,
       desc_nulls_last: p.published_month,
       asc: p.title

@@ -45,7 +45,7 @@ defmodule VutuvWeb.AgentDocs.Markdown do
         Enum.map(doc.educations, &entry_line("educations", &1))
       ),
       section(
-        gettext("Certificates & licenses"),
+        gettext("Certificates & Licenses"),
         Enum.map(doc.qualifications, &entry_line("qualifications", &1))
       ),
       # Published employment references (Zeugnisse). The profile card is public
@@ -64,6 +64,7 @@ defmodule VutuvWeb.AgentDocs.Markdown do
         gettext("Publications"),
         Enum.map(doc.publications, &entry_line("publications", &1))
       ),
+      custom_sections_blocks(doc),
       section(gettext("Links"), Enum.map(doc.links, &entry_line("links", &1))),
       section(gettext("Media Kit"), Enum.map(doc.press_kit, &press_picture_line/1)),
       section(gettext("Contact"), Enum.map(doc.emails, &entry_line("emails", &1))),
@@ -763,6 +764,17 @@ defmodule VutuvWeb.AgentDocs.Markdown do
   # on the section's own index / show pages.
   # An honor tag is an admin-granted badge, not a peer-vouched skill, so it shows
   # the "honor tag" marker in place of the endorsement count.
+  # Member-defined sections (phase 4e): each section keeps its own heading and
+  # prints through the shared entry vocabulary, so md/txt match the CV.
+  defp custom_sections_blocks(doc) do
+    for section <- Map.get(doc, :custom_sections, []) do
+      section(
+        section.title,
+        Enum.map(section.entries, &entry_line("custom_section_entries", &1))
+      )
+    end
+  end
+
   defp entry_line("tags", %{honor: true} = tag),
     do: "- #{md_link(tag.name, tag.url)} (#{gettext("honor tag")})"
 
@@ -770,6 +782,7 @@ defmodule VutuvWeb.AgentDocs.Markdown do
     do: "- #{md_link(tag.name, tag.url)} (#{endorsements_label(tag)}#{endorser_names(tag)})"
 
   defp entry_line("work_experiences", work), do: work_line(work)
+  defp entry_line("custom_section_entries", entry), do: work_line(entry)
   defp entry_line("educations", edu), do: education_line(edu)
   defp entry_line("qualifications", qualification), do: qualification_line(qualification)
 
@@ -803,7 +816,7 @@ defmodule VutuvWeb.AgentDocs.Markdown do
   # own repos.
   defp code_stats_block(account) do
     [
-      "- #{md_text(account.provider)}: #{md_url(account.url)} (#{md_text(code_stats_facts(account))})"
+      "- #{md_text(social_name(account))}: #{md_url(account.url)} (#{md_text(code_stats_facts(account))})"
     ]
     |> Kernel.++(Enum.map(account.top_repos, &code_repo_line/1))
     |> Enum.join("\n")
@@ -934,8 +947,16 @@ defmodule VutuvWeb.AgentDocs.Markdown do
     # Field of study is a plain label emitted raw (like the title above); the
     # description is authored Markdown (#905), also raw, so a member's own
     # `[label](url)` link is not backslash-escaped into literal text (#927).
+    document_links =
+      edu
+      |> Map.get(:documents, [])
+      |> Enum.map_join(", ", &md_link(gettext("document"), &1.url))
+
+    document_note =
+      if document_links == "", do: nil, else: "#{gettext("documents")}: #{document_links}"
+
     detail =
-      [edu.field_of_study, edu.description]
+      [Map.get(edu, :faculty), edu.field_of_study, edu.description, document_note]
       |> Enum.filter(& &1)
       |> Enum.join(" — ")
 
@@ -1122,11 +1143,20 @@ defmodule VutuvWeb.AgentDocs.Markdown do
   # The provider labels the link — the same [label](url) form as the Links
   # section. A provider without a canonical URL scheme (Snapchat) carries
   # only the account name, so there is no link to offer.
-  defp social_line(%{provider: provider, url: "http" <> _ = url} = account),
-    do: "- " <> md_link(provider, url) <> verified_profile_suffix(account)
+  defp social_line(%{url: "http" <> _ = url} = account),
+    do: "- " <> md_link(social_name(account), url) <> verified_profile_suffix(account)
 
-  defp social_line(%{provider: provider, url: value} = account),
-    do: "- #{md_text(provider)}: #{md_text(value)}" <> verified_profile_suffix(account)
+  defp social_line(%{url: value} = account),
+    do:
+      "- #{md_text(social_name(account))}: #{md_text(value)}" <> verified_profile_suffix(account)
+
+  # The network name — the member's own label for the provider when they set
+  # one (phase 7), else the provider itself — so renaming "Mastodon" to
+  # "Vutuv" never touches the handle or the URL. The handle still rides in
+  # the entry's `handle` and in the URL.
+  defp social_name(%{network: network}) when is_binary(network) and network != "", do: network
+  defp social_name(%{label: label}) when is_binary(label) and label != "", do: label
+  defp social_name(%{provider: provider}), do: provider
 
   # A verified social account (proved to be the member's own) carries the same
   # marker its verified mark shows on the profile card.

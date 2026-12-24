@@ -198,12 +198,40 @@ defmodule Vutuv.Accounts.User do
     field(:legacy_username, :string)
     field(:admin?, :boolean)
     field(:headline, :string)
+    # CV visibility for the identity fields that live on the user rather than on
+    # their own row (email/phone/address/url carry `auto_hide?` on their own
+    # tables). The builder writes these on an explicit save, like every other
+    # item's flag. See Vutuv.CvVisibility.
+    field(:auto_hide_name?, :boolean, default: false)
+    field(:auto_hide_photo?, :boolean, default: false)
+    field(:auto_hide_headline?, :boolean, default: false)
+    field(:auto_hide_birthdate?, :boolean, default: false)
+    # The profile link is derived from the username rather than being a record
+    # of its own, so it carries its column here like the other identity fields
+    # (see Vutuv.CvSelection).
+    field(:auto_hide_url?, :boolean, default: false)
+    # The contact row each CV contact kind exports as its single line (the
+    # single-value formats) and first entry (HTML). nil keeps the historical
+    # "first visible row" behaviour. Set only through Vutuv.CvSelection's
+    # explicit builder save, never cast from a form; the DB nilifies a pointer
+    # when its row is deleted.
+    field(:cv_primary_email_id, :binary_id)
+    field(:cv_primary_phone_id, :binary_id)
+    field(:cv_primary_address_id, :binary_id)
+    # The member's chosen order of whole CV sections (work/education category
+    # keys and `custom:<id>` keys). nil keeps the shipped order (work categories,
+    # then education categories, then custom sections). Written only through
+    # Vutuv.CvSelection's explicit builder save.
+    field(:cv_section_order, {:array, :string})
     field(:noindex?, :boolean, default: false)
     # The AI counterpart to noindex?: true = AI agents and LLMs may not use
     # this member's content. Independent axes (VutuvWeb.ContentPolicy). The
     # DB default is true while this struct default is false — deliberate,
     # see the add_noai_to_users migration.
     field(:noai?, :boolean, default: false)
+    # Hide the profile's page title, name and headline/work line from logged-out
+    # visitors while leaving them visible to signed-in members and the owner.
+    field(:hide_title_from_logged_out?, :boolean, default: false)
     # Non-essential notification mail (the unread-message nudge). Off via the
     # notifications settings form or the tokenized unsubscribe link in every
     # such email (RFC 8058 one-click); transactional mail (PINs, moderation)
@@ -374,6 +402,10 @@ defmodule Vutuv.Accounts.User do
     # never straight off the struct — and in the view through
     # `VutuvWeb.UI.markdown_editor/1`, which owns the one decision it drives.
     field(:low_bandwidth?, :boolean)
+    # The site theme this member reads in (todo #13): "vutuv", "larpedin" or
+    # "lockedin". nil = inherit the installation default; read through
+    # `Vutuv.SiteThemes.for_user/1`, never straight off the struct.
+    field(:site_theme, :string)
     # Whether this member tries beta features: one switch for all of them, at
     # /settings/beta, read through `Vutuv.Beta.enabled?/2`.
     field(:beta?, :boolean, default: false)
@@ -419,6 +451,12 @@ defmodule Vutuv.Accounts.User do
     # `Vutuv.Posts.post_likers/2`. It never changes the count. Read through
     # `Vutuv.Prefs.get/2`, never straight off the struct.
     field(:like_attribution?, :boolean)
+    # What an exaggeration mark does on the member's profile prose and in
+    # their CV downloads (phase 4g iv). Both are `Vutuv.Prefs` selects, read
+    # through `Prefs.get/2` or `VutuvWeb.LieVisibility`, never straight off
+    # the struct.
+    field(:lie_profile_visibility, :string)
+    field(:lie_in_cv, :string)
     # The license this member last published photos under (issue #1104),
     # offered as the pre-selection on their next photo post so a professional
     # sets it once. Written by Vutuv.Posts on save, never by a settings form —
@@ -510,6 +548,14 @@ defmodule Vutuv.Accounts.User do
     field(:frozen_at, :naive_datetime)
     field(:suspended_until, :naive_datetime)
     field(:deactivated_at, :naive_datetime)
+    # approval_pending?: the registration arrived while the installation
+    # required admin approval (Vutuv.Settings) and nobody has ruled on it yet.
+    # Hidden from everybody but the owner and admins — the account_hidden?/1
+    # arm, like a freeze — until Vutuv.Accounts.approve_registration/1 or
+    # reject_registration/1 decides. Set at registration, never cast from
+    # params; login stays open while it is set (the owner reaches the profile
+    # and its banner, like a frozen member does).
+    field(:approval_pending?, :boolean, default: false)
     # Why the account carries a moderation state, when set by an admin ruling
     # (e.g. "spam"). Internal only — never rendered publicly, never cast from
     # params; set alongside deactivated_at by Vutuv.Moderation.remove_owner and
@@ -537,6 +583,8 @@ defmodule Vutuv.Accounts.User do
     has_many(:social_media_accounts, Vutuv.Profiles.SocialMediaAccount)
     has_many(:messengers, Vutuv.Profiles.Messenger)
     has_many(:languages, Vutuv.Profiles.Language)
+    has_many(:section_kinds, Vutuv.Profiles.SectionKind)
+    has_many(:custom_sections, Vutuv.Profiles.CustomSection)
     has_many(:publications, Vutuv.Profiles.Publication)
     has_many(:qualifications, Vutuv.Profiles.Qualification)
     has_many(:job_references, Vutuv.References.JobReference)
@@ -615,7 +663,7 @@ defmodule Vutuv.Accounts.User do
   # :email_confirmed? is NOT here either: it flips only via the login-PIN path
   # (Accounts.activate_user/1, its own narrow cast) — castable, it would let a
   # registration self-activate without ever proving control of an email.
-  @optional_fields ~w(noindex? noai? notification_emails? dm_email_each_message? dm_email_delay_minutes email_on_endorsement? email_on_follower? email_on_reference_check? newsletter_emails? saved_search_emails? cv_update_notifications? thread_notifications? browser_notifications? show_online_status? show_mastodon_feed? mastodon_clients? show_code_stats? fediverse_followers? fediverse_reactions? fediverse_replies? also_known_as_input default_map_service post_lines_desktop post_lines_mobile post_hyphenate_desktop post_hyphenate_mobile like_attribution? headline employment_status employment_status_visibility desired_salary_min desired_salary_currency desired_salary_period desired_salary_visibility desired_workplace_types first_name last_name middle_name nickname honorific_prefix honorific_suffix name_pronunciation gender birthdate birthdate_visibility locale date_region time_zone tag_list auto_post_deletion? auto_post_deletion_after_days auto_post_deletion_keep_photos? auto_post_deletion_keep_answered? auto_post_deletion_keep_bookmarked? auto_post_deletion_delete_replies? auto_post_deletion_min_likes auto_post_deletion_min_bookmarks auto_post_deletion_min_reposts feed_foreign_posts feed_languages feed_tab_ticker? feed_tab_ticker_seconds feed_page_size browser_tab_teaser? low_bandwidth? beta? like_notification_cap)a
+  @optional_fields ~w(noindex? noai? hide_title_from_logged_out? notification_emails? dm_email_each_message? dm_email_delay_minutes email_on_endorsement? email_on_follower? email_on_reference_check? newsletter_emails? saved_search_emails? cv_update_notifications? thread_notifications? browser_notifications? show_online_status? show_mastodon_feed? mastodon_clients? show_code_stats? fediverse_followers? fediverse_reactions? fediverse_replies? also_known_as_input default_map_service post_lines_desktop post_lines_mobile post_hyphenate_desktop post_hyphenate_mobile like_attribution? lie_profile_visibility lie_in_cv headline employment_status employment_status_visibility desired_salary_min desired_salary_currency desired_salary_period desired_salary_visibility desired_workplace_types first_name last_name middle_name nickname honorific_prefix honorific_suffix name_pronunciation gender birthdate birthdate_visibility locale date_region time_zone tag_list auto_post_deletion? auto_post_deletion_after_days auto_post_deletion_keep_photos? auto_post_deletion_keep_answered? auto_post_deletion_keep_bookmarked? auto_post_deletion_delete_replies? auto_post_deletion_min_likes auto_post_deletion_min_bookmarks auto_post_deletion_min_reposts feed_foreign_posts feed_languages feed_tab_ticker? feed_tab_ticker_seconds feed_page_size browser_tab_teaser? low_bandwidth? site_theme beta? like_notification_cap)a
 
   # Free text a member types, trimmed before any rule reads it.
   @trimmed_fields ~w(first_name last_name middle_name nickname honorific_prefix honorific_suffix headline)a
@@ -827,6 +875,11 @@ defmodule Vutuv.Accounts.User do
     # also drives the settings page's select.
     |> validate_inclusion(:feed_foreign_posts, Prefs.pref!(:feed_foreign_posts).values)
     |> validate_inclusion(:like_notification_cap, Prefs.pref!(:like_notification_cap).values)
+    |> validate_inclusion(
+      :lie_profile_visibility,
+      Prefs.pref!(:lie_profile_visibility).values
+    )
+    |> validate_inclusion(:lie_in_cv, Prefs.pref!(:lie_in_cv).values)
     |> normalize_feed_languages()
     # Post-display line clamp: 0 means "no truncation"; anything above is a
     # line count, capped so nobody stores an absurd value (the bound comes from
@@ -1381,6 +1434,16 @@ defmodule Vutuv.Accounts.User do
   # owner included); "hidden" shows to nobody. A nil/legacy value falls back to
   # the "members" rule. The two public predicates below add the "is the value
   # set at all" guard so a call site can gate the whole row on one call.
+  @doc """
+  Whether `user`'s page title, name, pronunciation, headline and work line
+  may be shown to `viewer` (nil = logged out). The single seam shared by the
+  profile page, the layout `<title>`/Open Graph tags and `ProfileDoc`, so the
+  member's "hide my title from logged-out visitors" switch cannot be bypassed
+  through a preview, a meta tag or an agent format.
+  """
+  def profile_title_visible?(%__MODULE__{hide_title_from_logged_out?: true}, nil), do: false
+  def profile_title_visible?(%__MODULE__{}, _viewer), do: true
+
   defp visibility_allows?("everyone", _viewer), do: true
   defp visibility_allows?("hidden", _viewer), do: false
   defp visibility_allows?(_members_or_nil, viewer), do: not is_nil(viewer)

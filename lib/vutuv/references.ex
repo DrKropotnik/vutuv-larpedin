@@ -51,7 +51,7 @@ defmodule Vutuv.References do
   def list_job_references(%{id: user_id}) do
     JobReference
     |> where([r], r.user_id == ^user_id)
-    |> order_by([r], desc_nulls_last: r.issued_on, desc: r.id)
+    |> order_by([r], asc_nulls_last: r.position, desc_nulls_last: r.issued_on, desc: r.id)
     |> preload(:links)
     |> Repo.all()
   end

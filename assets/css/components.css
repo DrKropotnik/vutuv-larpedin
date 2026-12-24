@@ -1620,6 +1620,96 @@ ul.thumbs li .text .url a {
 .verified-author-glue {
   white-space: nowrap;
 }
+/* The exaggeration mark (phase 4g, VutuvWeb.Markdown.Lie): a span the author
+   wrote `!!…!!` or `<lie>…</lie>` around to say "this part is played up". It
+   is marked on the site and stripped from every download, so the mark only has
+   to be *recognisable* — a dotted underline plus the `title` that says what it
+   is. Deliberately not a strikethrough: the text stays readable, and a struck
+   sentence in a Lebenslauf reads as a deletion rather than as a wink. */
+.markdown__lie {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+/* `<larp>text</larp>` (phase 4g iv): the same span with the playful reveal —
+   the word "larp" fades in after the text on hover / keyboard focus. Lives
+   here, not in a theme, because the tag works everywhere; LarpedIn
+   advertises it and adds to it. */
+.markdown__lie--larp::after {
+  content: "larp";
+  display: inline-block;
+  margin-left: 0.25em;
+  padding: 0 0.3em;
+  border-radius: 0.25rem;
+  font-size: 0.65em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 0.15em;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.markdown__lie--larp:hover::after,
+.markdown__lie--larp:focus-visible::after {
+  opacity: 0.75;
+}
+@media (prefers-reduced-motion: reduce) {
+  .markdown__lie--larp::after { transition: none; }
+}
+
+/* LarpedIn's larp easter eggs (todo #13): every exaggeration span — not just
+   the `<larp>` flavour — reveals the word "larp" on hover or keyboard focus,
+   and the span gives a small wobble while it does. Touch screens have no
+   hover, so the stamp is simply already there. The underlying text and every
+   export are untouched; reduced motion keeps the reveal and drops the wobble. */
+html[data-site-theme="larpedin"] .markdown__lie::after {
+  content: "larp";
+  display: inline-block;
+  margin-left: 0.25em;
+  padding: 0 0.3em;
+  border-radius: 0.25rem;
+  background: color-mix(in oklab, var(--color-brand-100) 80%, transparent);
+  color: var(--color-brand-700);
+  font-size: 0.65em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 0.15em;
+  opacity: 0;
+  transform-origin: center;
+  transition: opacity 0.15s ease;
+}
+
+html[data-site-theme="larpedin"] .markdown__lie:hover::after,
+html[data-site-theme="larpedin"] .markdown__lie:focus-visible::after {
+  opacity: 0.9;
+}
+
+html[data-site-theme="larpedin"] .markdown__lie:hover,
+html[data-site-theme="larpedin"] .markdown__lie:focus-visible {
+  animation: larpedin-larp-wobble 0.35s ease-in-out;
+}
+
+@keyframes larpedin-larp-wobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-1.5deg); }
+  75% { transform: rotate(1.5deg); }
+}
+
+@media (hover: none) {
+  html[data-site-theme="larpedin"] .markdown__lie::after {
+    opacity: 0.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-site-theme="larpedin"] .markdown__lie,
+  html[data-site-theme="larpedin"] .markdown__lie::after {
+    animation: none;
+    transition: none;
+  }
+}
+
 .markdown h1, .markdown h2, .markdown h3, .markdown h4 {
   font-weight: 700;
   margin: 1em 0 0.4em;

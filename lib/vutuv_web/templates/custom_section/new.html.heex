@@ -1,0 +1,36 @@
+<.settings_shell user={@user} active={:custom_sections} title={gettext("New section")}>
+  <section class="card_section space-y-4">
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{gettext("New section")}</h2>
+
+    <.form for={@changeset} action={~p"/settings/custom_sections"} method="post" class="space-y-3">
+      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+      <div>
+        <label for="custom_section_title" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+          {gettext("Title")}
+        </label>
+        <input
+          type="text"
+          id="custom_section_title"
+          name="custom_section[title]"
+          value={Ecto.Changeset.get_field(@changeset, :title)}
+          required
+          class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+        />
+        <p :for={msg <- field_errors(@changeset, :title)} class="mt-1 text-xs text-red-600">
+          {msg}
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button
+          type="submit"
+          class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
+        >
+          {gettext("Create section")}
+        </button>
+        <.link href={~p"/settings/custom_sections"} class="text-sm text-slate-600 hover:text-brand-700">
+          {gettext("Cancel")}
+        </.link>
+      </div>
+    </.form>
+  </section>
+</.settings_shell>

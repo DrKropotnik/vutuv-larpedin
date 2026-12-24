@@ -1,0 +1,15 @@
+<.page_header
+  title={@page_title}
+  crumbs={[{gettext("Admin"), ~p"/admin"}, {gettext("Export templates"), ~p"/admin/cv_templates"}, @page_title]}
+/>
+
+<div class="card-list">
+  <section class="card">
+    <%= render "form_content.html",
+      backlink: ~p"/admin/cv_templates",
+      changeset: @changeset,
+      action: ~p"/admin/cv_templates/#{@template.id}",
+      formats: @formats
+    %>
+  </section>
+</div>

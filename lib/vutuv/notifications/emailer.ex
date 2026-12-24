@@ -29,6 +29,7 @@ defmodule Vutuv.Notifications.Emailer do
 
   require Logger
 
+  alias Swoosh.Adapters.Local.Storage.Memory
   alias Vutuv.Accounts
   alias Vutuv.Accounts.User
   alias Vutuv.Ads
@@ -123,7 +124,50 @@ defmodule Vutuv.Notifications.Emailer do
       true ->
         email
         |> stamp_headers()
-        |> Vutuv.Mailer.deliver()
+        |> capture_in_dev_mailbox()
+        |> deliver_and_report()
+    end
+  end
+
+  # The dev mailbox at `/sent_emails` (`Plug.Swoosh.MailboxPreview`) only ever
+  # shows what the Swoosh **Local** adapter stores, so a development instance
+  # delivering through a real SMTP relay saw an empty page — and a delivery the
+  # relay refused looked exactly like one that succeeded, because the adapter's
+  # `{:error, _}` travelled back to callers that ignore it. Two fixes, in the
+  # one place every message passes through:
+  #
+  #   * while the dev mailbox is on and the configured adapter does not fill
+  #     the store itself, keep a copy of every attempt here — **before**
+  #     delivery, so a send the relay rejects is still visible;
+  #   * report the outcome once, as a warning, instead of letting it vanish.
+  defp capture_in_dev_mailbox(email) do
+    if UI.dev_mailbox?() and capture_adapter?() do
+      Memory.push(email)
+    end
+
+    email
+  end
+
+  # The Local and Test adapters already store into the preview's mailbox — a
+  # second copy there would show every message twice.
+  defp capture_adapter? do
+    adapter = Application.get_env(:vutuv, Vutuv.Mailer, [])[:adapter]
+
+    adapter not in [Swoosh.Adapters.Local, Swoosh.Adapters.Test]
+  end
+
+  defp deliver_and_report(email) do
+    case Vutuv.Mailer.deliver(email) do
+      {:error, reason} = error ->
+        Logger.warning(
+          "Failed to deliver \"#{email.subject}\" to " <>
+            "#{Enum.map_join(email.to, ", ", &elem(&1, 1))}: #{inspect(reason)}"
+        )
+
+        error
+
+      result ->
+        result
     end
   end
 
@@ -343,6 +387,31 @@ defmodule Vutuv.Notifications.Emailer do
 
     build_email(user, email, "verification_confirmation", %{}, fn ->
       gettext("vutuv Account verified")
+    end)
+  end
+
+  @doc """
+  Tells a member whose registration waited for the installation's admin
+  decision that it was granted: the profile is visible like any member's.
+  """
+  def registration_approved_notice(user) do
+    email = Vutuv.Accounts.first_email_value(user)
+
+    build_email(user, email, "registration_approved", %{}, fn ->
+      gettext("Your vutuv registration is approved")
+    end)
+  end
+
+  @doc """
+  Tells a member whose registration an admin declined that the account is
+  closed. Deliberately brief and kind: the decision is the operator's, and the
+  reply path is the operator mailbox, like every other decision mail here.
+  """
+  def registration_rejected_notice(user) do
+    email = Vutuv.Accounts.first_email_value(user)
+
+    build_email(user, email, "registration_rejected", %{}, fn ->
+      gettext("Your vutuv registration was not approved")
     end)
   end
 

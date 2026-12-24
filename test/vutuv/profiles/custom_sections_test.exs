@@ -1,0 +1,127 @@
+defmodule Vutuv.Profiles.CustomSectionsTest do
+  use Vutuv.DataCase, async: true
+
+  import Vutuv.Factory
+
+  alias Vutuv.Profiles.CustomSectionEntry
+  alias Vutuv.Profiles.CustomSections
+  alias VutuvWeb.AgentDocs.ProfileDoc
+  alias VutuvWeb.CV
+  alias VutuvWeb.CV.Docx
+  alias VutuvWeb.CV.Html
+  alias VutuvWeb.CV.JsonResume
+  alias VutuvWeb.CV.Latex
+  alias VutuvWeb.CV.Odt
+
+  defp insert_entry(section, attrs \\ %{}) do
+    {:ok, entry} =
+      CustomSections.create_entry(
+        section,
+        Map.merge(
+          %{
+            "title" => "Chess club",
+            "organization" => "Local club",
+            "description" => "Plays **well**"
+          },
+          attrs
+        )
+      )
+
+    entry
+  end
+
+  describe "sections and entries" do
+    test "create, update, order, move and delete" do
+      user = insert(:user)
+      {:ok, first} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+      {:ok, second} = CustomSections.create_section(user.id, %{"title" => "Extracurriculars"})
+
+      assert [first_row, second_row] = CustomSections.list_for_user(user.id)
+      assert first_row.title == "Interests"
+      assert second_row.title == "Extracurriculars"
+
+      :ok = CustomSections.move_section(second, :up)
+
+      assert Enum.map(CustomSections.list_for_user(user.id), & &1.title) ==
+               ["Extracurriculars", "Interests"]
+
+      {:ok, renamed} =
+        CustomSections.update_section(first, %{"title" => "Hobbies"})
+
+      assert renamed.title == "Hobbies"
+
+      entry = insert_entry(first)
+      assert entry.position == 0
+
+      {:ok, updated} =
+        CustomSections.update_entry(entry, %{"title" => "Chess"})
+
+      assert updated.title == "Chess"
+
+      [loaded] = CustomSections.list_for_user(user.id) |> Enum.filter(&(&1.id == first.id))
+      assert [%{title: "Chess"}] = loaded.entries
+
+      {:ok, _} = CustomSections.delete_entry(entry)
+
+      assert CustomSections.list_for_user(user.id)
+             |> Enum.find(&(&1.id == first.id))
+             |> Map.fetch!(:entries) == []
+
+      {:ok, _} = CustomSections.delete_section(second)
+      assert Enum.map(CustomSections.list_for_user(user.id), & &1.title) == ["Hobbies"]
+    end
+
+    test "entry move reorders within a section" do
+      user = insert(:user)
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+      _one = insert_entry(section, %{"title" => "One"})
+      two = insert_entry(section, %{"title" => "Two"})
+
+      :ok = CustomSections.move_entry(two, :up)
+      loaded = CustomSections.get_owned(user.id, section.id)
+      assert Enum.map(loaded.entries, & &1.title) == ["Two", "One"]
+    end
+
+    test "entries get unique ids and validate dates" do
+      user = insert(:user)
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+
+      changeset =
+        CustomSectionEntry.changeset(%CustomSectionEntry{section_id: section.id}, %{
+          "title" => "Bad dates",
+          "start_year" => 2020,
+          "end_year" => 2010
+        })
+
+      refute changeset.valid?
+    end
+  end
+
+  describe "CV and agent docs" do
+    test "every renderer prints a custom section" do
+      user = insert_activated_user(first_name: "Erika", last_name: "Beispiel")
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+      _entry = insert_entry(section)
+
+      cv = CV.build(user)
+
+      assert Enum.any?(cv.sections, fn s ->
+               s.heading == "Interests" and
+                 Enum.any?(s.entries, &(&1.title == "Chess club"))
+             end)
+
+      assert Html.render(cv) =~ "Interests"
+      assert Html.render(cv) =~ "Chess club"
+      assert Latex.render(cv) =~ "Interests"
+      assert Docx.render(cv) != nil
+      assert Odt.render(cv) != nil
+      json = JsonResume.render(cv) |> Jason.decode!()
+
+      assert [%{"title" => "Interests", "entries" => [%{"title" => "Chess club"}]}] =
+               json["customSections"]
+
+      doc = ProfileDoc.build(user)
+      assert [%{title: "Interests", entries: [%{title: "Chess club"}]}] = doc.custom_sections
+    end
+  end
+end

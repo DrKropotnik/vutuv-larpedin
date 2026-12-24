@@ -226,4 +226,74 @@ defmodule VutuvWeb.Admin.UserLiveTest do
       assert html =~ "Page 2 of"
     end
   end
+
+  # The registration-approval decision (`registration_requires_approval` in
+  # Vutuv.Settings): pending registrations queue under the "pending" filter
+  # with an Approve/Reject pair; the decision persists and updates the row in
+  # place, exactly like verify and restore.
+  describe "registration approval" do
+    setup %{conn: conn} do
+      {conn, _admin} = create_and_login_admin(conn)
+      %{conn: conn}
+    end
+
+    test "the pending filter queues awaiting registrations with the decision buttons", %{
+      conn: conn
+    } do
+      waiting = insert(:activated_user, username: "waitlisted", approval_pending?: true)
+      insert(:activated_user, username: "plainmember")
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/users?reg=pending")
+
+      assert render(lv) =~ "waitlisted"
+      # Scoped to the row: the dropdown's option label carries the same text.
+      row = lv |> element("#user-#{waiting.id}") |> render()
+      assert row =~ "Awaiting approval"
+      refute render(lv) =~ "plainmember"
+      assert has_element?(lv, ~s(#approve-#{waiting.id}))
+      assert has_element?(lv, ~s(#reject-#{waiting.id}))
+    end
+
+    test "clicking approve lifts the flag in place, no reload", %{conn: conn} do
+      waiting = insert(:activated_user, username: "waitlisted", approval_pending?: true)
+      # The decision emails the member — the notice builder needs an address.
+      insert(:email, user: waiting)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/users?reg=pending")
+
+      lv |> element(~s(#approve-#{waiting.id})) |> render_click()
+
+      # The row stays (no reload), the decision buttons drop, and the
+      # Awaiting-approval badge goes. The badge check is scoped to the row:
+      # the filter dropdown's own "Awaiting approval" option label is always
+      # in the page and would make a whole-page refute pass forever.
+      assert has_element?(lv, "#user-#{waiting.id}")
+      refute has_element?(lv, ~s(#approve-#{waiting.id}))
+      refute has_element?(lv, ~s(#reject-#{waiting.id}))
+      row = lv |> element("#user-#{waiting.id}") |> render()
+      refute row =~ "Awaiting approval"
+
+      user = Repo.get!(User, waiting.id)
+      refute user.approval_pending?
+      refute user.deactivated_at
+    end
+
+    test "clicking reject deactivates the account in place, restorable", %{conn: conn} do
+      waiting = insert(:activated_user, username: "waitlisted", approval_pending?: true)
+      # The decision emails the member — the notice builder needs an address.
+      insert(:email, user: waiting)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/users?reg=pending")
+
+      lv |> element(~s(#reject-#{waiting.id})) |> render_click()
+
+      # The rejected row leaves pending the way a deactivation leaves it:
+      # Deactivated badge + Restore button.
+      assert has_element?(lv, "#restore-#{waiting.id}")
+
+      user = Repo.get!(User, waiting.id)
+      refute user.approval_pending?
+      assert user.deactivated_at
+    end
+  end
 end

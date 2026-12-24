@@ -1,0 +1,11 @@
+<.email_layout preheader="Your vutuv registration is approved" locale={@locale}>
+  <.email_p>{email_greeting(@user)},</.email_p>
+  <.email_p>
+    Good news! An administrator approved your registration, and your vutuv account is now fully active.
+  </.email_p>
+  <.email_p>
+    Your profile is visible to everyone on vutuv now, just like every other member's. Welcome aboard!
+  </.email_p>
+  <.email_button href={"#{@url}#{@user.username}"}>View your profile</.email_button>
+  <.email_signature locale={@locale} />
+</.email_layout>

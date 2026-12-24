@@ -1,0 +1,9 @@
+<%= email_greeting(@user) %>,
+
+die Administration hat Ihre Registrierung geprüft und entschieden, sie nicht zu genehmigen. Ihr Konto auf dieser vutuv-Installation wurde geschlossen.
+
+Sie müssen nichts weiter tun. Wenn Sie glauben, dass ein Irrtum vorliegt, können Sie auf diese E-Mail antworten.
+
+<%= render "_signature_de.text" %>
+
+<%= render "_footer.text" %>

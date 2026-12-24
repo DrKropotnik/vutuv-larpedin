@@ -1,0 +1,7 @@
+{
+  "name": "vutuv — compile offload",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "postCreateCommand": "mix deps.get"
+}

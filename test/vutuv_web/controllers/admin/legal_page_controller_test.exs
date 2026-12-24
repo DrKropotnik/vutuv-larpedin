@@ -1,6 +1,7 @@
 defmodule VutuvWeb.Admin.LegalPageControllerTest do
   use VutuvWeb.ConnCase, async: true
 
+  alias Plug.Conn.Query
   alias Vutuv.Legal
 
   describe "access control" do
@@ -86,6 +87,53 @@ defmodule VutuvWeb.Admin.LegalPageControllerTest do
 
       assert conn.status == 404
     end
+  end
+
+  # The update tests above press the route directly (`put(conn, …)`), which is
+  # blind to how the browser actually submits: a `.form` without `method:`
+  # posts, and a plain POST to a put-only route is a NoRouteError — the bug
+  # that made "Publish page" dead in the browser while every test stayed
+  # green. These press the form as rendered, the way `switch_form/1` in the
+  # OAuth consent test does.
+  describe "the editor form as a browser submits it" do
+    setup :login_admin
+
+    test "carries the _method override the route declares", %{conn: conn} do
+      body = conn |> get(~p"/admin/legal/impressum/edit") |> html_response(200)
+
+      [form] = elements(body, "form#legal-page-form")
+
+      fields = hidden_fields(form)
+
+      assert fields["_method"] == "put"
+      assert fields["_csrf_token"]
+    end
+
+    test "pressing Publish stores the page and lands on the listing", %{conn: conn} do
+      page = get(conn, ~p"/admin/legal/impressum/edit")
+      [form] = elements(html_response(page, 200), "form#legal-page-form")
+      [action] = LazyHTML.attribute(form, "action")
+
+      fields =
+        form
+        |> hidden_fields()
+        |> Map.put("legal_page[body]", "**Acme GmbH**\nMusterweg 1")
+        |> Query.encode()
+        |> Query.decode()
+
+      response = post(conn, action, fields)
+
+      assert redirected_to(response) == ~p"/admin/legal"
+      assert Legal.get_page("impressum").body =~ "Acme GmbH"
+    end
+  end
+
+  # The form's hidden inputs (CSRF token, `_method` override) name-for-value,
+  # the way a browser's submit carries them.
+  defp hidden_fields(form) do
+    form
+    |> LazyHTML.query(~s(input[type="hidden"]))
+    |> Map.new(&{hd(LazyHTML.attribute(&1, "name")), hd(LazyHTML.attribute(&1, "value"))})
   end
 
   defp login_admin(%{conn: conn}) do

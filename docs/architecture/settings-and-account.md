@@ -15,7 +15,7 @@ they cannot drift. If an editable area is not on it, it does not exist.
 
 | Group | Holds |
 | --- | --- |
-| Profile | Basics & photos, Username, Experience, Education, Certificates & licenses, Language skills, Tags, Organizations |
+| Profile | Basics & photos, Username, Experience, Education, Certificates & Licenses, Language skills, Tags, Organizations |
 | Contact details | Email addresses, Phone numbers, Addresses, Websites & links, Social media profiles, Messengers |
 | Notifications & feed | Notifications, Muted words & tags, Search & replace, Feed languages, Tags you follow, Find your contacts, Saved searches |
 | Appearance | Language & display, Posts in your feed, Data-saving mode |

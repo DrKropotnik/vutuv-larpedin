@@ -27,15 +27,22 @@ up. The rest of the geometry is one block in the phone section of
   (mobile_overflow_test guards this); on a phone the flex column already stops a
   long unbreakable descendant from widening the page. --%>
   <div class="contents md:block md:min-w-0 md:space-y-6 md:col-span-2">
-    <%!-- The owner's moderation notice: a frozen / suspended profile is
-    invisible to everyone else, so tell the owner what is going on and where
-    to act. Visitors never reach this page (EnsureActivated 404s first). --%>
+    <%!-- The owner's moderation notice: a frozen / suspended / not-yet-approved
+    profile is invisible to everyone else, so tell the owner what is going on
+    and where to act. Visitors never reach this page (EnsureActivated 404s or
+    403s first). --%>
     <.frozen_banner
       :if={@as_owner? and Vutuv.Moderation.account_hidden?(@user)}
       class="rounded-2xl px-4 py-3 text-sm"
       data-profile-band
     >
-      {gettext("Only you can see your profile right now - it is hidden while a report is handled.")}
+      <%= if @user.approval_pending? do %>
+        {gettext(
+          "Only you can see your profile right now - an admin still has to approve your registration. You will get an email as soon as it is decided."
+        )}
+      <% else %>
+        {gettext("Only you can see your profile right now - it is hidden while a report is handled.")}
+      <% end %>
     </.frozen_banner>
 
     <%!-- Header card (custom: gradient cover + overlapping avatar) --%>
@@ -54,6 +61,8 @@ up. The rest of the geometry is one block in the phone section of
       the authenticated quarantine route (plus the amber pill); everyone else
       sees the brand gradient until the scan releases it. --%>
       <% cover_pending? = @as_owner? and Vutuv.Images.pending?(@user, "cover") %>
+      <% title_visible? = Vutuv.Accounts.User.profile_title_visible?(@user, @current_user) %>
+      <% display_name = if title_visible?, do: full_name(@user), else: @user.username %>
       <%!-- `Vutuv.Cover.picture/1` carries the lite version for a viewer in
             data-saving mode beside the banner; the owner's quarantine preview
             has no lite and never needs one. --%>
@@ -80,7 +89,7 @@ up. The rest of the geometry is one block in the phone section of
           <.picture
             picture={cover}
             wrap_class="h-full w-full"
-            alt={gettext("Cover photo of %{name}", name: full_name(@user))}
+            alt={gettext("Cover photo of %{name}", name: display_name)}
             class="h-full w-full object-cover"
             fetchpriority="high"
           />
@@ -157,7 +166,7 @@ up. The rest of the geometry is one block in the phone section of
           AI-moderation limbo: the owner previews their pending avatar via the
           quarantine route; everyone else gets the initials tile until the scan
           releases it. --%>
-          <.profile_avatar user={@user} pending?={avatar_pending?} />
+          <.profile_avatar user={@user} pending?={avatar_pending?} display_name={display_name} />
           <div
             id="profile-actions"
             class="ml-auto flex items-center justify-end gap-2"
@@ -237,8 +246,11 @@ up. The rest of the geometry is one block in the phone section of
         cond's can_act? branch: logged-in, not the owner, not a blocker) so a
         blocker still only sees Unblock. --%>
         <div class="mt-4 flex items-center justify-between gap-3">
-          <h1 class="flex min-w-0 items-center gap-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {full_name(@user)}
+          <h1
+            :if={title_visible?}
+            class="flex min-w-0 items-center gap-2 text-2xl font-bold text-slate-900 dark:text-white"
+          >
+            {display_name}
             <span :if={@user.identity_verified?} title={gettext("Verified profile")} class="text-brand-600 dark:text-brand-400">
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V5l-8-3Zm-1.2 13.4-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6Z" /></svg>
             </span>
@@ -304,7 +316,7 @@ up. The rest of the geometry is one block in the phone section of
         The sr-only label carries the meaning for anyone who can't see that. --%>
         <% pronunciation = Vutuv.Accounts.User.name_pronunciation(@user) %>
         <p
-          :if={pronunciation}
+          :if={title_visible? and pronunciation}
           id="profile-pronunciation"
           data-name-pronunciation
           class="mt-0.5 font-mono text-sm text-slate-600 dark:text-slate-400"
@@ -350,13 +362,15 @@ up. The rest of the geometry is one block in the phone section of
         edit form promises "Listen"), and tint inline links/code to match the
         muted sub-line. --%>
         <div
-          :if={@user.headline}
+          :if={title_visible? and @user.headline}
           class="mt-1.5 text-slate-600 dark:text-slate-400 [&_p]:m-0 [&_p+p]:mt-1 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-brand-600 dark:[&_a]:text-brand-400 [&_a]:hover:text-brand-700 dark:[&_a]:hover:text-brand-300 [&_code]:rounded [&_code]:bg-black/10 [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em] dark:[&_code]:bg-white/10"
         >
-          {VutuvWeb.Markdown.render(@user.headline)}
+          {VutuvWeb.Markdown.render(@user.headline,
+            lie: VutuvWeb.LieVisibility.profile_mode(@user, @current_user)
+          )}
         </div>
         <p
-          :if={@work_info not in [nil, ""]}
+          :if={title_visible? and @work_info not in [nil, ""]}
           id="profile-headline"
           class="mt-1.5 text-sm text-slate-600 dark:text-slate-400"
         >
@@ -709,7 +723,7 @@ up. The rest of the geometry is one block in the phone section of
             href={~p"/#{@user}/work_experiences"}
             class="text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300"
           >
-            {VutuvWeb.WorkExperienceHTML.kind_label(group.kind)}
+            {VutuvWeb.WorkExperienceHTML.kind_heading(group.kind, @user)}
           </.link>
         </h3>
         <%!-- The published Zeugnisse, keyed by the CV entry each documents, so
@@ -720,6 +734,7 @@ up. The rest of the geometry is one block in the phone section of
           :for={block <- group.blocks}
           block={block}
           user={@user}
+          lie_mode={VutuvWeb.LieVisibility.profile_mode(@user, @current_user)}
           references={VutuvWeb.JobReferenceHTML.references_by_subject(@job_references)}
         />
 
@@ -764,7 +779,7 @@ up. The rest of the geometry is one block in the phone section of
             href={~p"/#{@user}/educations"}
             class="text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300"
           >
-            {VutuvWeb.EducationHTML.kind_label(group.kind)}
+            {VutuvWeb.EducationHTML.kind_heading(group.kind, @user)}
           </.link>
         </h3>
         <div
@@ -786,6 +801,7 @@ up. The rest of the geometry is one block in the phone section of
               {edu.degree || edu.school}
             </.link>
             <p :if={edu.degree} class="text-sm text-slate-600 dark:text-slate-400">{edu.school}</p>
+            <p :if={edu.faculty} class="text-sm text-slate-600 dark:text-slate-400">{edu.faculty}</p>
             <p :if={edu.field_of_study} class="text-sm text-slate-600 dark:text-slate-400">
               {edu.field_of_study}
             </p>
@@ -829,7 +845,7 @@ up. The rest of the geometry is one block in the phone section of
           class="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-sm ring-1 ring-slate-200 transition-colors hover:ring-brand-300 dark:bg-slate-800/60 dark:ring-slate-700 dark:hover:ring-brand-400"
         >
           <span class="font-medium text-slate-900 dark:text-white">
-            {VutuvWeb.LanguageHTML.language_name(language.language_code)}
+            {VutuvWeb.LanguageHTML.language_name(language)}
           </span>
           <VutuvWeb.LanguageHTML.proficiency_pill
             proficiency={language.proficiency}
@@ -843,6 +859,59 @@ up. The rest of the geometry is one block in the phone section of
         manage_href={~p"/settings/languages"}
         total={@totals.languages}
         preview={VutuvWeb.UserProfileLive.preview_limit(:languages)}
+        owner={@as_owner?}
+      />
+    </.card>
+
+    <%!-- Phase 4e: member-defined sections (Interests, Extracurriculars, …),
+    each rendered in the member's chosen order like the built-in cards. --%>
+    <.card
+      :for={section <- @custom_sections}
+      :if={section.entries != [] or @as_owner?}
+      id={"profile-custom-section-#{section.id}"}
+    >
+      <.section_header title={section.title} />
+
+      <.empty_add
+        :if={@as_owner? and section.entries == []}
+        href={~p"/settings/custom_sections/#{section.id}/entries/new"}
+      >
+        {gettext("Add an entry")}
+      </.empty_add>
+
+      <ul :if={section.entries != []} class="divide-y divide-slate-100 dark:divide-slate-800">
+        <li :for={entry <- section.entries} class="py-3 first:pt-0 last:pb-0">
+          <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span class="font-semibold text-slate-900 dark:text-white">{entry.title}</span>
+            <span :if={entry.organization} class="text-sm text-slate-600 dark:text-slate-400">
+              {entry.organization}
+            </span>
+            <span
+              :if={entry.start_year || entry.end_year}
+              class="text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400"
+            >
+              {VutuvWeb.WorkExperienceHTML.format_duration(
+                entry.start_month,
+                entry.start_year,
+                entry.end_month,
+                entry.end_year
+              )}
+            </span>
+          </div>
+          <.markdown_prose
+            :if={entry.description}
+            text={entry.description}
+            lie_mode={VutuvWeb.LieVisibility.profile_mode(@user, @current_user)}
+            class="mt-1 text-sm text-slate-600 dark:text-slate-400"
+          />
+        </li>
+      </ul>
+
+      <.manage_footer
+        href={~p"/settings/custom_sections/#{section.id}"}
+        manage_href={~p"/settings/custom_sections/#{section.id}/edit"}
+        total={length(section.entries)}
+        preview={length(section.entries)}
         owner={@as_owner?}
       />
     </.card>
@@ -956,7 +1025,7 @@ up. The rest of the geometry is one block in the phone section of
       />
     </.card>
 
-    <%!-- Certificates & licenses (issue #859): credentials with an issuer and,
+    <%!-- Certificates & Licenses (issue #859): credentials with an issuer and,
     unlike a degree, an optional expiry. An All / Certificates / Licenses tabber
     appears only when the member holds both kinds. Expired credentials sit
     folded under "Previously held" (data-keep-open keeps a reader's choice
@@ -965,7 +1034,7 @@ up. The rest of the geometry is one block in the phone section of
       :if={@qualifications != [] or @former_qualifications != [] or @as_owner?}
       id="profile-qualifications"
     >
-      <.section_header title={gettext("Certificates & licenses")} />
+      <.section_header title={gettext("Certificates & Licenses")} />
 
       <.empty_add
         :if={@as_owner? and @qualifications == [] and @former_qualifications == []}
@@ -1177,14 +1246,14 @@ up. The rest of the geometry is one block in the phone section of
       id="profile"
       feed_href={@posts_total > 0 && VutuvWeb.Feeds.user_feed_path(@user)}
       account_offer={@current_user == nil}
-      name={full_name(@user)}
+      name={display_name}
       class="order-3 md:order-none"
     >
       <:fediverse :if={@fediverse}>
         <%= if @fediverse.moved_to do %>
           <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
             {gettext("%{name} moved this Fediverse account. Follow the new address instead:",
-              name: full_name(@user)
+              name: display_name
             )}
           </p>
           <%!-- The sentence above asks the reader to follow an address, and the
@@ -1204,7 +1273,7 @@ up. The rest of the geometry is one block in the phone section of
           <.follow_us_from_elsewhere
             id="profile-fediverse"
             handle={@fediverse.handle}
-            name={full_name(@user)}
+            name={display_name}
             action={~p"/#{@user}/fediverse/follow"}
           />
         <% end %>
@@ -1301,7 +1370,7 @@ up. The rest of the geometry is one block in the phone section of
     the rail previews, else the owner's "Manage". The whole row drops to nothing
     for a visitor who already sees everything. --%>
     <.card
-      :if={@emails != [] or @totals.numbers > 0 or @as_owner?}
+      :if={@emails != [] or @phones != [] or @as_owner?}
       id="profile-contact"
     >
       <.section_header title={gettext("Contact")} />
@@ -1313,7 +1382,7 @@ up. The rest of the geometry is one block in the phone section of
       heading carries the work/private split, so rows show no per-row type
       label. E-mails first, then phones. A single bucket renders bare, with no
       heading (the common case, since e-mails default to the work bucket). --%>
-      <% groups = contact_groups(@emails, @user.phone_numbers) %>
+      <% groups = contact_groups(@emails, @phones) %>
       <% grouped? = length(groups) > 1 %>
       <div :if={groups != []} class="space-y-4">
         <div
@@ -1328,10 +1397,10 @@ up. The rest of the geometry is one block in the phone section of
           </h3>
           <ul class="-my-1 text-sm">
             <%!-- The owner is the only viewer who ever sees a private
-            (public?: false) address — a visitor's @emails is public-only — so
-            fade those rows and tag them with a lock: the owner reads every
-            address yet sees at a glance which are public and which only they
-            can see. --%>
+            (public?: false) address or phone number — a visitor's @emails and
+            @phones are public-only — so fade those rows and tag them with a
+            lock: the owner reads every contact yet sees at a glance which are
+            public and which only they can see. --%>
             <li :for={email <- group_emails}>
               <a
                 href={"mailto:#{email.value}"}
@@ -1354,14 +1423,18 @@ up. The rest of the geometry is one block in the phone section of
               </a>
             </li>
             <li :for={number <- group_phones}>
-              <%!-- Flag of the calling code's country (issue #892), shown only
-              when the displayed number keeps its international "+" prefix
-              (Vutuv.Phone.country_flag gates on national/2). The tooltip names
-              the calling code and its ISO region. --%>
+              <%!-- Flag of the calling code's country (issue #892). Every
+              valid number keeps the canonical international "+" prefix, so
+              Vutuv.Phone.country_flag annotates it in every viewer locale.
+              The tooltip names the calling code and its ISO region. --%>
               <% flag = Vutuv.Phone.country_flag(number.value, @locale) %>
               <a
                 href={"tel:" <> Vutuv.Phone.tel(number.value)}
-                class="group flex items-center gap-2.5 py-1.5 text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+                data-phone-visibility={if(number.public?, do: "public", else: "private")}
+                class={[
+                  "group flex items-center gap-2.5 py-1.5 text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300",
+                  not number.public? && "opacity-55 transition-opacity hover:opacity-100"
+                ]}
               >
                 <.detail_icon name="phone" class="h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-brand-600 dark:text-slate-500" />
                 <span
@@ -1372,19 +1445,28 @@ up. The rest of the geometry is one block in the phone section of
                   aria-label={gettext("+%{code} is the calling code of %{region}", code: elem(flag, 2), region: elem(flag, 1))}
                 >{elem(flag, 0)}</span>
                 <span class="font-medium">{Vutuv.Phone.national(number.value, @locale)}</span>
+                <span
+                  :if={not number.public?}
+                  class="shrink-0 text-slate-400 dark:text-slate-500"
+                  title={gettext("Only visible to you")}
+                  aria-label={gettext("Only visible to you")}
+                >
+                  <.detail_icon name="lock" class="h-3.5 w-3.5" />
+                </span>
               </a>
             </li>
           </ul>
         </div>
       </div>
-      <.empty_add :if={@as_owner? and @totals.numbers == 0} href={~p"/settings/phone_numbers/new"}>
+      <.empty_add :if={@as_owner? and @phones == []} href={~p"/settings/phone_numbers/new"}>
         {gettext("Add a phone number")}
       </.empty_add>
       <%!-- One folded footer for both channels ("Manage emails · Manage phone
       numbers"), each link shown only when the viewer can act on it. --%>
       <% show_email_manage = @as_owner? and @emails != [] %>
       <% phone_preview = VutuvWeb.UserProfileLive.preview_limit(:phone_numbers) %>
-      <% show_phone_link = @totals.numbers > phone_preview or (@as_owner? and @totals.numbers >= 1) %>
+      <% phone_count = length(@phones) %>
+      <% show_phone_link = phone_count > phone_preview or (@as_owner? and phone_count >= 1) %>
       <div
         :if={show_email_manage or show_phone_link}
         class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-slate-100 pt-3 text-sm font-medium dark:border-slate-800"
@@ -1399,11 +1481,11 @@ up. The rest of the geometry is one block in the phone section of
         <span :if={show_email_manage and show_phone_link} aria-hidden="true" class="text-slate-300 dark:text-slate-500">·</span>
         <.link
           :if={show_phone_link}
-          href={if @totals.numbers > phone_preview, do: ~p"/#{@user}/phone_numbers", else: ~p"/settings/phone_numbers"}
+          href={if phone_count > phone_preview, do: ~p"/#{@user}/phone_numbers", else: ~p"/settings/phone_numbers"}
           class="text-slate-500 transition hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400"
         >
-          <%= if @totals.numbers > phone_preview do %>
-            {gettext("View all phone numbers")} ({compact_count(@totals.numbers)})
+          <%= if phone_count > phone_preview do %>
+            {gettext("View all phone numbers")} ({compact_count(phone_count)})
           <% else %>
             {gettext("Manage phone numbers")}
           <% end %>
@@ -1585,7 +1667,7 @@ up. The rest of the geometry is one block in the phone section of
                 <span
                   :for={source <- entry.sources}
                   data-feed-network={source.provider}
-                  title={source.provider <> ": @" <> source.feed.handle}
+                  title={(source[:network] || source.provider) <> ": @" <> source.feed.handle}
                   class="flex h-4 w-4 items-center justify-center rounded-full bg-white ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
                 >
                   <.social_icon
@@ -1603,7 +1685,7 @@ up. The rest of the geometry is one block in the phone section of
                   target="_blank"
                   rel="noopener nofollow"
                   title={
-                    Enum.map_join(entry.sources, " · ", &(&1.provider <> ": @" <> &1.feed.handle))
+                    Enum.map_join(entry.sources, " · ", &((&1[:network] || &1.provider) <> ": @" <> &1.feed.handle))
                   }
                   class="truncate font-semibold text-slate-900 hover:text-brand-700 dark:hover:text-brand-300 dark:text-white"
                 >
@@ -1787,7 +1869,11 @@ up. The rest of the geometry is one block in the phone section of
     card needs no owner guard. Shares the rail's order-2 utility footer with
     the formats card below. --%>
     <div class="order-2 md:order-none">
-      <.cv_card user={@user} page={@cv_page} id="profile-cv-card" />
+      <%!-- The CV thumbnail carries the member's name in its document title
+      and header, so a member who hid their title from logged-out visitors does
+      not leak it through the card either. The CV builder itself keeps its own
+      include/exclude controls. --%>
+      <.cv_card :if={title_visible?} user={@user} page={@cv_page} id="profile-cv-card" />
     </div>
 
     <%!-- This profile in agent-/machine-readable formats (VutuvWeb.AgentDocs):
@@ -1809,13 +1895,13 @@ up. The rest of the geometry is one block in the phone section of
   </aside>
 </div>
 
-<JsonLd.script data={JsonLd.breadcrumbs(@user)} />
+<JsonLd.script :if={title_visible?} data={JsonLd.breadcrumbs(@user)} />
 <%!-- Markup mirrors the page (schema.org accuracy rule): a noindexed
 member's profile carries no Person entity, and `alumniOf` is fed the entries the
 Ausbildung card really shows rather than the whole preload — the preview caps
 each CV category now, so @education holds every row. --%>
 <JsonLd.script
-  :if={not @user.noindex?}
+  :if={title_visible? and not @user.noindex?}
   data={
     JsonLd.person(@user, @header_job, @user_tags, @user.social_media_accounts, %{
       followers: @follower_count,
@@ -1824,7 +1910,8 @@ each CV category now, so @education holds every row. --%>
       languages: @languages,
       qualifications: @qualifications,
       addresses: if(address_card?(@user.addresses), do: @user.addresses, else: []),
-      urls: @user.urls
+      urls: @user.urls,
+      viewer: @current_user
     })
   }
 />

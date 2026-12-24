@@ -92,7 +92,7 @@ defmodule VutuvWeb.OgImageController do
       servers: analytics.network.server_count,
       interactions: analytics.totals.all,
       nodes: analytics.network.visible_nodes,
-      footer: VutuvWeb.Endpoint.host()
+      footer: VutuvWeb.PublicHost.host()
     }
   end
 
@@ -105,6 +105,11 @@ defmodule VutuvWeb.OgImageController do
       with %Post{} = post <- Posts.get_post(id),
            %User{} = author <- Posts.author(post),
            true <- Moderation.profile_visible_to?(author, nil),
+           # A member who hid their title from logged-out visitors has no
+           # public name/headline to draw on the card, so the card is withheld
+           # exactly like a frozen profile's; the page's og:image falls back to
+           # the post's own pictures or the brand card.
+           true <- User.profile_title_visible?(author, nil),
            true <- Posts.visible_to?(post, nil) do
         in_locale(author, fn -> render.(post_data(post, author)) end)
       end
@@ -114,7 +119,13 @@ defmodule VutuvWeb.OgImageController do
 
   defp public_member(slug) do
     with %User{} = user <- Repo.get_by(User, username: slug),
-         true <- Moderation.profile_visible_to?(user, nil) do
+         true <- Moderation.profile_visible_to?(user, nil),
+         # The generated card is drawn from the anonymous public view; a member
+         # who hid their title from logged-out visitors has no public name or
+         # headline for it, so the direct URL withholds it like any other
+         # unavailable subject (VutuvWeb.OpenGraph already falls back to the
+         # brand card on their pages).
+         true <- User.profile_title_visible?(user, nil) do
       user
     end
   end
@@ -166,7 +177,7 @@ defmodule VutuvWeb.OgImageController do
 
   # The profile's address as a reader would type it: host and handle, no
   # scheme — `www.` included when the installation serves under it.
-  defp address(%User{username: username}), do: "#{VutuvWeb.Endpoint.host()}/#{username}"
+  defp address(%User{username: username}), do: "#{VutuvWeb.PublicHost.host()}/#{username}"
 
   # The member's locale for the card's words, falling back to the request's
   # for a locale this installation does not serve.

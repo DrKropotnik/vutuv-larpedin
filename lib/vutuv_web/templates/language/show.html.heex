@@ -1,10 +1,10 @@
 <.page_header
-  title={language_name(@language.language_code)}
+  title={language_name(@language)}
   crumbs={[
     gettext("Users"),
     {full_name(@user), ~p"/#{@user}"},
     {gettext("Languages"), ~p"/#{@user}/languages"},
-    language_name(@language.language_code)
+    language_name(@language)
   ]}
 />
 
@@ -17,7 +17,7 @@
   />
 
   <h2 class="card__label"><%= gettext("Language") %></h2>
-  <p><%= language_name(@language.language_code) %></p>
+  <p><%= language_name(@language) %></p>
 
   <h2 class="card__label"><%= gettext("Proficiency") %></h2>
   <p><%= proficiency_label(@language.proficiency) %></p>

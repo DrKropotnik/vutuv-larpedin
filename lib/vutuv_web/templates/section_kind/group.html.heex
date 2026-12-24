@@ -1,0 +1,68 @@
+<section class="card_section space-y-4">
+  <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{@title}</h2>
+
+  <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+    <li :for={kind <- @kinds} class="flex flex-wrap items-center gap-2 py-2.5">
+      <form action={~p"/settings/section_kinds/#{kind.id}"} method="post" class="flex items-center gap-2">
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <input type="hidden" name="_method" value="patch" />
+        <input
+          type="text"
+          name="label"
+          value={kind.label || ""}
+          placeholder={@default_label.(kind.slug)}
+          aria-label={gettext("Category name")}
+          class={["rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900", kind.hidden && "opacity-60"]}
+        />
+        <button type="submit" class="text-sm font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-300">
+          {gettext("Rename")}
+        </button>
+      </form>
+
+      <span :if={kind.hidden} class="text-xs font-medium uppercase tracking-wide text-slate-500">
+        {gettext("Hidden")}
+      </span>
+      <span :if={kind.built_in} class="text-xs text-slate-500">{gettext("Built-in")}</span>
+
+      <div class="ml-auto flex items-center gap-2 text-sm">
+        <form :for={direction <- ["up", "down"]} action={~p"/settings/section_kinds/#{kind.id}/move"} method="post">
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <input type="hidden" name="direction" value={direction} />
+          <button type="submit" class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label={if direction == "up", do: gettext("Move up"), else: gettext("Move down")}>
+            {if direction == "up", do: "↑", else: "↓"}
+          </button>
+        </form>
+
+        <form action={~p"/settings/section_kinds/#{kind.id}/toggle"} method="post">
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <button type="submit" class="font-semibold text-slate-600 hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-300">
+            {if kind.hidden, do: gettext("Show"), else: gettext("Hide")}
+          </button>
+        </form>
+
+        <form :if={!kind.built_in} action={~p"/settings/section_kinds/#{kind.id}"} method="post">
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <input type="hidden" name="_method" value="delete" />
+          <button type="submit" class="font-semibold text-red-600 hover:text-red-700 dark:text-red-400">
+            {gettext("Delete")}
+          </button>
+        </form>
+      </div>
+    </li>
+  </ul>
+
+  <form action={~p"/settings/section_kinds"} method="post" class="flex flex-wrap items-center gap-2">
+    <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+    <input type="hidden" name="scope" value={@scope} />
+    <input
+      type="text"
+      name="label"
+      placeholder={gettext("New category, e.g. Hobbies")}
+      aria-label={gettext("New category")}
+      class="rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+    />
+    <button type="submit" class="rounded-lg bg-brand-600 px-3 py-1 text-sm font-semibold text-white hover:bg-brand-700">
+      {gettext("Add category")}
+    </button>
+  </form>
+</section>

@@ -1,7 +1,7 @@
 <.form_page
   user={@user}
   active={:qualifications}
-  section={{gettext("Certificates & licenses"), ~p"/settings/qualifications"}}
+  section={{gettext("Certificates & Licenses"), ~p"/settings/qualifications"}}
   title={gettext("Add certificate or license")}
 >
   <%= render "form_content.html", backlink: ~p"/settings/qualifications", changeset: @changeset, action: ~p"/settings/qualifications", followers: @followers %>
