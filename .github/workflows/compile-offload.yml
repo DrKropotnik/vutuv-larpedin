@@ -51,13 +51,22 @@ jobs:
       # `_build/dev` and `deps`, and the start script (`nix run .`) finds a
       # fresh manifest and skips compilation entirely.
       #   gh run download <run-id> -n dev-build -D /tmp/dev-build
+      #   tar -xf /tmp/dev-build/dev-build.tar    (from the repo root)
       # Only build artifacts travel; config, secrets and the repo stay put.
+      #
+      # The tar is deliberate: actions/cache and actions/upload-artifact both
+      # glob their paths, and the glob skips hidden directories — the compile
+      # manifests live in `_build/dev/lib/*/.mix/`, so a plain directory
+      # upload shipped every beam but dropped every manifest (2026-12-25:
+      # 985 beams arrived, zero compile.elixir files). tar keeps the
+      # dot-directories whole.
+      - name: Package dev build
+        run: tar -cf dev-build.tar _build/dev deps
+
       - name: Upload dev build artifact
         uses: actions/upload-artifact@v4
         with:
           name: dev-build
-          path: |
-            _build/dev
-            deps
+          path: dev-build.tar
           retention-days: 14
           if-no-files-found: error
