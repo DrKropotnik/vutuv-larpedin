@@ -44,3 +44,20 @@ jobs:
 
       - name: Compile
         run: mix compile
+
+      # The compiled dev build as a downloadable artifact — the plan's "pull
+      # the beams back from Actions" idea. The 2 GiB dev box cannot compile
+      # this tree, but it can RUN it: extract the artifact over the repo's
+      # `_build/dev` and `deps`, and the start script (`nix run .`) finds a
+      # fresh manifest and skips compilation entirely.
+      #   gh run download <run-id> -n dev-build -D /tmp/dev-build
+      # Only build artifacts travel; config, secrets and the repo stay put.
+      - name: Upload dev build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-build
+          path: |
+            _build/dev
+            deps
+          retention-days: 14
+          if-no-files-found: error
