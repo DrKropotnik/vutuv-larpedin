@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install poppler-utils and ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils ffmpeg gnupg
 
       - name: Install typst
         run: |
@@ -92,6 +92,12 @@ jobs:
             test/vutuv_web/controllers/settings_translations_test.exs \
             test/vutuv_web/controllers/settings_hub_test.exs \
             test/vutuv/settings_test.exs \
+            test/vutuv/outbound/crypto_test.exs \
+            test/vutuv/outbound/wkd_test.exs \
+            test/vutuv/outbound/encrypt_test.exs \
+            test/vutuv/outbound/encrypt_wire_test.exs \
+            test/vutuv/mailer/smtp_test.exs \
+            test/vutuv_web/controllers/admin/settings_controller_test.exs \
             test/vutuv/prefs_test.exs \
             test/vutuv_web/controllers/user_controller_test.exs \
             test/vutuv_web/live/user_profile_live_test.exs

@@ -165,6 +165,13 @@ defmodule Vutuv.MixProject do
       # Email
       {:swoosh, "~> 1.17"},
       {:gen_smtp, "~> 1.0"},
+      # OpenPGP message format (RFC 4880): parses the WKD keys `Vutuv.Outbound.Wkd`
+      # fetches, serialises packets, and decrypts in the tests. The encryption
+      # direction (RSA PKESK + AES SEIPD + MDC) is hand-rolled on :crypto in
+      # `Vutuv.Outbound.Crypto`, because open_pgp only encrypts to ElGamal keys
+      # while the keys real mail addresses carry are RSA (and ECDH, which stays
+      # fail-open for now).
+      {:open_pgp, "~> 0.6"},
 
       # HTTP client
       {:req, "~> 0.5"},

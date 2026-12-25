@@ -1118,6 +1118,13 @@ config :vutuv,
 # of which need an HTTP API client. Disabling it avoids pulling in hackney.
 config :swoosh, :api_client, false
 
+# Outbound mail encryption (the `wkd_email_encryption` installation flag): the
+# public keyserver backing the Web Key Directory domain lookups. It receives
+# the recipient address of every message the recipient's own directory cannot
+# answer — set it to nil or false to keep lookups strictly domain-local. See
+# Vutuv.Outbound.Wkd.
+config :vutuv, Vutuv.Outbound.Wkd, public_keyserver: "https://keys.openpgp.org"
+
 # Configure esbuild (the version is required)
 #
 # TWO bundles, deliberately. The Milkdown/ProseMirror editor stack is 435 kB of

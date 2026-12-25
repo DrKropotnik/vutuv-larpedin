@@ -76,6 +76,10 @@ config :vutuv, :markdown_cache, false
 # reads the table from the calling (sandbox-owning) process, so a test that
 # inserts an entry sees it act immediately.
 config :vutuv, :screenshot_blocklist_cache, false
+# The WKD key cache would share one test's stubbed directory answers with the
+# next, so it is off here; Vutuv.Outbound.Wkd works without it (every lookup
+# re-fetches), and the cache's own test starts an isolated instance.
+config :vutuv, :wkd_key_cache, false
 config :vutuv, :send_unread_message_emails, false
 
 # The digest sweeper would run from a process that does not own the SQL Sandbox

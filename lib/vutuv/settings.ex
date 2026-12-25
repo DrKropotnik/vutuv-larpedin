@@ -26,7 +26,15 @@ defmodule Vutuv.Settings do
       content (phase 9). Off by default: the service would read profile text
       and send it to a third party. Members' own consent pref
       (`:profile_translation_online?`) must agree on top of this flag, and
-      suggestions stay drafts the member accepts.
+      suggestions stay drafts the member accepts;
+    * `wkd_email_encryption` — outbound mail is encrypted to the OpenPGP
+      keys recipients publish in their domain's Web Key Directory (see
+      `Vutuv.Outbound.Encrypt`). Ships on (user decision 2026-12-25): every
+      send looks its recipients' domains up over HTTPS (and, when the public
+      keyserver fallback is configured, asks a third party before falling
+      back), and the wire carries PGP/MIME ciphertext for recipients that
+      publish RSA keys — everyone else, and every lookup failure, keeps the
+      message plaintext.
 
   Reads go straight to the table: the gate runs once per request, not per
   rendered card, and one indexed lookup is cheaper than a second cache to keep
@@ -37,13 +45,14 @@ defmodule Vutuv.Settings do
   alias Vutuv.Repo
   alias Vutuv.Settings.InstallationSetting
 
-  @keys ~w(registration_requires_approval profiles_private directory_private mirroring_enabled online_profile_translation)
+  @keys ~w(registration_requires_approval profiles_private directory_private mirroring_enabled online_profile_translation wkd_email_encryption)
   @defaults %{
     "registration_requires_approval" => false,
     "profiles_private" => false,
     "directory_private" => false,
     "mirroring_enabled" => true,
-    "online_profile_translation" => false
+    "online_profile_translation" => false,
+    "wkd_email_encryption" => true
   }
 
   @doc "Every flag key, in the order the admin page shows them."
@@ -90,6 +99,16 @@ defmodule Vutuv.Settings do
   accepts — never auto-published.
   """
   def online_profile_translation?, do: get("online_profile_translation")
+
+  @doc """
+  Whether outbound mail is encrypted to recipients' Web Key Directory keys
+  (see `Vutuv.Outbound.Encrypt`). Ships on: every send looks the recipients'
+  domains up over HTTPS — and asks the configured public keyserver about
+  addresses its own directory cannot answer — and the wire carries PGP/MIME
+  ciphertext for recipients publishing RSA keys; everyone else keeps the
+  plaintext message.
+  """
+  def wkd_email_encryption?, do: get("wkd_email_encryption")
 
   @doc "The current value of `key` as a boolean."
   def get(key) when key in @keys do

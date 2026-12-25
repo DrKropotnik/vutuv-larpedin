@@ -153,6 +153,33 @@ instead of "absent". Saving takes effect on the next request. --%>
       </div>
 
       <div>
+        <label
+          for="settings-wkd_email_encryption"
+          class="block text-sm font-medium text-slate-900 dark:text-white"
+        >
+          {gettext("Encrypt outbound mail to Web Key Directory keys")}
+        </label>
+        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+          {gettext(
+            "Every outgoing message looks its recipients up in their domain's OpenPGP Web Key Directory and, when all of them publish RSA keys, goes out PGP/MIME encrypted. The lookups contact the recipients' domains over HTTPS and — while the public keyserver fallback is configured — a third party; mail to anyone without a key stays plaintext."
+          )}
+        </p>
+        <div class="mt-1.5">
+          <span class="inline-flex">
+            <input type="hidden" name="settings[wkd_email_encryption]" value="false" />
+            <input
+              type="checkbox"
+              id="settings-wkd_email_encryption"
+              name="settings[wkd_email_encryption]"
+              value="true"
+              checked={@settings["wkd_email_encryption"]}
+              class={checkbox_class()}
+            />
+          </span>
+        </div>
+      </div>
+
+      <div>
         <.button type="submit" id="save-settings">{gettext("Save settings")}</.button>
       </div>
     </.form>

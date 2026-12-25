@@ -1,0 +1,189 @@
+defmodule Vutuv.Outbound.EncryptWireTest do
+  @moduledoc """
+  The seam's place on the wire: deliver through `Vutuv.Mailer.SMTP` to the
+  throwaway SMTP sink (`Vutuv.SMTPSink`) and read what actually goes out —
+  PGP/MIME ciphertext when every recipient publishes a WKD key, the rendered
+  original otherwise. The admin-only `/sent_emails` copy is taken by the
+  Emailer before delivery, so it always sees the original; that is the point
+  of hooking at the wire level, and these transcripts are the evidence.
+
+  Not async: the directory stub and the resolver stub are application
+  environment.
+  """
+  use Vutuv.DataCase, async: false
+
+  alias Vutuv.Mailer.SMTP
+  alias Vutuv.Notifications.Emailer
+  alias Vutuv.Outbound.Wkd
+  alias Vutuv.Settings
+  alias Vutuv.SMTPSink
+
+  @inner_body "the body that must not travel in the clear"
+
+  setup do
+    prev_resolver = Application.get_env(:vutuv, :ssrf_resolver)
+    prev_wkd = Application.get_env(:vutuv, Wkd)
+
+    # The lookup vetting resolves every directory host; pin them to a public
+    # address so no test depends on real DNS.
+    Application.put_env(:vutuv, :ssrf_resolver, fn _host, _family ->
+      {:ok, [{93, 184, 216, 34}]}
+    end)
+
+    on_exit(fn ->
+      if prev_resolver,
+        do: Application.put_env(:vutuv, :ssrf_resolver, prev_resolver),
+        else: Application.delete_env(:vutuv, :ssrf_resolver)
+
+      if prev_wkd,
+        do: Application.put_env(:vutuv, Wkd, prev_wkd),
+        else: Application.delete_env(:vutuv, Wkd)
+    end)
+
+    :ok
+  end
+
+  defp public_key_binary do
+    [entry | _] =
+      File.read!(Path.expand("../../support/fixtures/wkd/recipient-public.asc", __DIR__))
+      |> OpenPGP.Radix64.decode()
+
+    entry.data
+  end
+
+  defp stub_directory(responder) do
+    Application.put_env(:vutuv, Wkd,
+      public_keyserver: "https://keys.openpgp.org",
+      req_options: [plug: responder]
+    )
+  end
+
+  defp deliver(email) do
+    {:ok, _sink, port} = SMTPSink.start_link(self())
+
+    config = [
+      relay: "127.0.0.1",
+      port: port,
+      tls: :never,
+      auth: :never,
+      no_mx_lookups: true,
+      retries: 0
+    ]
+
+    assert {:ok, _receipt} = SMTP.deliver(email, config)
+    assert_receive {:smtp_session, session}, 5_000
+
+    {session, config, email}
+  end
+
+  defp encrypted_email do
+    Emailer.base_email()
+    |> Swoosh.Email.to({"Recipient", "wkd-test@example.org"})
+    |> Swoosh.Email.subject("On the wire, encrypted")
+    |> Swoosh.Email.text_body(@inner_body)
+  end
+
+  # The armored message out of a rendered message, decrypted back to its
+  # literal-data payload.
+  defp decrypted_inner_body(wire_body) do
+    ["-----BEGIN PGP MESSAGE-----", rest] =
+      String.split(wire_body, "-----BEGIN PGP MESSAGE-----", parts: 2)
+
+    [armored, _tail] = String.split(rest, "-----END PGP MESSAGE-----", parts: 2)
+    armored = "-----BEGIN PGP MESSAGE-----" <> armored <> "-----END PGP MESSAGE-----"
+
+    [entry] = OpenPGP.Radix64.decode(armored)
+    [pkesk, seipd | _] = entry.data |> OpenPGP.list_packets() |> OpenPGP.cast_packets()
+
+    [secret_entry | _] =
+      File.read!(Path.expand("../../support/fixtures/wkd/recipient-secret.asc", __DIR__))
+      |> OpenPGP.Radix64.decode()
+
+    sk =
+      secret_entry.data
+      |> OpenPGP.list_packets()
+      |> OpenPGP.cast_packets()
+      |> Enum.find(&match?(%OpenPGP.SecretKeyPacket{}, &1))
+      |> OpenPGP.SecretKeyPacket.decrypt("")
+
+    pkesk_decrypted = OpenPGP.PublicKeyEncryptedSessionKeyPacket.decrypt(pkesk, sk)
+
+    plaintext =
+      OpenPGP.IntegrityProtectedDataPacket.decrypt(seipd, pkesk_decrypted, use_mdc: true)
+      |> Map.fetch!(:plaintext)
+
+    assert <<0xCB, _len, 0x62, 0::8, _date::32, data::binary>> = plaintext
+    data
+  end
+
+  # The body Swoosh rendered for the message, i.e. everything after the
+  # header/body blank line — what the encryption must have wrapped.
+  defp rendered_inner_body(email, config) do
+    [_headers, body] =
+      email |> Swoosh.Adapters.SMTP.Helpers.body(config) |> String.split("\r\n\r\n", parts: 2)
+
+    body
+  end
+
+  test "the wire carries PGP/MIME ciphertext when every recipient publishes a key" do
+    Settings.put("wkd_email_encryption", true)
+    stub_directory(fn conn -> Plug.Conn.send_resp(conn, 200, public_key_binary()) end)
+
+    {session, config, email} = deliver(encrypted_email())
+
+    # The envelope is untouched — encryption changes the message, not the
+    # SMTP conversation.
+    assert session.mail_from == "<bounces@vutuv.de>"
+    assert session.rcpt_to == ["<wkd-test@example.org>"]
+
+    # The addressing headers survive the wrapper…
+    assert session.body =~ ~r/^From: .*no-reply@vutuv\.de/mi
+    assert session.body =~ ~r/^To: .*wkd-test@example\.org/mi
+    assert session.body =~ ~r/^Subject: On the wire, encrypted/mi
+
+    # …the message is RFC 3156 multipart/encrypted…
+    assert session.body =~
+             ~s(Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="--_vutuv-encrypted-)
+
+    assert session.body =~ "Content-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n"
+    assert session.body =~ "-----BEGIN PGP MESSAGE-----"
+
+    # …and the clear-text body is gone from the wire.
+    refute session.body =~ @inner_body
+
+    # The ciphertext wraps exactly the body Swoosh rendered — decryptable.
+    assert decrypted_inner_body(session.body) == rendered_inner_body(email, config)
+  end
+
+  test "the wire carries the rendered original when a recipient publishes no key" do
+    Settings.put("wkd_email_encryption", true)
+    stub_directory(fn conn -> Plug.Conn.send_resp(conn, 404, "") end)
+
+    {session, _config, _email} = deliver(encrypted_email())
+
+    refute session.body =~ "multipart/encrypted"
+    assert session.body =~ @inner_body
+    assert session.body =~ ~r/^Content-Type: text\/plain/mi
+  end
+
+  test "the flag off: no lookup at all, the rendered original on the wire" do
+    Settings.put("wkd_email_encryption", false)
+    test_pid = self()
+
+    Application.put_env(:vutuv, Wkd,
+      public_keyserver: nil,
+      req_options: [
+        plug: fn conn ->
+          send(test_pid, :directory_was_called)
+          Plug.Conn.send_resp(conn, 404, "")
+        end
+      ]
+    )
+
+    {session, _config, _email} = deliver(encrypted_email())
+
+    assert session.body =~ @inner_body
+    refute session.body =~ "multipart/encrypted"
+    refute_receive :directory_was_called, 200
+  end
+end

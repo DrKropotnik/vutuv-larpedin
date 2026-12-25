@@ -6,20 +6,23 @@ defmodule Vutuv.SettingsTest do
   alias Vutuv.Settings
   alias Vutuv.Settings.InstallationSetting
 
-  test "every flag ships off, with no row in the table" do
+  test "missing rows are the shipped defaults, with no row in the table" do
     assert Repo.aggregate(InstallationSetting, :count, :id) == 0
 
     assert Settings.registration_requires_approval?() == false
     assert Settings.profiles_private?() == false
     assert Settings.directory_private?() == false
     assert Settings.online_profile_translation?() == false
+    # WKD mail encryption ships on (user decision 2026-12-25), like mirroring.
+    assert Settings.wkd_email_encryption?() == true
 
     assert Settings.all() == %{
              "registration_requires_approval" => false,
              "profiles_private" => false,
              "directory_private" => false,
              "mirroring_enabled" => true,
-             "online_profile_translation" => false
+             "online_profile_translation" => false,
+             "wkd_email_encryption" => true
            }
   end
 
@@ -29,7 +32,8 @@ defmodule Vutuv.SettingsTest do
              "profiles_private",
              "directory_private",
              "mirroring_enabled",
-             "online_profile_translation"
+             "online_profile_translation",
+             "wkd_email_encryption"
            ]
 
     assert Settings.default("registration_requires_approval") == false
@@ -37,6 +41,7 @@ defmodule Vutuv.SettingsTest do
     assert Settings.default("directory_private") == false
     assert Settings.default("mirroring_enabled") == true
     assert Settings.default("online_profile_translation") == false
+    assert Settings.default("wkd_email_encryption") == true
   end
 
   # A private installation pins its defaults through application env so the

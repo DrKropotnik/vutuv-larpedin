@@ -14,8 +14,13 @@ defmodule Vutuv.Mailer.SMTP do
   So this adapter owns the one call upstream makes and takes the envelope
   sender from `email.private[:envelope_sender]`, which
   `Vutuv.Notifications.Emailer.deliver/1` stamps on every outbound message.
-  Everything else — message rendering, DKIM signing, the gen_smtp config
-  transformations — is upstream's, unchanged.
+  Message rendering, DKIM signing and the gen_smtp config transformations
+  are upstream's, unchanged — with one addition at the wire level: when the
+  `wkd_email_encryption` installation flag is on and every recipient
+  publishes an RSA key, `Vutuv.Outbound.Encrypt` replaces the rendered
+  message with its PGP/MIME encrypted form before it goes out. Everything
+  else — and the admin-only `/sent_emails` dev mailbox, which captures its
+  copy in the Emailer before delivery — keeps the rendered original.
 
   Only production uses it (`config/runtime.exs`); dev previews mail locally and
   the test env uses the Swoosh test adapter, so `Vutuv.Mailer.SMTPTest` drives
@@ -30,12 +35,27 @@ defmodule Vutuv.Mailer.SMTP do
 
   @impl Swoosh.Adapter
   def deliver(%Swoosh.Email{} = email, config) do
-    envelope = {envelope_sender(email), recipients(email), Helpers.body(email, config)}
+    body =
+      email
+      |> Helpers.body(config)
+      |> maybe_encrypt_for_wkd(email)
+
+    envelope = {envelope_sender(email), recipients(email), body}
 
     case :gen_smtp_client.send_blocking(envelope, Upstream.gen_smtp_config(config)) do
       receipt when is_binary(receipt) -> {:ok, receipt}
       {:error, type, message} -> {:error, {type, message}}
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # The WKD encryption seam (see Vutuv.Outbound.Encrypt): the rendered
+  # message goes out as-is unless the flag is on, every recipient publishes
+  # an RSA key, and the encryption succeeds — fail-open by design.
+  defp maybe_encrypt_for_wkd(body, email) do
+    case Vutuv.Outbound.Encrypt.maybe_encrypt(email, body) do
+      {:encrypted, mime} -> mime
+      :plaintext -> body
     end
   end
 
