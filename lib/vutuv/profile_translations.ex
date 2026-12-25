@@ -155,37 +155,38 @@ defmodule Vutuv.ProfileTranslations do
     Enum.map(sections, fn section ->
       section = overlay_fields(section, "custom_section", section.id, translations)
 
-      if Ecto.assoc_loaded?(section, :entries) do
-        Map.put(
-          section,
-          :entries,
-          overlay_rows(Map.fetch!(section, :entries), "custom_section_entry", translations)
-        )
-      else
-        section
+      # An un-preloaded association reads as `%Ecto.Association.NotLoaded{}`
+      # (the codebase's standing idiom), so the value's shape — never a key
+      # check — decides whether there is anything to overlay.
+      case Map.get(section, :entries) do
+        entries when is_list(entries) ->
+          Map.put(section, :entries, overlay_rows(entries, "custom_section_entry", translations))
+
+        _not_loaded ->
+          section
       end
     end)
   end
 
   defp overlay_assocs(user, translations) do
     Enum.reduce(@assocs, user, fn {kind, assoc}, acc ->
-      if Ecto.assoc_loaded?(acc, assoc) do
-        Map.put(acc, assoc, overlay_rows(Map.fetch!(acc, assoc), kind, translations))
-      else
-        acc
+      case Map.get(acc, assoc) do
+        rows when is_list(rows) ->
+          Map.put(acc, assoc, overlay_rows(rows, kind, translations))
+
+        _not_loaded ->
+          acc
       end
     end)
   end
 
   defp overlay_custom_sections(user, translations) do
-    if Ecto.assoc_loaded?(user, :custom_sections) do
-      Map.put(
-        user,
-        :custom_sections,
-        apply_sections_overlay(Map.fetch!(user, :custom_sections), translations)
-      )
-    else
-      user
+    case Map.get(user, :custom_sections) do
+      sections when is_list(sections) ->
+        Map.put(user, :custom_sections, apply_sections_overlay(sections, translations))
+
+      _not_loaded ->
+        user
     end
   end
 
