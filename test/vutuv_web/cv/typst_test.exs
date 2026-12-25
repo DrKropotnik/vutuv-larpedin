@@ -113,7 +113,10 @@ defmodule VutuvWeb.CV.TypstTest do
 
       assert source =~ "= R&D"
       assert source =~ ~S|Lead \[Platform\] \#1|
-      assert source =~ ~S|Fixed \*bugs\* \[fast\]|
+      # MarkdownBlocks flattens the description's inline markers before the
+      # block renderers see them — the LaTeX engine strips them the same way
+      # (issue #920), so the Typst list carries the plain words.
+      assert source =~ ~S|Fixed bugs \[fast\]|
       assert source =~ "Second paragraph"
       assert source =~ ~S|#link("mailto:erika@example.com")[erika\@example.com]|
 

@@ -165,7 +165,10 @@ defmodule VutuvWeb.CV.HtmlTest do
       Html.render(Map.put(cv("Text"), :site_theme, "larpedin"), style: :wikipedia)
 
     assert html =~ ~s(aria-label="LarpedIn")
-    assert html =~ ~s(<span class="wiki-wordmark">LarpedIn</span>)
+    # The themed lockup carries its own wordmark inside the logo SVG, so the
+    # text wordmark stays in the document for assistive tech only (the
+    # standalone vutuv mark is icon-only and keeps its visible wordmark).
+    assert html =~ ~s(<span class="wiki-wordmark sr-only">LarpedIn</span>)
     assert html =~ "The LinkedIn for Larpers"
     assert html =~ ~s(href="https://larp.edin.eepy.page")
     assert html =~ "This page was exported from LarpedIn"

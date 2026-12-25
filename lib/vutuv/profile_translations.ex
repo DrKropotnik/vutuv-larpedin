@@ -41,20 +41,25 @@ defmodule Vutuv.ProfileTranslations do
 
   # The element kinds and their translatable fields, in display order. The
   # field names are the schema fields the overlay writes
-  # (`String.to_existing_atom/1` below); a kind outside this map is not
-  # translatable at all, and neither is a field outside its kind's list.
-  @catalog %{
-    "user" => ~w(first_name last_name headline),
-    "work_experience" => ~w(title organization description),
-    "education" => ~w(school degree faculty field_of_study description),
-    "qualification" => ~w(name issuer),
-    "publication" => ~w(title authors publisher description),
-    "url" => ~w(description),
-    "social_media_account" => ~w(label),
-    "custom_section" => ~w(title),
-    "custom_section_entry" => ~w(title organization description),
-    "language" => ~w(custom_name)
-  }
+  # (`String.to_existing_atom/1` below); a kind outside this catalogue is not
+  # translatable at all, and neither is a field outside its kind's list. The
+  # ordered list is the source of truth — `kinds/0` reads its order, the map
+  # only answers lookups (a plain map's key order is an implementation
+  # detail, never the catalogue's).
+  @catalog_entries [
+    {"user", ~w(first_name last_name headline)},
+    {"work_experience", ~w(title organization description)},
+    {"education", ~w(school degree faculty field_of_study description)},
+    {"qualification", ~w(name issuer)},
+    {"publication", ~w(title authors publisher description)},
+    {"url", ~w(description)},
+    {"social_media_account", ~w(label)},
+    {"custom_section", ~w(title)},
+    {"custom_section_entry", ~w(title organization description)},
+    {"language", ~w(custom_name)}
+  ]
+
+  @catalog Map.new(@catalog_entries)
 
   # The kind → schema for the ownership check on write. `custom_section_entry`
   # has no user_id of its own — it is owned through its section — and the
@@ -93,7 +98,7 @@ defmodule Vutuv.ProfileTranslations do
   def catalog, do: @catalog
 
   @doc "The element kinds, in catalogue order."
-  def kinds, do: Map.keys(@catalog)
+  def kinds, do: Enum.map(@catalog_entries, &elem(&1, 0))
 
   @doc "The translatable fields of one kind; raises on an unknown kind."
   def fields(kind), do: Map.fetch!(@catalog, kind)

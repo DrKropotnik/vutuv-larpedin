@@ -15,6 +15,14 @@ defmodule VutuvWeb.SettingsTranslationsTest do
   defp login_with_work(conn) do
     {conn, user} = create_and_login_user(conn)
 
+    # The registration carries no last name; the fixture sets one so the
+    # identity group's translatable-field count (and the completeness total)
+    # is the same on every run.
+    user =
+      user
+      |> change(%{last_name: "Test"})
+      |> Repo.update!()
+
     work =
       insert(:work_experience,
         user: user,
@@ -70,16 +78,15 @@ defmodule VutuvWeb.SettingsTranslationsTest do
     assert translations[{"work_experience", work.id, "organization"}] == "ACME"
 
     # A blank field clears its row again — the element falls back to English.
-    conn =
-      conn
-      |> recycle()
-      |> put(~p"/settings/translations", %{
-        "translation" => %{
-          "subject_kind" => "work_experience",
-          "subject_id" => to_string(work.id),
-          "texts" => %{"title" => "", "organization" => "ACME"}
-        }
-      })
+    conn
+    |> recycle()
+    |> put(~p"/settings/translations", %{
+      "translation" => %{
+        "subject_kind" => "work_experience",
+        "subject_id" => to_string(work.id),
+        "texts" => %{"title" => "", "organization" => "ACME"}
+      }
+    })
 
     translations = ProfileTranslations.fetch(user.id, "fr")
     refute Map.has_key?(translations, {"work_experience", work.id, "title"})
