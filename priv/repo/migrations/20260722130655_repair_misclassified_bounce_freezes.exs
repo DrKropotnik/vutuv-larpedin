@@ -16,19 +16,19 @@ defmodule Vutuv.Repo.Migrations.RepairMisclassifiedBounceFreezes do
   #
   # Data-only, idempotent, N-1 safe (no schema change). It deliberately calls
   # the repair function shipped in this same release so the migration and the
-  # classifier can never disagree; on a fresh database it is a no-op — see
-  # `safe_repair/0` for the one way a fresh database can still trip over it.
+  # classifier can never disagree; on a fresh database it is skipped before
+  # it can fail — see `emails_match_current_schema?/0`.
   def up do
-    case safe_repair() do
-      {:ok, %{cleared: cleared, thawed: thawed}} ->
-        IO.puts(
-          "repair_misclassified_bounces: cleared #{cleared} addresses, thawed #{thawed} accounts"
-        )
+    if emails_match_current_schema?() do
+      %{cleared: cleared, thawed: thawed} = Vutuv.Deliverability.repair_misclassified_bounces()
 
-      :skipped ->
-        IO.puts(
-          "repair_misclassified_bounces: skipped, the emails table does not carry the schema this release reads yet; a freshly migrated database holds no undeliverable addresses to repair"
-        )
+      IO.puts(
+        "repair_misclassified_bounces: cleared #{cleared} addresses, thawed #{thawed} accounts"
+      )
+    else
+      IO.puts(
+        "repair_misclassified_bounces: skipped, the emails table does not carry the schema this release reads yet; a freshly migrated database holds no undeliverable addresses to repair"
+      )
     end
   end
 
@@ -40,21 +40,24 @@ defmodule Vutuv.Repo.Migrations.RepairMisclassifiedBounceFreezes do
   # add. A database migrated in order (production) ran this back in July,
   # against the schema of that release, and never runs it again. A freshly
   # created database runs the whole history in one pass, though, and at this
-  # timestamp the later columns do not exist yet — the query would reference
-  # a missing column (SQLSTATE 42703). Such a database holds no undeliverable
-  # addresses anyway (the application has written none), so skip the repair
-  # instead of crashing the migration.
-  #
-  # The SQLSTATE rides on `:pg_code`: Postgrex overwrites `:code` with the
-  # error's name atom (`:undefined_column`) and keeps the raw code here.
-  defp safe_repair do
-    {:ok, Vutuv.Deliverability.repair_misclassified_bounces()}
-  rescue
-    error in Postgrex.Error ->
-      if error.postgres[:pg_code] == "42703" do
-        :skipped
-      else
-        reraise(error, __STACKTRACE__)
-      end
+  # timestamp the later columns do not exist yet — the repair's SELECT would
+  # reference a missing column (SQLSTATE 42703), and a statement that fails
+  # inside the migration's transaction aborts it for every statement that
+  # follows (25P02), which catching the error in Elixir cannot undo. So the
+  # check comes first, as a read that cannot fail: when the table does not
+  # yet carry every field the repair selects, this is such a fresh database
+  # — it holds no undeliverable addresses anyway — and the repair is skipped
+  # before it can poison the transaction.
+  defp emails_match_current_schema? do
+    required = Enum.map(Vutuv.Accounts.Email.__schema__(:fields), &to_string/1)
+
+    present =
+      Vutuv.Repo.query!(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'emails'"
+      )
+      |> Map.fetch!(:rows)
+      |> Enum.map(fn [column] -> to_string(column) end)
+
+    Enum.all?(required, &(&1 in present))
   end
 end
