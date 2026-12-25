@@ -84,5 +84,14 @@ jobs:
             test/vutuv_web/cv/html_test.exs \
             test/vutuv_web/controllers/cv_controller_test.exs \
             test/vutuv_web/controllers/cv_pdf_engine_test.exs \
+            test/vutuv_web/controllers/cv_download_formats_test.exs \
             test/vutuv_web/live/cv_live_test.exs \
-            test/vutuv_web/live/cv_pdf_engine_live_test.exs
+            test/vutuv_web/live/cv_pdf_engine_live_test.exs \
+            test/vutuv/profile_translations_test.exs \
+            test/vutuv_web/controllers/profile_translations_test.exs \
+            test/vutuv_web/controllers/settings_translations_test.exs \
+            test/vutuv_web/controllers/settings_hub_test.exs \
+            test/vutuv/settings_test.exs \
+            test/vutuv/prefs_test.exs \
+            test/vutuv_web/controllers/user_controller_test.exs \
+            test/vutuv_web/live/user_profile_live_test.exs

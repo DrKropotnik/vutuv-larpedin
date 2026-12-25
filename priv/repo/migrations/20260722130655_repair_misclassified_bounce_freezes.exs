@@ -16,15 +16,42 @@ defmodule Vutuv.Repo.Migrations.RepairMisclassifiedBounceFreezes do
   #
   # Data-only, idempotent, N-1 safe (no schema change). It deliberately calls
   # the repair function shipped in this same release so the migration and the
-  # classifier can never disagree; on a fresh database it is a no-op.
+  # classifier can never disagree; on a fresh database it is a no-op — see
+  # `safe_repair/0` for the one way a fresh database can still trip over it.
   def up do
-    %{cleared: cleared, thawed: thawed} = Vutuv.Deliverability.repair_misclassified_bounces()
+    case safe_repair() do
+      {:ok, %{cleared: cleared, thawed: thawed}} ->
+        IO.puts(
+          "repair_misclassified_bounces: cleared #{cleared} addresses, thawed #{thawed} accounts"
+        )
 
-    IO.puts(
-      "repair_misclassified_bounces: cleared #{cleared} addresses, thawed #{thawed} accounts"
-    )
+      :skipped ->
+        IO.puts(
+          "repair_misclassified_bounces: skipped, the emails table does not carry the schema this release reads yet; a freshly migrated database holds no undeliverable addresses to repair"
+        )
+    end
   end
 
   # Not reversible: we deliberately do not re-freeze anyone.
   def down, do: :ok
+
+  # The repair function queries the *current* Email schema, and this
+  # migration's timestamp runs before schema changes that later migrations
+  # add. A database migrated in order (production) ran this back in July,
+  # against the schema of that release, and never runs it again. A freshly
+  # created database runs the whole history in one pass, though, and at this
+  # timestamp the later columns do not exist yet — the query would reference
+  # a missing column (`undefined_column`). Such a database holds no
+  # undeliverable addresses anyway (the application has written none), so
+  # skip the repair instead of crashing the migration.
+  defp safe_repair do
+    {:ok, Vutuv.Deliverability.repair_misclassified_bounces()}
+  rescue
+    error in Postgrex.Error ->
+      if error.postgres[:code] == "42703" do
+        :skipped
+      else
+        reraise(error, __STACKTRACE__)
+      end
+  end
 end

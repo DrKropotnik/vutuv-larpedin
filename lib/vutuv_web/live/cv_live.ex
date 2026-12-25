@@ -70,7 +70,13 @@ defmodule VutuvWeb.CVLive do
     pdf_engines = Vutuv.CvPdf.supported_engines()
     pdf_engine = resolve_pdf_engine(params, session, user, pdf_engines)
 
-    cv = CV.build(user, viewer: current_user, photo: true, period: period_mode)
+    cv =
+      CV.build(user,
+        viewer: current_user,
+        photo: true,
+        period: period_mode,
+        locale: socket.assigns.locale
+      )
 
     # The selection starts from the per-item `auto_hide?` flags every toggle
     # sinks to (`Vutuv.CvSelection`) — for the member and for a visitor alike,

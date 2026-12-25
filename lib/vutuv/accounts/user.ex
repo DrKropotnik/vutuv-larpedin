@@ -456,6 +456,11 @@ defmodule Vutuv.Accounts.User do
     # `Vutuv.Posts.post_likers/2`. It never changes the count. Read through
     # `Vutuv.Prefs.get/2`, never straight off the struct.
     field(:like_attribution?, :boolean)
+    # Phase 9: the member's consent for online translation services to read
+    # their profile text when suggesting translations (`Vutuv.Prefs`, group
+    # :privacy, off by default). A `Vutuv.Prefs` knob, read through
+    # `Prefs.get/2`, never straight off the struct.
+    field(:profile_translation_online?, :boolean)
     # What an exaggeration mark does on the member's profile prose and in
     # their CV downloads (phase 4g iv). Both are `Vutuv.Prefs` selects, read
     # through `Prefs.get/2` or `VutuvWeb.LieVisibility`, never straight off
@@ -668,7 +673,7 @@ defmodule Vutuv.Accounts.User do
   # :email_confirmed? is NOT here either: it flips only via the login-PIN path
   # (Accounts.activate_user/1, its own narrow cast) — castable, it would let a
   # registration self-activate without ever proving control of an email.
-  @optional_fields ~w(noindex? noai? hide_title_from_logged_out? notification_emails? dm_email_each_message? dm_email_delay_minutes email_on_endorsement? email_on_follower? email_on_reference_check? newsletter_emails? saved_search_emails? cv_update_notifications? thread_notifications? browser_notifications? show_online_status? show_mastodon_feed? mastodon_clients? show_code_stats? fediverse_followers? fediverse_reactions? fediverse_replies? also_known_as_input default_map_service post_lines_desktop post_lines_mobile post_hyphenate_desktop post_hyphenate_mobile like_attribution? lie_profile_visibility lie_in_cv headline employment_status employment_status_visibility desired_salary_min desired_salary_currency desired_salary_period desired_salary_visibility desired_workplace_types first_name last_name middle_name nickname honorific_prefix honorific_suffix name_pronunciation gender birthdate birthdate_visibility locale date_region time_zone tag_list auto_post_deletion? auto_post_deletion_after_days auto_post_deletion_keep_photos? auto_post_deletion_keep_answered? auto_post_deletion_keep_bookmarked? auto_post_deletion_delete_replies? auto_post_deletion_min_likes auto_post_deletion_min_bookmarks auto_post_deletion_min_reposts feed_foreign_posts feed_languages feed_tab_ticker? feed_tab_ticker_seconds feed_page_size browser_tab_teaser? low_bandwidth? site_theme cv_pdf_engine beta? like_notification_cap)a
+  @optional_fields ~w(noindex? noai? hide_title_from_logged_out? notification_emails? dm_email_each_message? dm_email_delay_minutes email_on_endorsement? email_on_follower? email_on_reference_check? newsletter_emails? saved_search_emails? cv_update_notifications? thread_notifications? browser_notifications? show_online_status? show_mastodon_feed? mastodon_clients? show_code_stats? fediverse_followers? fediverse_reactions? fediverse_replies? also_known_as_input default_map_service post_lines_desktop post_lines_mobile post_hyphenate_desktop post_hyphenate_mobile like_attribution? profile_translation_online? lie_profile_visibility lie_in_cv headline employment_status employment_status_visibility desired_salary_min desired_salary_currency desired_salary_period desired_salary_visibility desired_workplace_types first_name last_name middle_name nickname honorific_prefix honorific_suffix name_pronunciation gender birthdate birthdate_visibility locale date_region time_zone tag_list auto_post_deletion? auto_post_deletion_after_days auto_post_deletion_keep_photos? auto_post_deletion_keep_answered? auto_post_deletion_keep_bookmarked? auto_post_deletion_delete_replies? auto_post_deletion_min_likes auto_post_deletion_min_bookmarks auto_post_deletion_min_reposts feed_foreign_posts feed_languages feed_tab_ticker? feed_tab_ticker_seconds feed_page_size browser_tab_teaser? low_bandwidth? site_theme cv_pdf_engine beta? like_notification_cap)a
 
   # Free text a member types, trimmed before any rule reads it.
   @trimmed_fields ~w(first_name last_name middle_name nickname honorific_prefix honorific_suffix headline)a

@@ -110,13 +110,28 @@ defmodule VutuvWeb.CV do
       `:seasons` writes meteorological seasons instead (`Winter 2026`,
       `Summer 2026`), the CV's coarser date display (todo #14). Machine
       formats keep their ISO `year_month` values either way.
+    * `:locale` — the reader's language (phase 9): the member's
+      `Vutuv.ProfileTranslations` for it overlay the built map's element
+      texts, every missing translation falling back to the original. nil
+      and the original locale build the untouched map.
   """
   def build(user, opts \\ []) do
     user = preload(user)
     viewer = Keyword.get(opts, :viewer)
     vk = Vutuv.CvVisibility.viewer_kind(viewer)
     period_mode = Keyword.get(opts, :period, :months)
-    custom_sections = custom_section_maps(CustomSections.list_for_user(user.id), period_mode)
+
+    # Phase 9: resolve the reader's translations once and overlay them onto
+    # the preloaded sources *before* the map is composed, so every renderer
+    # and the JSON Resume keep reading the same fields they always have.
+    translations = Vutuv.ProfileTranslations.fetch(user.id, Keyword.get(opts, :locale))
+    user = Vutuv.ProfileTranslations.apply_user_overlay(user, translations)
+
+    custom_sections =
+      user.id
+      |> CustomSections.list_for_user()
+      |> Vutuv.ProfileTranslations.apply_sections_overlay(translations)
+      |> custom_section_maps(period_mode)
 
     # Every address/number this viewer may see, each carrying the anti-scrape
     # display mode the renderer applies to it. The CV's own per-audience
@@ -187,8 +202,8 @@ defmodule VutuvWeb.CV do
   every profile view rather than stored as a picture. It carries only what
   fits on that page, and links the served avatar instead of inlining it.
   """
-  def first_page_document(user, viewer) do
-    cv = build(user, viewer: viewer, photo: :url)
+  def first_page_document(user, viewer, locale \\ nil) do
+    cv = build(user, viewer: viewer, photo: :url, locale: locale)
 
     # The card sits on the profile page, so it obeys profile prose visibility
     # as well as the CV preference: a visitor who may not read an exaggeration

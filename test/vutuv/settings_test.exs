@@ -12,12 +12,14 @@ defmodule Vutuv.SettingsTest do
     assert Settings.registration_requires_approval?() == false
     assert Settings.profiles_private?() == false
     assert Settings.directory_private?() == false
+    assert Settings.online_profile_translation?() == false
 
     assert Settings.all() == %{
              "registration_requires_approval" => false,
              "profiles_private" => false,
              "directory_private" => false,
-             "mirroring_enabled" => true
+             "mirroring_enabled" => true,
+             "online_profile_translation" => false
            }
   end
 
@@ -26,13 +28,15 @@ defmodule Vutuv.SettingsTest do
              "registration_requires_approval",
              "profiles_private",
              "directory_private",
-             "mirroring_enabled"
+             "mirroring_enabled",
+             "online_profile_translation"
            ]
 
     assert Settings.default("registration_requires_approval") == false
     assert Settings.default("profiles_private") == false
     assert Settings.default("directory_private") == false
     assert Settings.default("mirroring_enabled") == true
+    assert Settings.default("online_profile_translation") == false
   end
 
   # A private installation pins its defaults through application env so the

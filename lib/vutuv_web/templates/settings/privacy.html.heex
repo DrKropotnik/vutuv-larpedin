@@ -117,6 +117,28 @@ than its own heading. --%>
       hint={Vutuv.Prefs.hint(:like_attribution?)}
     />
 
+    <%!-- Phase 9: the member's consent for online translation services to
+          read their profile text when suggesting translations. Off by
+          default — the service would send the text to a third party. The
+          installation must allow it too (/admin/settings), and suggestions
+          stay drafts the member accepts, never auto-published. Label and
+          hint come from the Vutuv.Prefs registry, so the member and the
+          admin at /admin/preferences read the same sentence. --%>
+    <.toggle_form_card
+      changeset={@changeset}
+      field={:profile_translation_online?}
+      form_id="profile-translation-online-form"
+      action={~p"/settings/privacy"}
+      title={gettext("Translation suggestions")}
+      intro={
+        gettext(
+          "Your profile can be translated element by element under Settings → Profile translations. This is whether an online service may read your text to suggest those translations."
+        )
+      }
+      label={Vutuv.Prefs.label(:profile_translation_online?)}
+      hint={Vutuv.Prefs.hint(:profile_translation_online?)}
+    />
+
     <%!-- Exaggeration marks (phase 4g iv): the member marks a claim with
           `!!text!!`, `<lie>text</lie>` or `<larp>text</larp>`. The profile
           preference decides who sees it (default: hidden from others, shown

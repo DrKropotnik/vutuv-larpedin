@@ -74,7 +74,15 @@ defmodule VutuvWeb.CVController do
   def print(conn, params) do
     user = conn.assigns[:user]
     viewer = conn.assigns[:current_user]
-    cv = CV.build(user, viewer: viewer, photo: true, period: parse_period(params))
+
+    cv =
+      CV.build(user,
+        viewer: viewer,
+        photo: true,
+        period: parse_period(params),
+        locale: conn.assigns[:locale]
+      )
+
     hide = effective_hide(cv, user, params, ignore_auto_hide?(params))
 
     document =
@@ -90,7 +98,15 @@ defmodule VutuvWeb.CVController do
   def download(conn, %{"format" => format} = params) when is_map_key(@content_types, format) do
     user = conn.assigns[:user]
     viewer = conn.assigns[:current_user]
-    cv = CV.build(user, viewer: viewer, photo: format == "html", period: parse_period(params))
+
+    cv =
+      CV.build(user,
+        viewer: viewer,
+        photo: format == "html",
+        period: parse_period(params),
+        locale: conn.assigns[:locale]
+      )
+
     # The ignore-auto-hide toggle belongs to the HTML view only: the file
     # formats keep honoring every item's persisted `auto_hide?` flag.
     hide = effective_hide(cv, user, params, format == "html" and ignore_auto_hide?(params))

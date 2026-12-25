@@ -6109,6 +6109,18 @@ defmodule VutuvWeb.UI do
                "german english locale map font length hyphenation übersetzen sprache zeitzone timezone time zone utc datum date uhrzeit clock 24 hour datumsformat"
              )
          ),
+         # Phase 9 first slice: a French (and further) version of the
+         # member's own profile content, element by element. Beside the
+         # interface language rather than under Profile, which is at its
+         # row ceiling: this is how the profile is presented, not a new
+         # section of it.
+         row(:profile_translations, gettext("Profile translations"), ~p"/settings/translations",
+           hint: gettext("Translate your profile elements into another language"),
+           terms:
+             gettext(
+               "translation translations french français french version alternate language profile content translate übersetzung französisch"
+             )
+         ),
          # How long the feed is. Beside the data-saving switch rather than under
          # "Notifications & feed", which is at its eight-row ceiling — and the
          # two belong together anyway: both are the member deciding what a page

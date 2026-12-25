@@ -18,7 +18,15 @@ defmodule Vutuv.Settings do
       the web gate anyway) and the CV exports (`/:slug/cv…`);
     * `directory_private` — the member directory (`/system/members`, its letter
       pages and the live search) is hidden from visitors who are not logged in,
-      the directory-wide sibling of `profiles_private`.
+      the directory-wide sibling of `profiles_private`;
+    * `mirroring_enabled` — members may mirror another installation's profile
+      here (phase 3); off stops detection, tracking and every sync;
+    * `online_profile_translation` — online translation services (DeepL,
+      Google, …) may be used to suggest translations of members' profile
+      content (phase 9). Off by default: the service would read profile text
+      and send it to a third party. Members' own consent pref
+      (`:profile_translation_online?`) must agree on top of this flag, and
+      suggestions stay drafts the member accepts.
 
   Reads go straight to the table: the gate runs once per request, not per
   rendered card, and one indexed lookup is cheaper than a second cache to keep
@@ -29,12 +37,13 @@ defmodule Vutuv.Settings do
   alias Vutuv.Repo
   alias Vutuv.Settings.InstallationSetting
 
-  @keys ~w(registration_requires_approval profiles_private directory_private mirroring_enabled)
+  @keys ~w(registration_requires_approval profiles_private directory_private mirroring_enabled online_profile_translation)
   @defaults %{
     "registration_requires_approval" => false,
     "profiles_private" => false,
     "directory_private" => false,
-    "mirroring_enabled" => true
+    "mirroring_enabled" => true,
+    "online_profile_translation" => false
   }
 
   @doc "Every flag key, in the order the admin page shows them."
@@ -71,6 +80,16 @@ defmodule Vutuv.Settings do
   from another installation of the same software, at their own opt-in.
   """
   def mirroring_enabled?, do: get("mirroring_enabled")
+
+  @doc """
+  Whether online translation services may suggest translations of members'
+  profile content (phase 9). Off by default: an online service reads profile
+  text and sends it to a third party. A member's own consent pref
+  (`:profile_translation_online?`) must agree on top of this flag before any
+  text leaves the installation, and suggestions stay drafts the member
+  accepts — never auto-published.
+  """
+  def online_profile_translation?, do: get("online_profile_translation")
 
   @doc "The current value of `key` as a boolean."
   def get(key) when key in @keys do

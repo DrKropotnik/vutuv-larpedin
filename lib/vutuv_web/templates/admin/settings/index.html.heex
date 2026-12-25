@@ -1,5 +1,5 @@
-<%!-- The installation's own flags (Vutuv.Settings). Two checkboxes on one
-form: the hidden companion input makes an unchecked box read as `false`
+<%!-- The installation's own flags (Vutuv.Settings). One checkbox per flag on
+one form: the hidden companion input makes an unchecked box read as `false`
 instead of "absent". Saving takes effect on the next request. --%>
 <.page_header
   title={gettext("Instance settings")}
@@ -119,6 +119,33 @@ instead of "absent". Saving takes effect on the next request. --%>
               name="settings[mirroring_enabled]"
               value="true"
               checked={@settings["mirroring_enabled"]}
+              class={checkbox_class()}
+            />
+          </span>
+        </div>
+      </div>
+
+      <div>
+        <label
+          for="settings-online_profile_translation"
+          class="block text-sm font-medium text-slate-900 dark:text-white"
+        >
+          {gettext("Allow online translation services for profile content")}
+        </label>
+        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+          {gettext(
+            "Members may ask an online service (DeepL, Google, …) to suggest translations of their profile text. The service reads that text and sends it to a third party; a member's own consent switch must agree on top of this flag, and suggestions stay drafts the member accepts. Off keeps profile translation on the installation's own offline engine only."
+          )}
+        </p>
+        <div class="mt-1.5">
+          <span class="inline-flex">
+            <input type="hidden" name="settings[online_profile_translation]" value="false" />
+            <input
+              type="checkbox"
+              id="settings-online_profile_translation"
+              name="settings[online_profile_translation]"
+              value="true"
+              checked={@settings["online_profile_translation"]}
               class={checkbox_class()}
             />
           </span>

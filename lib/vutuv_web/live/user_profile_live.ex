@@ -47,6 +47,7 @@ defmodule VutuvWeb.UserProfileLive do
   alias Vutuv.Profiles.SocialMediaAccount
   alias Vutuv.Profiles.Url
   alias Vutuv.Profiles.WorkExperience
+  alias Vutuv.ProfileTranslations
   alias Vutuv.References.JobReference
   alias Vutuv.Repo
   alias Vutuv.Social
@@ -887,10 +888,18 @@ defmodule VutuvWeb.UserProfileLive do
         # The CV card's thumbnail. Built from the bare row with the CV's own
         # preloads, not from the profile's: those cap languages, links and
         # certificates for their cards, and the thumbnail has to show the page
-        # the download prints.
-        fn -> CV.first_page_document(base_user, current_user) end
+        # the download prints. The reader's locale (phase 9) overlays the
+        # member's profile translations into it, like the page itself.
+        fn -> CV.first_page_document(base_user, current_user, socket.assigns.locale) end
         | count_loads(base_user, current_user)
       ])
+
+    # Phase 9: the reader's locale overlays the member's profile translations
+    # (English fallback per field) onto every section the page renders, the
+    # JSON-LD and the CV thumbnail included. The manage pages still read the
+    # originals — this is the display seam only, and an English (or nil)
+    # locale is a no-op.
+    user = ProfileTranslations.overlay(user, socket.assigns.locale)
 
     {post_entries, pinned_engagement} =
       entries

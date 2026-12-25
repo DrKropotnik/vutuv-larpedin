@@ -17,6 +17,7 @@ defmodule VutuvWeb.UserController do
   alias Vutuv.Accounts.User
   alias Vutuv.Fediverse
   alias Vutuv.Images
+  alias Vutuv.Languages
   alias Vutuv.Notifications.Emailer
   alias Vutuv.Profiles.SocialMediaAccount
   alias VutuvWeb.AdServing
@@ -73,7 +74,7 @@ defmodule VutuvWeb.UserController do
   # only carries serializable values). Signed-in members always see their own
   # view of a profile; there is no owner "view as public" preview — to see the
   # public view you log out.
-  defp show_html(conn, _params) do
+  defp show_html(conn, params) do
     # The profile also advertises the member's RSS feed next to the agent
     # formats respond/2 already put there.
     user = conn.assigns[:user]
@@ -109,13 +110,29 @@ defmodule VutuvWeb.UserController do
     |> VutuvWeb.ContentPolicy.put_robots_header(user.noindex?, user.noai?)
     # The daily text ad: in the rail, and under the header on a phone.
     |> AdServing.serve()
-    |> render_profile_live(user)
+    |> render_profile_live(user, params)
   end
 
-  defp render_profile_live(conn, user) do
-    session = Map.put(AdServing.session(conn), "profile_user_id", user.id)
+  defp render_profile_live(conn, user, params) do
+    session =
+      Map.put(AdServing.session(conn), "profile_user_id", user.id)
+      |> maybe_locale(params)
+
     ControllerHelpers.render_live(conn, VutuvWeb.UserProfileLive, session)
   end
+
+  # `?locale=fr` (phase 9) asks for this profile's content in another
+  # language: a supported locale rides in the mount session, so the embedded
+  # LiveView's `@locale` — and with it the profile-translation overlay —
+  # follows the request instead of the reader's cookie. An unsupported value
+  # is ignored; the cookie's locale stands.
+  defp maybe_locale(session, %{"locale" => locale}) do
+    if locale in Languages.site_locales(),
+      do: Map.put(session, "locale", locale),
+      else: session
+  end
+
+  defp maybe_locale(session, _params), do: session
 
   defp maybe_assign_actor_alternate(conn, user) do
     if Fediverse.federated?(user) do

@@ -65,6 +65,14 @@ defmodule Vutuv.Prefs do
     # same card. An installation that wants the opposite posture flips this one
     # default at /admin/preferences and every untouched member follows.
     %Pref{key: :like_attribution?, type: :boolean, default: true, group: :privacy},
+    # Phase 9: may an online translation service (DeepL, Google, …) read this
+    # member's profile text to suggest translations? Off by default — online
+    # services send profile content to a third party. Suggestions are drafts
+    # the member reviews and accepts either way, and the whole online path
+    # additionally waits for the installation's `online_profile_translation`
+    # flag (`Vutuv.Settings`); the installation's own offline engine needs no
+    # consent.
+    %Pref{key: :profile_translation_online?, type: :boolean, default: false, group: :privacy},
     # What an exaggeration mark (`!!text!!`, `<lie>text</lie>`, `<larp>text</larp>`,
     # phase 4g) does in profile prose. Shown = marked for everybody; others =
     # marked for the owner, withheld from every visitor including logged-out
@@ -246,6 +254,9 @@ defmodule Vutuv.Prefs do
   def label(:like_attribution?),
     do: Gettext.gettext(VutuvWeb.Gettext, "Show my name on posts I like")
 
+  def label(:profile_translation_online?),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Online translation services")
+
   def label(:lie_profile_visibility),
     do: Gettext.gettext(VutuvWeb.Gettext, "Exaggeration marks on my profile")
 
@@ -330,6 +341,13 @@ defmodule Vutuv.Prefs do
       Gettext.gettext(
         VutuvWeb.Gettext,
         "When off, other members no longer see you among the likes of a post. The author of the post still does: we named you in the notification they got when you liked it. Either way the post keeps the same number of likes."
+      )
+
+  def hint(:profile_translation_online?),
+    do:
+      Gettext.gettext(
+        VutuvWeb.Gettext,
+        "Let an online translation service read your profile text to suggest translations for it. Suggestions stay drafts you review and accept yourself — nothing is published from them. When off, only the installation's own offline engine is used."
       )
 
   def hint(:lie_profile_visibility),

@@ -1853,6 +1853,12 @@ defmodule VutuvWeb.Router do
     # method <.form for={changeset} emits for a persisted record.
     get("/security", SettingsController, :security)
     get("/preferences", SettingsController, :preferences)
+    # Phase 9 first slice: the member's translations of their own profile
+    # content — one page listing every translatable element with its original
+    # and its translation side by side, plus the completeness overview.
+    get("/translations", SettingsController, :translations)
+    put("/translations", SettingsController, :update_translations)
+    patch("/translations", SettingsController, :update_translations)
     get("/bandwidth", SettingsController, :bandwidth)
     get("/beta", SettingsController, :beta)
     put("/beta", SettingsController, :update_beta)
