@@ -41,14 +41,17 @@ defmodule Vutuv.Repo.Migrations.RepairMisclassifiedBounceFreezes do
   # against the schema of that release, and never runs it again. A freshly
   # created database runs the whole history in one pass, though, and at this
   # timestamp the later columns do not exist yet — the query would reference
-  # a missing column (`undefined_column`). Such a database holds no
-  # undeliverable addresses anyway (the application has written none), so
-  # skip the repair instead of crashing the migration.
+  # a missing column (SQLSTATE 42703). Such a database holds no undeliverable
+  # addresses anyway (the application has written none), so skip the repair
+  # instead of crashing the migration.
+  #
+  # The SQLSTATE rides on `:pg_code`: Postgrex overwrites `:code` with the
+  # error's name atom (`:undefined_column`) and keeps the raw code here.
   defp safe_repair do
     {:ok, Vutuv.Deliverability.repair_misclassified_bounces()}
   rescue
     error in Postgrex.Error ->
-      if error.postgres[:code] == "42703" do
+      if error.postgres[:pg_code] == "42703" do
         :skipped
       else
         reraise(error, __STACKTRACE__)
