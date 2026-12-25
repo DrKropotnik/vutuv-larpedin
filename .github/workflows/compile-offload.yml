@@ -1,0 +1,46 @@
+name: Compile offload
+
+# Runs `mix compile` off-box. The 2 GiB dev box OOMs on a full compile;
+# GitHub's ubuntu-latest runners (4 cores / 16 GB) do not. Mirrors ci.yml's
+# toolchain (Elixir 1.20.0 / OTP 28.5.0.1, per .tool-versions) but compiles
+# only — no postgres / poppler / ffmpeg, those are test-runtime deps.
+#
+# Triggers: manual (Actions tab, or `gh workflow run compile-offload.yml`)
+# and every push to `dev`. Concurrency cancels a superseded compile.
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: compile-offload-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Elixir/OTP
+        uses: erlef/setup-beam@v1
+        with:
+          # Pinned to match .tool-versions and ci.yml.
+          otp-version: "28.5.0.1"
+          elixir-version: "1.20.0-otp-28"
+
+      - name: Cache deps and _build
+        uses: actions/cache@v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-offload-${{ hashFiles('mix.lock', 'config/*.exs') }}
+
+      - name: Fetch dependencies
+        run: mix deps.get
+
+      - name: Compile
+        run: mix compile
