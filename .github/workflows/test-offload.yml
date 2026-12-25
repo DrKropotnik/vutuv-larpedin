@@ -83,4 +83,6 @@ jobs:
             test/vutuv_web/cv/latex_test.exs \
             test/vutuv_web/cv/html_test.exs \
             test/vutuv_web/controllers/cv_controller_test.exs \
-            test/vutuv_web/live/cv_live_test.exs
+            test/vutuv_web/controllers/cv_pdf_engine_test.exs \
+            test/vutuv_web/live/cv_live_test.exs \
+            test/vutuv_web/live/cv_pdf_engine_live_test.exs

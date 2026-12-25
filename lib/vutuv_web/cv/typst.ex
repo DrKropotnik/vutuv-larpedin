@@ -13,7 +13,7 @@ defmodule VutuvWeb.CV.Typst do
   everywhere except the masthead/contact block, which is justified and
   hyphenated; URLs and entry descriptions never use local justification.
 
-  Every user value is escaped for Typst markup (`\\#{...}`, `\\*`, ...), while
+  Every user value is escaped for Typst markup (`\\\#{...}`, `\\*`, ...), while
   links pass their target as a Typst string literal so characters such as
   quotes cannot end the link expression.
   """
