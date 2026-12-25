@@ -80,6 +80,15 @@ config :vutuv, :screenshot_blocklist_cache, false
 # next, so it is off here; Vutuv.Outbound.Wkd works without it (every lookup
 # re-fetches), and the cache's own test starts an isolated instance.
 config :vutuv, :wkd_key_cache, false
+# WKD lookups never leave the test box: every directory URL answers 404
+# through a stub plug and the public keyserver fallback is off — the mail
+# encryption flag ships on, so any test delivering through the SMTP adapter
+# would otherwise fetch the recipients' domains for real. A test that needs
+# directory answers stubs its own per call (the outbound tests do).
+config :vutuv, Vutuv.Outbound.Wkd,
+  public_keyserver: nil,
+  req_options: [plug: fn conn -> Plug.Conn.send_resp(conn, 404, "") end]
+
 config :vutuv, :send_unread_message_emails, false
 
 # The digest sweeper would run from a process that does not own the SQL Sandbox

@@ -86,8 +86,8 @@ defmodule Vutuv.Outbound.EncryptWireTest do
   # The armored message out of a rendered message, decrypted back to its
   # literal-data payload.
   defp decrypted_inner_body(wire_body) do
-    ["-----BEGIN PGP MESSAGE-----", rest] =
-      String.split(wire_body, "-----BEGIN PGP MESSAGE-----", parts: 2)
+    # The split consumes the marker: the first piece is everything before it.
+    [_before, rest] = String.split(wire_body, "-----BEGIN PGP MESSAGE-----", parts: 2)
 
     [armored, _tail] = String.split(rest, "-----END PGP MESSAGE-----", parts: 2)
     armored = "-----BEGIN PGP MESSAGE-----" <> armored <> "-----END PGP MESSAGE-----"

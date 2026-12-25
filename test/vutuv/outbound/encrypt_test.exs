@@ -46,8 +46,8 @@ defmodule Vutuv.Outbound.EncryptTest do
   defp decrypted_inner_body({:encrypted, mime}) do
     [_headers, body] = String.split(mime, "\r\n\r\n", parts: 2)
 
-    ["-----BEGIN PGP MESSAGE-----", rest] =
-      String.split(body, "-----BEGIN PGP MESSAGE-----", parts: 2)
+    # The split consumes the marker: the first piece is everything before it.
+    [_before, rest] = String.split(body, "-----BEGIN PGP MESSAGE-----", parts: 2)
 
     [armored, _tail] = String.split(rest, "-----END PGP MESSAGE-----", parts: 2)
 
@@ -116,9 +116,12 @@ defmodule Vutuv.Outbound.EncryptTest do
       assert headers =~ "Subject: A subject"
       assert headers =~ "Message-ID: <rendered@example.org>"
 
-      refute headers =~ ~r/^Content-Type:/m
+      # The original body's MIME headers are gone; the wrapper brings its own
+      # MIME-Version and multipart/encrypted Content-Type (asserted below),
+      # and the top level carries no Content-Transfer-Encoding.
+      refute headers =~ "text/plain"
       refute headers =~ ~r/^Content-Transfer-Encoding:/m
-      refute headers =~ ~r/^MIME-Version:/m
+      assert headers =~ "MIME-Version: 1.0"
 
       assert headers =~
                ~s(Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="--_vutuv-encrypted-)
