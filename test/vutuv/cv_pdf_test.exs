@@ -20,9 +20,13 @@ defmodule Vutuv.CvPdfTest do
     for name <- ~w(tectonic typst) do
       path = Path.join(dir, name)
 
+      # The engine runs with the throwaway output directory as its cwd, so
+      # the evidence files ride the absolute path baked in here; `cv.pdf`
+      # stays relative — the renderer reads it back from that same cwd.
+      # `printf '%%…'` emits the single `%` of the PDF magic.
       File.write!(
         path,
-        "#!/bin/sh\nprintf '%s\\n' \"$@\" > args.txt\ncp cv.tex source.tex 2>/dev/null || cp cv.typ source.typ\nprintf '%%PDF-1.4 fake' > cv.pdf\n"
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > #{dir}/args.txt\ncp cv.tex #{dir}/source.tex 2>/dev/null || cp cv.typ #{dir}/source.typ\nprintf '%%PDF-1.4 fake' > cv.pdf\n"
       )
 
       File.chmod!(path, 0o755)
@@ -63,7 +67,7 @@ defmodule Vutuv.CvPdfTest do
     assert CvPdf.supported?(:typst)
     assert CvPdf.supported_engines() == [:latex, :typst]
 
-    assert {:ok, "%%PDF-1.4 fake"} = CvPdf.render("= Heading", :typst)
+    assert {:ok, "%PDF-1.4 fake"} = CvPdf.render("= Heading", :typst)
     typst_args = File.read!(Path.join(tmp, "args.txt"))
     assert typst_args =~ "compile\ncv.typ\ncv.pdf"
     assert File.read!(Path.join(tmp, "source.typ")) == "= Heading"
