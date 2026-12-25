@@ -1,9 +1,9 @@
 name: Compile offload
 
-# Runs `mix compile` off-box. The 2 GiB dev box OOMs on a full compile;
-# GitHub's ubuntu-latest runners (4 cores / 16 GB) do not. Mirrors ci.yml's
-# toolchain (Elixir 1.20.0 / OTP 28.5.0.1, per .tool-versions) but compiles
-# only — no postgres / poppler / ffmpeg, those are test-runtime deps.
+# Runs `mix compile` off-box with the SAME nix toolchain the dev box uses
+# (flake.nix runtimePackages: beamPackages.elixir_1_20 -> Elixir 1.20.5 /
+# OTP 28). This makes the compile.elixir_scm records match the local box
+# natively -- no more SCM-version patching after artifact extraction.
 #
 # Triggers: manual (Actions tab, or `gh workflow run compile-offload.yml`)
 # and every push to `dev`. Concurrency cancels a superseded compile.
@@ -24,12 +24,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Set up Elixir/OTP
-        uses: erlef/setup-beam@v1
-        with:
-          # Pinned to match .tool-versions and ci.yml.
-          otp-version: "28.5.0.1"
-          elixir-version: "1.20.0-otp-28"
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v12
+
+      - name: Enable nix binary cache
+        uses: DeterminateSystems/magic-nix-cache-action@v2
 
       - name: Cache deps and _build
         uses: actions/cache@v5
@@ -37,15 +36,18 @@ jobs:
           path: |
             deps
             _build
-          key: ${{ runner.os }}-mix-offload-${{ hashFiles('mix.lock', 'config/*.exs') }}
+            .nix-mix
+            .nix-hex
+          key: ${{ runner.os }}-nix-offload-${{ hashFiles('mix.lock', 'config/*.exs', 'flake.lock') }}
 
-      - name: Fetch dependencies
-        run: mix deps.get
+      # One `nix develop` entry so the bootstrap (MIX_HOME, HEX_HOME, PATH)
+      # runs once. The shellHook's `mix()` guard is bypassed because
+      # `bash -c` spawns a fresh process that does not inherit shell
+      # functions -- only the exported environment.
+      - name: Fetch dependencies and compile
+        run: nix develop --command bash -c 'mix deps.get && mix compile'
 
-      - name: Compile
-        run: mix compile
-
-      # The compiled dev build as a downloadable artifact — the plan's "pull
+      # The compiled dev build as a downloadable artifact -- the plan's "pull
       # the beams back from Actions" idea. The 2 GiB dev box cannot compile
       # this tree, but it can RUN it: extract the artifact over the repo's
       # `_build/dev` and `deps`, and the start script (`nix run .`) finds a
@@ -55,7 +57,7 @@ jobs:
       # Only build artifacts travel; config, secrets and the repo stay put.
       #
       # The tar is deliberate: actions/cache and actions/upload-artifact both
-      # glob their paths, and the glob skips hidden directories — the compile
+      # glob their paths, and the glob skips hidden directories -- the compile
       # manifests live in `_build/dev/lib/*/.mix/`, so a plain directory
       # upload shipped every beam but dropped every manifest (2026-12-25:
       # 985 beams arrived, zero compile.elixir files). tar keeps the
