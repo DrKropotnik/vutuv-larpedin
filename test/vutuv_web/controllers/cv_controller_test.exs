@@ -588,16 +588,16 @@ defmodule VutuvWeb.CVControllerTest do
       assert body =~ "\\& 100\\% maintainable code\\_bases"
       refute body =~ "& 100% maintainable"
 
-      # Clickable contact links and entry-level outline bookmarks. The macro
-      # carries `\pdfbookmark[2]{#2}...`; each entry supplies its role as #2.
+      # Clickable contact links and real `\section` headings (hyperref supplies
+      # the PDF outline entries).
       assert body =~ ~S(\href{mailto:cv-owner@example.com}{cv-owner@example.com})
       assert body =~ ~S|\href{tel:+4930123456}{+49 (30) 123456}|
 
       assert body =~
-               ~S(\cventry{\textbf{Senior Developer, ACME GmbH}\nobreak\hfill\mbox{\small 3/2020 \textendash{} Present}\par}{Senior Developer, ACME GmbH})
+               ~S(\textbf{Senior Developer, ACME GmbH}\nobreak\hfill\mbox{\small 3/2020 \textendash{} Present}\par)
 
       assert body =~
-               ~S(\cventry{\textbf{BSc, Informatik}\nobreak\hfill\mbox{\small 2014 \textendash{} 2018}\par}{BSc, Informatik})
+               ~S(\textbf{BSc, Informatik}\nobreak\hfill\mbox{\small 2014 \textendash{} 2018}\par)
 
       assert body =~
                "\\nopagebreak\n{\\small\\color{cvmuted} Faculty 0, Universit\\\"{a}t Bremen}\\par"

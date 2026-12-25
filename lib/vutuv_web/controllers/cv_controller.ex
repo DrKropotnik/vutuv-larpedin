@@ -61,6 +61,12 @@ defmodule VutuvWeb.CVController do
         do: Map.put(session, "ignore_auto_hide", "1"),
         else: session
 
+    session =
+      case parse_engine(params) do
+        nil -> session
+        engine -> Map.put(session, "engine", Atom.to_string(engine))
+      end
+
     conn
     |> ControllerHelpers.render_live(VutuvWeb.CVLive, session)
   end
@@ -107,13 +113,15 @@ defmodule VutuvWeb.CVController do
         |> send_resp(200, render_format(format, cv, style, params, user))
 
       format == "pdf" ->
-        # Phase 5b: the LaTeX source compiles server-side through Tectonic.
-        # Installs without the binary answer 404, exactly like the
-        # PDF-document fallback — the option is hidden in the builder, but a
-        # direct request must not 500.
-        tex = render_format("tex", cv, style, params, user)
+        # Phase 5b: server-side PDF through the requested engine (`?engine=`),
+        # else the member's persisted default (Vutuv.Prefs). Typst and LaTeX
+        # (Tectonic) are peers; installs without the chosen binary answer 404,
+        # exactly like the PDF-document fallback — the option is hidden in the
+        # builder, but a direct request must not 500.
+        engine = parse_engine(params) || persisted_engine(user)
+        source = pdf_source(engine, cv, style, params, user)
 
-        case Vutuv.CvPdf.render(tex) do
+        case Vutuv.CvPdf.render(source, engine) do
           {:ok, pdf} ->
             send_download(conn, {:binary, pdf},
               filename: filename(user, hide, "pdf"),
@@ -184,6 +192,26 @@ defmodule VutuvWeb.CVController do
 
   defp parse_style(%{"style" => "wikipedia"}), do: :wikipedia
   defp parse_style(_params), do: :classic
+
+  # The PDF engine request (`?engine=latex|typst`). Unknown values are ignored
+  # so the persisted default applies.
+  defp parse_engine(%{"engine" => "latex"}), do: :latex
+  defp parse_engine(%{"engine" => "typst"}), do: :typst
+  defp parse_engine(_params), do: nil
+
+  defp persisted_engine(user) do
+    case Vutuv.Prefs.get(user, :cv_pdf_engine) do
+      "typst" -> :typst
+      _ -> :latex
+    end
+  end
+
+  # Typst renders the built-in layout only (the member-template seam is the
+  # LaTeX format); LaTeX keeps honoring `?template=` for `.tex` and PDF.
+  defp pdf_source(:typst, cv, _style, _params, _user), do: CV.Typst.render(cv)
+
+  defp pdf_source(:latex, cv, style, params, user),
+    do: render_format("tex", cv, style, params, user)
 
   # The CV's date-display choice (todo #14): `?period=seasons` writes seasons
   # instead of month ranges. Anything else keeps the month ranges; the machine

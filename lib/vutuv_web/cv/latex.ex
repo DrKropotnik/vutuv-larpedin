@@ -10,9 +10,12 @@ defmodule VutuvWeb.CV.Latex do
   wrapping (the title wraps onto its own lines and the date moves below, flush
   right, when the two cannot share a line).
 
-  Every section heading is also registered as a PDF outline entry through
-  `\\pdfbookmark`, so viewers list the CV sections in the document-outline
-  property instead of treating the PDF as one flat page.
+  Section headings are real `\\section` headings styled with `titlesec` (normal
+  case, a fine rule underneath, no numbered prefix), so `hyperref` registers
+  them as PDF outline entries automatically instead of treating the PDF as one
+  flat page. Global paragraph setting is ragged-right; only the masthead /
+  contact lines are set justified, and those carry the explicit hyphen
+  penalties. URLs and entry descriptions are never justified.
 
   Encoding: every special character is turned into an explicit LaTeX command
   (`\\"{a}`, `\\ss{}`, `\\textendash{}`, `\\textperiodcentered{}`, ...), so
@@ -57,26 +60,25 @@ defmodule VutuvWeb.CV.Latex do
     \\usepackage{textcomp}
     \\usepackage[margin=22mm]{geometry}
     \\usepackage{xcolor}
+    \\usepackage{ragged2e}
+    \\usepackage{titlesec}
     \\usepackage[hidelinks]{hyperref}
     \\definecolor{cvmuted}{HTML}{64748B}
     \\pagestyle{empty}
     \\setlength{\\parindent}{0pt}
+    \\setlength{\\parskip}{0pt}
+    \\setcounter{secnumdepth}{0}
+    \\titleformat{\\section}{\\Large\\bfseries}{}{0pt}{}[\\vspace{1pt}\\titlerule[0.4pt]]
+    \\titlespacing*{\\section}{0pt}{10pt}{6pt}
     \\raggedright
     \\hyphenpenalty=1000
     \\exhyphenpenalty=1000
-    \\newcounter{cvsection}
-    \\newcounter{cventry}
-    \\newcommand{\\cvsection}[2]{%
-      \\par\\vspace{10pt}%
-      \\stepcounter{cvsection}%
-      \\setcounter{cventry}{0}%
-      \\pdfbookmark[1]{#2}{cvsection.\\arabic{cvsection}}%
-      {\\Large\\bfseries #1}\\par
-      \\vspace{1pt}\\hrule height 0.4pt\\vspace{5pt}}
-    \\newcommand{\\cventry}[2]{%
-      \\stepcounter{cventry}%
-      \\pdfbookmark[2]{#2}{cvsection.\\arabic{cvsection}.entry.\\arabic{cventry}}%
-      #1}
+    \\newenvironment{cvheader}{%
+      \\par\\begingroup
+      \\hyphenpenalty=1000
+      \\exhyphenpenalty=1000
+      \\justifying
+    }{\\par\\endgroup}
     \\begin{document}
 
     #{masthead(cv)}
@@ -116,7 +118,7 @@ defmodule VutuvWeb.CV.Latex do
   defp masthead(cv) do
     lines =
       [
-        if(cv.name, do: "{\\LARGE\\bfseries #{esc(cv.name)}}"),
+        if(cv.name, do: "{\\centering\\LARGE\\bfseries #{esc(cv.name)}\\par}"),
         headline(cv),
         contact_line(cv),
         address(cv),
@@ -124,15 +126,20 @@ defmodule VutuvWeb.CV.Latex do
       ]
       |> Enum.reject(&(&1 in [nil, ""]))
 
+    body =
+      Enum.map_join(lines, "\n", fn line ->
+        if String.ends_with?(line, "\\par}"), do: line, else: line <> "\\par"
+      end)
+
     if lines == [],
       do: "",
-      else: "\\begin{center}\n#{Enum.join(lines, " \\\\[2pt]\n")}\n\\end{center}\n"
+      else: "\\begin{cvheader}\n#{body}\n\\end{cvheader}\n"
   end
 
   defp headline(%{headline: nil}), do: nil
 
   defp headline(%{headline: headline}),
-    do: "{\\small #{esc(MarkdownBlocks.plain(headline))}}"
+    do: "{\\centering\\small #{esc(MarkdownBlocks.plain(headline))}\\par}"
 
   defp contact_line(cv) do
     email_part = if cv.email, do: [href("mailto:#{cv.email}", esc(cv.email))], else: []
@@ -159,11 +166,12 @@ defmodule VutuvWeb.CV.Latex do
       else: nil
   end
 
-  # Each section carries both the formatted display heading (first argument)
-  # and a bookmark-safe plain version (second argument) for the PDF outline.
+  # A real `\section` — `titlesec` styles it and `hyperref` owns the PDF
+  # outline entry, so there is no custom counter or manual bookmark to keep in
+  # sync with the heading text.
   defp cvsection(title, body) do
     guarded = if body == "", do: "", else: "\n\\nopagebreak\n#{body}"
-    "\\cvsection{#{esc(title)}}{#{bookmark(title)}}#{guarded}"
+    "\\section{#{esc(title)}}#{guarded}"
   end
 
   defp section(%{heading: heading, entries: entries}) do
@@ -206,7 +214,7 @@ defmodule VutuvWeb.CV.Latex do
         else: ""
 
     lead = "\\textbf{#{role}}#{dates}\\par"
-    "\\cventry{#{lead}}{#{bookmark(entry.role)}}#{faculty}#{description}\n"
+    "#{lead}#{faculty}#{description}\n"
   end
 
   # The description Markdown as LaTeX blocks: paragraphs keep their line
@@ -492,28 +500,6 @@ defmodule VutuvWeb.CV.Latex do
       {:ok, accent} -> map_accents(rest, [accent | acc])
       :error -> :error
     end
-  end
-
-  # The PDF outline string stays human-readable: TeX syntax is escaped, while
-  # accented letters and typographic punctuation stay as UTF-8 (hyperref writes
-  # them into the PDF as UTF-16).
-  @bookmark_escapes %{
-    "\\" => "\\textbackslash{}",
-    "{" => "\\{",
-    "}" => "\\}",
-    "$" => "\\$",
-    "&" => "\\&",
-    "#" => "\\#",
-    "^" => "\\textasciicircum{}",
-    "_" => "\\_",
-    "%" => "\\%",
-    "~" => "\\textasciitilde{}"
-  }
-
-  defp bookmark(text) do
-    text
-    |> String.graphemes()
-    |> Enum.map_join(&Map.get(@bookmark_escapes, &1, &1))
   end
 
   defp esc(text), do: escape(text)

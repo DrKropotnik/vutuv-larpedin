@@ -199,6 +199,16 @@ defmodule Vutuv.Prefs do
       default: "google",
       values: ~w(google openstreetmap apple none),
       group: :maps
+    },
+    # Phase 5b: which server-side PDF engine the member's CV download uses by
+    # default. Typst and LaTeX (Tectonic) are peers — neither is preferred —
+    # and the CV builder still lets an export pick the other engine once.
+    %Pref{
+      key: :cv_pdf_engine,
+      type: :select,
+      default: "latex",
+      values: ~w(latex typst),
+      group: :cv_pdf
     }
   ]
 
@@ -262,6 +272,7 @@ defmodule Vutuv.Prefs do
   def label(:time_zone), do: Gettext.gettext(VutuvWeb.Gettext, "Time zone")
 
   def label(:default_map_service), do: Gettext.gettext(VutuvWeb.Gettext, "Default map")
+  def label(:cv_pdf_engine), do: Gettext.gettext(VutuvWeb.Gettext, "Default CV PDF engine")
 
   @doc "A short muted helper line under the control, or nil."
   def hint(:feed_foreign_posts),
@@ -356,6 +367,13 @@ defmodule Vutuv.Prefs do
         "Addresses on profiles link to this map service."
       )
 
+  def hint(:cv_pdf_engine),
+    do:
+      Gettext.gettext(
+        VutuvWeb.Gettext,
+        "Both engines produce a PDF with the same layout. You can still pick the other engine for a single download in the CV builder."
+      )
+
   def hint(_key), do: nil
 
   @doc "The human label of a pref group."
@@ -369,6 +387,7 @@ defmodule Vutuv.Prefs do
   def group_label(:privacy), do: Gettext.gettext(VutuvWeb.Gettext, "Privacy")
   def group_label(:region), do: Gettext.gettext(VutuvWeb.Gettext, "Date & time")
   def group_label(:maps), do: Gettext.gettext(VutuvWeb.Gettext, "Maps")
+  def group_label(:cv_pdf), do: Gettext.gettext(VutuvWeb.Gettext, "CV")
 
   @doc "The human label of one value of a pref (select options, current-value lines)."
   def value_label(%Pref{type: :boolean}, true), do: Gettext.gettext(VutuvWeb.Gettext, "On")
@@ -392,6 +411,12 @@ defmodule Vutuv.Prefs do
 
   def value_label(%Pref{key: :site_theme}, "lockedin"),
     do: Gettext.gettext(VutuvWeb.Gettext, "LockedIn (dark)")
+
+  def value_label(%Pref{key: :cv_pdf_engine}, "latex"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "LaTeX (Tectonic)")
+
+  def value_label(%Pref{key: :cv_pdf_engine}, "typst"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Typst")
 
   # A date shape is chosen by looking at one, so the sample leads and the
   # regions it is named after follow. Separated by a middle dot rather than

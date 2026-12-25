@@ -149,6 +149,49 @@ are shortened and hyphenated. Each form posts its own subset and lands back here
       </div>
     </.card>
 
+    <%!-- Phase 5b: the member's default CV PDF engine. Typst and LaTeX
+          (Tectonic) are first-class peers; the CV builder still lets a single
+          export use the other one. --%>
+    <.card>
+      <.section_title>{gettext("CV PDF engine")}</.section_title>
+      <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        {Vutuv.Prefs.hint(:cv_pdf_engine)}
+      </p>
+
+      <.form
+        :let={f}
+        for={@changeset}
+        action={~p"/settings/cv_pdf_engine"}
+        class="mt-5 space-y-5"
+      >
+        <.form_error changeset={@changeset} />
+
+        <div class="sm:max-w-xs">
+          <%= label f, :cv_pdf_engine, Vutuv.Prefs.label(:cv_pdf_engine), class: "block text-sm font-medium text-slate-900 dark:text-white" %>
+          <%= select f, :cv_pdf_engine, pref_options(:cv_pdf_engine), class: input_class() %>
+          <%= error_tag f, :cv_pdf_engine %>
+        </div>
+
+        <div class="pt-1">
+          <.button type="submit">{gettext("Save")}</.button>
+        </div>
+      </.form>
+
+      <div
+        :if={Vutuv.Prefs.customized_in_group?(@user, :cv_pdf)}
+        class="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800"
+      >
+        <.link
+          href={~p"/settings/cv_pdf_engine/reset"}
+          method="post"
+          id="reset-cv-pdf-engine"
+          class="text-sm font-semibold text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+        >
+          {gettext("Reset to the site defaults")}
+        </.link>
+      </div>
+    </.card>
+
     <%!-- Map preferences: the one map service an address on a profile links
           to (Vutuv.Maps.address_link/2), or none at all. --%>
     <.card>

@@ -67,6 +67,8 @@ defmodule VutuvWeb.CVLive do
     user = Repo.preload(user, [:emails, :phone_numbers, :addresses])
 
     period_mode = period_from_params(params) || period_from_session(session) || :months
+    pdf_engines = Vutuv.CvPdf.supported_engines()
+    pdf_engine = resolve_pdf_engine(params, session, user, pdf_engines)
 
     cv = CV.build(user, viewer: current_user, photo: true, period: period_mode)
 
@@ -123,7 +125,9 @@ defmodule VutuvWeb.CVLive do
         :ignore_auto_hide?,
         ignore_auto_hide_from_params(params) || ignore_auto_hide_from_session(session) || false
       )
-      |> assign(:pdf_supported?, Vutuv.CvPdf.supported?())
+      |> assign(:pdf_supported?, pdf_engines != [])
+      |> assign(:pdf_engines, pdf_engines)
+      |> assign(:pdf_engine, pdf_engine)
       |> assign_template_selections(current_user)
       |> put_hide(hide)
 
@@ -159,6 +163,22 @@ defmodule VutuvWeb.CVLive do
     case period_from_string(period) do
       nil -> {:noreply, socket}
       period -> {:noreply, put_period(socket, period)}
+    end
+  end
+
+  # Phase 5b: the PDF engine choice. Only an engine this host can actually
+  # compile is accepted; the member's persisted default lives in settings.
+  def handle_event("engine", %{"engine" => engine}, socket) do
+    case engine_from_string(engine) do
+      nil ->
+        {:noreply, socket}
+
+      engine ->
+        if engine in socket.assigns.pdf_engines do
+          {:noreply, put_pdf_engine(socket, engine)}
+        else
+          {:noreply, socket}
+        end
     end
   end
 
@@ -354,6 +374,9 @@ defmodule VutuvWeb.CVLive do
 
   defp put_period(socket, period), do: socket |> assign(:period, period) |> put_query()
 
+  defp put_pdf_engine(socket, engine),
+    do: socket |> assign(:pdf_engine, engine) |> put_query()
+
   # The export query carried by every print/download link: the hide selection
   # and, for the HTML/print document, the chosen Wikipedia-style toggle. The
   # HTML/print links also carry the "ignore auto-hide" toggle: when on, the
@@ -370,6 +393,7 @@ defmodule VutuvWeb.CVLive do
     tex_query = Map.merge(query, template_param(socket, :latex_template))
     html_template_query = Map.merge(html_query, template_param(socket, :html_template))
     jsonresume_query = Map.merge(query, template_param(socket, :jsonresume_theme, "theme"))
+    pdf_query = Map.merge(tex_query, %{"engine" => Atom.to_string(socket.assigns.pdf_engine)})
 
     socket
     |> assign(:query, query)
@@ -384,7 +408,7 @@ defmodule VutuvWeb.CVLive do
         "odt" => query,
         "html" => html_template_query,
         "tex" => tex_query,
-        "pdf" => tex_query,
+        "pdf" => pdf_query,
         "json" => query,
         "jsonresume" => jsonresume_query
       }
@@ -454,6 +478,41 @@ defmodule VutuvWeb.CVLive do
   defp period_from_string("seasons"), do: :seasons
   defp period_from_string("months"), do: :months
   defp period_from_string(_period), do: nil
+
+  defp engine_from_params(%{"engine" => engine}), do: engine_from_string(engine)
+  defp engine_from_params(_params), do: nil
+
+  defp engine_from_session(session), do: engine_from_string(session["engine"])
+
+  defp engine_from_string("latex"), do: :latex
+  defp engine_from_string("typst"), do: :typst
+  defp engine_from_string(_engine), do: nil
+
+  # Request param > session (the controller passes `?engine=`) > the member's
+  # persisted default > shipped default. A host that lacks the chosen engine
+  # falls back to the first one it can compile so the builder never links a
+  # guaranteed 404.
+  defp resolve_pdf_engine(params, session, user, supported) do
+    wanted =
+      engine_from_params(params) ||
+        engine_from_session(session) ||
+        persisted_pdf_engine(user)
+
+    cond do
+      supported == [] -> wanted
+      wanted in supported -> wanted
+      true -> hd(supported)
+    end
+  end
+
+  defp persisted_pdf_engine(nil),
+    do: engine_from_string(Vutuv.Prefs.default(:cv_pdf_engine)) || :latex
+
+  defp persisted_pdf_engine(user),
+    do: engine_from_string(Vutuv.Prefs.get(user, :cv_pdf_engine)) || :latex
+
+  defp pdf_engine_label(:latex), do: gettext("LaTeX")
+  defp pdf_engine_label(:typst), do: gettext("Typst")
 
   defp shown?(hide, key), do: not MapSet.member?(hide, key)
 
@@ -1022,6 +1081,24 @@ defmodule VutuvWeb.CVLive do
               <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 {gettext("Seasons write e.g. “Winter 2026” instead of a month range.")}
               </p>
+            </div>
+            <div :if={@pdf_supported?} class="mb-4">
+              <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {gettext("PDF engine")}
+              </span>
+              <div class="mt-1.5 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                <button
+                  :for={engine <- @pdf_engines}
+                  type="button"
+                  id={"cv-pdf-engine-#{engine}"}
+                  phx-click="engine"
+                  phx-value-engine={Atom.to_string(engine)}
+                  aria-pressed={to_string(@pdf_engine == engine)}
+                  class={style_button_class(@pdf_engine == engine)}
+                >
+                  {pdf_engine_label(engine)}
+                </button>
+              </div>
             </div>
             <div>
               <label class="mt-3 flex cursor-pointer items-start gap-2 text-xs text-slate-600 dark:text-slate-400">

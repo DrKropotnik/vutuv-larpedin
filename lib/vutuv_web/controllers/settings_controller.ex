@@ -861,6 +861,23 @@ defmodule VutuvWeb.SettingsController do
     reset_prefs(conn, :appearance, gettext("Site theme reset to the site default."))
   end
 
+  # Phase 5b: the member's persisted default CV PDF engine. The CV builder
+  # still offers a per-export choice; this is what an untouched download uses.
+  def update_cv_pdf_engine(conn, %{"user" => params}) do
+    save(
+      conn,
+      Map.take(params, ["cv_pdf_engine"]),
+      "preferences.html",
+      ~p"/settings/preferences",
+      gettext("CV PDF engine saved."),
+      event: "preferences_changed"
+    )
+  end
+
+  def reset_cv_pdf_engine(conn, _params) do
+    reset_prefs(conn, :cv_pdf, gettext("CV PDF engine reset to the site default."))
+  end
+
   # Map preferences (which map service an address links to, or none) are a
   # viewing preference, not public profile content, so they sit on the
   # language & display page.

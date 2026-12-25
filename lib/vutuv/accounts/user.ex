@@ -223,6 +223,11 @@ defmodule Vutuv.Accounts.User do
     # then education categories, then custom sections). Written only through
     # Vutuv.CvSelection's explicit builder save.
     field(:cv_section_order, {:array, :string})
+    # Phase 5b: the member's persisted default CV PDF engine (`latex` or
+    # `typst`), resolved through Vutuv.Prefs; nil inherits the installation
+    # default. Never cast from the CV builder itself — the downloads carry an
+    # explicit `?engine=` when the member picks one for that export.
+    field(:cv_pdf_engine, :string)
     field(:noindex?, :boolean, default: false)
     # The AI counterpart to noindex?: true = AI agents and LLMs may not use
     # this member's content. Independent axes (VutuvWeb.ContentPolicy). The
@@ -663,7 +668,7 @@ defmodule Vutuv.Accounts.User do
   # :email_confirmed? is NOT here either: it flips only via the login-PIN path
   # (Accounts.activate_user/1, its own narrow cast) — castable, it would let a
   # registration self-activate without ever proving control of an email.
-  @optional_fields ~w(noindex? noai? hide_title_from_logged_out? notification_emails? dm_email_each_message? dm_email_delay_minutes email_on_endorsement? email_on_follower? email_on_reference_check? newsletter_emails? saved_search_emails? cv_update_notifications? thread_notifications? browser_notifications? show_online_status? show_mastodon_feed? mastodon_clients? show_code_stats? fediverse_followers? fediverse_reactions? fediverse_replies? also_known_as_input default_map_service post_lines_desktop post_lines_mobile post_hyphenate_desktop post_hyphenate_mobile like_attribution? lie_profile_visibility lie_in_cv headline employment_status employment_status_visibility desired_salary_min desired_salary_currency desired_salary_period desired_salary_visibility desired_workplace_types first_name last_name middle_name nickname honorific_prefix honorific_suffix name_pronunciation gender birthdate birthdate_visibility locale date_region time_zone tag_list auto_post_deletion? auto_post_deletion_after_days auto_post_deletion_keep_photos? auto_post_deletion_keep_answered? auto_post_deletion_keep_bookmarked? auto_post_deletion_delete_replies? auto_post_deletion_min_likes auto_post_deletion_min_bookmarks auto_post_deletion_min_reposts feed_foreign_posts feed_languages feed_tab_ticker? feed_tab_ticker_seconds feed_page_size browser_tab_teaser? low_bandwidth? site_theme beta? like_notification_cap)a
+  @optional_fields ~w(noindex? noai? hide_title_from_logged_out? notification_emails? dm_email_each_message? dm_email_delay_minutes email_on_endorsement? email_on_follower? email_on_reference_check? newsletter_emails? saved_search_emails? cv_update_notifications? thread_notifications? browser_notifications? show_online_status? show_mastodon_feed? mastodon_clients? show_code_stats? fediverse_followers? fediverse_reactions? fediverse_replies? also_known_as_input default_map_service post_lines_desktop post_lines_mobile post_hyphenate_desktop post_hyphenate_mobile like_attribution? lie_profile_visibility lie_in_cv headline employment_status employment_status_visibility desired_salary_min desired_salary_currency desired_salary_period desired_salary_visibility desired_workplace_types first_name last_name middle_name nickname honorific_prefix honorific_suffix name_pronunciation gender birthdate birthdate_visibility locale date_region time_zone tag_list auto_post_deletion? auto_post_deletion_after_days auto_post_deletion_keep_photos? auto_post_deletion_keep_answered? auto_post_deletion_keep_bookmarked? auto_post_deletion_delete_replies? auto_post_deletion_min_likes auto_post_deletion_min_bookmarks auto_post_deletion_min_reposts feed_foreign_posts feed_languages feed_tab_ticker? feed_tab_ticker_seconds feed_page_size browser_tab_teaser? low_bandwidth? site_theme cv_pdf_engine beta? like_notification_cap)a
 
   # Free text a member types, trimmed before any rule reads it.
   @trimmed_fields ~w(first_name last_name middle_name nickname honorific_prefix honorific_suffix headline)a
@@ -880,6 +885,7 @@ defmodule Vutuv.Accounts.User do
       Prefs.pref!(:lie_profile_visibility).values
     )
     |> validate_inclusion(:lie_in_cv, Prefs.pref!(:lie_in_cv).values)
+    |> validate_inclusion(:cv_pdf_engine, Prefs.pref!(:cv_pdf_engine).values)
     |> normalize_feed_languages()
     # Post-display line clamp: 0 means "no truncation"; anything above is a
     # line count, capped so nobody stores an absurd value (the bound comes from

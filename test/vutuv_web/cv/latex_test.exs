@@ -78,41 +78,57 @@ defmodule VutuvWeb.CV.LatexTest do
   end
 
   describe "render/1" do
-    test "emits section and entry bookmarks for the PDF outline" do
+    test "uses real sections styled with titlesec and hyperref bookmarks" do
       tex = Latex.render(cv())
 
-      assert tex =~ ~S(\newcounter{cvsection})
-      assert tex =~ ~S(\newcounter{cventry})
-      assert tex =~ ~S(\pdfbookmark[1]{#2}{cvsection.\arabic{cvsection}})
-      assert tex =~ ~S(\pdfbookmark[2]{#2}{cvsection.\arabic{cvsection}.entry.\arabic{cventry}})
-      assert tex =~ ~S(\cvsection{Experience}{Experience})
-      assert tex =~ "\\cvsection{Experience}{Experience}\n\\nopagebreak\n\\cventry"
+      assert tex =~ ~S(\usepackage{titlesec})
+      assert tex =~ ~S(\usepackage[hidelinks]{hyperref})
+      assert tex =~ ~S(\setcounter{secnumdepth}{0})
 
       assert tex =~
-               ~S(\cventry{\textbf{Engineer}\nobreak\hfill\mbox{\small 2020 \textendash{} 2021}\par}{Engineer})
+               ~S(\titleformat{\section}{\Large\bfseries}{}{0pt}{}[\vspace{1pt}\titlerule[0.4pt]])
+
+      assert tex =~ ~S(\titlespacing*{\section}{0pt}{10pt}{6pt})
+      assert tex =~ "\\section{Experience}\n\\nopagebreak\n\\textbf{Engineer}"
+
+      # hyperref owns the PDF outline; no manual counters or bookmarks.
+      refute tex =~ "\\cvsection"
+      refute tex =~ "\\cventry"
+      refute tex =~ "\\newcounter"
+      refute tex =~ "\\pdfbookmark"
+
+      assert tex =~
+               "\\textbf{Engineer}\\nobreak\\hfill\\mbox{\\small 2020 \\textendash{} 2021}\\par"
+
+      assert tex =~ "\\section{Experience}"
     end
 
-    test "safe bookmark text accompanies an escaped heading" do
+    test "section headings keep escaped text and are never uppercased" do
       sections = [%{heading: "Certificates & Licenses", entries: []}]
       tex = Latex.render(cv(%{sections: sections}))
 
-      assert tex =~ ~S(\cvsection{Certificates \& Licenses}{Certificates \& Licenses})
-    end
-
-    test "uses a large bold section heading in normal case, never uppercased" do
-      tex = Latex.render(cv())
-      assert tex =~ ~S({\Large\bfseries #1})
+      assert tex =~ ~S(\section{Certificates \& Licenses})
       # The user's hard rule (todo #14): never \MakeUppercase section headings.
       refute tex =~ "MakeUppercase"
+      assert tex =~ ~S(\titleformat{\section}{\Large\bfseries})
     end
 
-    test "hides link borders and suppresses automatic hyphenation" do
+    test "is ragged-right globally and justifies only the masthead header block" do
       tex = Latex.render(cv())
 
-      assert tex =~ ~S(\usepackage[hidelinks]{hyperref})
+      assert tex =~ ~S(\usepackage{ragged2e})
       assert tex =~ ~S(\raggedright)
+
+      assert tex =~
+               "\\newenvironment{cvheader}{%\n  \\par\\begingroup\n  \\hyphenpenalty=1000\n  \\exhyphenpenalty=1000\n  \\justifying\n}{\\par\\endgroup}"
+
+      assert tex =~ ~S(\begin{cvheader})
+      assert tex =~ ~S(\end{cvheader})
+      # Contact/header lines carry the penalties; URLs and entry descriptions
+      # stay ragged-right and never enter the justifying environment.
       assert tex =~ ~S(\hyphenpenalty=1000)
       assert tex =~ ~S(\exhyphenpenalty=1000)
+      refute tex =~ "\\justifying\n\\url"
     end
 
     test "renders clickable mailto and tel contact links" do
@@ -143,7 +159,7 @@ defmodule VutuvWeb.CV.LatexTest do
       tex = Latex.render(cv(%{sections: sections}))
 
       assert tex =~
-               "\\cventry{\\textbf{Engineer}\\par}{Engineer}\n\\nopagebreak\n\\begin{itemize}"
+               "\\textbf{Engineer}\\par\n\\nopagebreak\n\\begin{itemize}"
 
       assert tex =~ "\\item Built things"
     end
@@ -166,9 +182,8 @@ defmodule VutuvWeb.CV.LatexTest do
       tex = Latex.render(cv(%{sections: sections}))
 
       assert tex =~
-               "\\cventry{\\textbf{BSc, Informatik}" <>
-                 "\\nobreak\\hfill\\mbox{\\small 2014 \\textendash{} 2018}\\par}" <>
-                 "{BSc, Informatik}\n\\nopagebreak\n" <>
+               "\\textbf{BSc, Informatik}" <>
+                 "\\nobreak\\hfill\\mbox{\\small 2014 \\textendash{} 2018}\\par\n\\nopagebreak\n" <>
                  "{\\small\\color{cvmuted} Faculty 0}\\par"
     end
 

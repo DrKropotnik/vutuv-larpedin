@@ -24,6 +24,7 @@
           tailwindcss_4
           poppler-utils
           tectonic # Phase 5b: server-side CV PDF compilation (capability-probed)
+          typst # Phase 5b: second first-class CV PDF engine (capability-probed)
           ffmpeg
           util-linux
           coreutils

@@ -1,0 +1,86 @@
+name: Test offload
+
+# Runs the changed/targeted test slices off the 2 GiB dev box. The full
+# `mix precommit` stays in ci.yml; this keeps iteration on the fork's dev
+# branch fast while still compiling with warnings as errors and exercising
+# the touched CV/translation surfaces against a real postgres.
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: test-offload-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vutuv1_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      MIX_ENV: test
+      DATABASE_HOST: 127.0.0.1
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install poppler-utils and ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils ffmpeg
+
+      - name: Install typst
+        run: |
+          curl -fsSL https://github.com/typst/typst/releases/latest/download/typst-x86_64-unknown-linux-musl.tar.xz \
+            | tar -xJ --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst
+          typst --version
+
+      - name: Set up Elixir/OTP
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28.5.0.1"
+          elixir-version: "1.20.0-otp-28"
+
+      - name: Cache deps and _build
+        uses: actions/cache@v5
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-test-${{ hashFiles('mix.lock', 'config/*.exs') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-test-
+            ${{ runner.os }}-mix-
+
+      - name: Fetch dependencies
+        run: mix deps.get
+
+      - name: Compile (warnings as errors)
+        run: mix compile --warnings-as-errors
+
+      - name: Check formatting
+        run: mix format --check-formatted
+
+      - name: Run targeted tests
+        run: |
+          mix test \
+            test/vutuv/cv_pdf_test.exs \
+            test/vutuv_web/cv/typst_test.exs \
+            test/vutuv_web/cv/latex_test.exs \
+            test/vutuv_web/cv/html_test.exs \
+            test/vutuv_web/controllers/cv_controller_test.exs \
+            test/vutuv_web/live/cv_live_test.exs
