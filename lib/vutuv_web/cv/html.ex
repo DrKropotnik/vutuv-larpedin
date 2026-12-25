@@ -31,15 +31,6 @@ defmodule VutuvWeb.CV.Html do
   alias VutuvWeb.CV.LieExport
   alias VutuvWeb.Markdown
 
-  @doc """
-  Options:
-
-    * `:style` — `:classic` (default) or `:wikipedia` (phase 4b), also
-      accepted as `"classic"`/`"wikipedia"`; anything else falls back to
-      classic. Only the stylesheet and `<body>` class differ.
-    * `:print_hint` — prepend the screen-only "print this to get a PDF"
-      helper bar (the preview passes it; the download stays clean).
-  """
   @styles [:classic, :wikipedia]
 
   # The site theme this CV belongs to (todo #13). The CV builder puts the
@@ -73,6 +64,15 @@ defmodule VutuvWeb.CV.Html do
     gettext("From %{name}, %{tagline}", name: SiteThemes.name(theme), tagline: theme.tagline)
   end
 
+  @doc """
+  Options:
+
+    * `:style` — `:classic` (default) or `:wikipedia` (phase 4b), also
+      accepted as `"classic"`/`"wikipedia"`; anything else falls back to
+      classic. Only the stylesheet and `<body>` class differ.
+    * `:print_hint` — prepend the screen-only "print this to get a PDF"
+      helper bar (the preview passes it; the download stays clean).
+  """
   def render(cv, opts \\ []) do
     cv = LieExport.prepare(cv)
 

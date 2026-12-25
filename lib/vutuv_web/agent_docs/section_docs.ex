@@ -146,7 +146,6 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
   defp entry_title(:job_references, entry), do: entry.title
 
   defp entry(:work_experiences, record), do: work_entry(record)
-  defp entry(:educations, record), do: education_entry(record)
   defp entry(:languages, record), do: language_entry(record)
   defp entry(:publications, record), do: publication_entry(record)
   defp entry(:links, record), do: link_entry(record)
