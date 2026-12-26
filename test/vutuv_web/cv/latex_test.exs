@@ -86,7 +86,7 @@ defmodule VutuvWeb.CV.LatexTest do
       assert tex =~ ~S(\setcounter{secnumdepth}{0})
 
       assert tex =~
-               ~S(\titleformat{\section}{\Large\bfseries}{}{0pt}{}[\vspace{1pt}\titlerule[0.4pt]])
+               ~S(\titleformat{\section}{\Large\bfseries}{}{0pt}{}[\vspace{1pt}\titlerule])
 
       assert tex =~ ~S(\titlespacing*{\section}{0pt}{10pt}{6pt})
       assert tex =~ "\\section{Experience}\n\\nopagebreak\n\\textbf{Engineer}"

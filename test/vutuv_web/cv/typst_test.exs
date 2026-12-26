@@ -161,7 +161,7 @@ defmodule VutuvWeb.CV.TypstTest do
 
       source = Typst.render(cv(%{sections: sections}))
 
-      assert source =~ "line one#linebreak()line two"
+      assert source =~ "line one #linebreak() line two"
       assert source =~ ~S|#enum([first], [second])|
     end
   end

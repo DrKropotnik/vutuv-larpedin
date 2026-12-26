@@ -68,7 +68,7 @@ defmodule VutuvWeb.CV.Latex do
     \\setlength{\\parindent}{0pt}
     \\setlength{\\parskip}{0pt}
     \\setcounter{secnumdepth}{0}
-    \\titleformat{\\section}{\\Large\\bfseries}{}{0pt}{}[\\vspace{1pt}\\titlerule[0.4pt]]
+    \\titleformat{\\section}{\\Large\\bfseries}{}{0pt}{}[\\vspace{1pt}\\titlerule]
     \\titlespacing*{\\section}{0pt}{10pt}{6pt}
     \\raggedright
     \\hyphenpenalty=1000

@@ -172,7 +172,7 @@ defmodule VutuvWeb.CV.Typst do
     "#enum(#{Enum.map_join(items, ", ", &"[#{multiline(&1)}]")})"
   end
 
-  defp multiline(text), do: text |> esc() |> String.replace("\n", "#linebreak()")
+  defp multiline(text), do: text |> esc() |> String.replace("\n", " #linebreak() ")
 
   defp skills([]), do: ""
 
