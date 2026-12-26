@@ -900,12 +900,16 @@ defmodule VutuvWeb.CV.Html do
 
   # Wikipedia-style (Phase 4b): a full article-page reproduction. Design
   # values were reconciled against the official Vector 2022 LESS sources
-  # (`skins.vector.styles/variables.less`, `typography.less` and the header,
-  # search and footer component styles): 99.75rem page container, 3.125rem
-  # header, 12.25rem navigation column, 31.25rem search field, 14px/1.5714
-  # article body and 1.8em/1.5em serif headings. The clone measurements
-  # remain only for the infobox, which Vector itself does not style. The CSS
-  # is vutuv's own implementation; the A4 print rules stay.
+  # (`skins.vector.styles`: `variables.less`, `typography.less`, `links.less`,
+  # `layouts/screen.less`, `layouts/grid.less`, and the Header, SearchBox,
+  # UserLinks, MenuTabs, PageTitlebar, Logo and Footer components): 99.75rem
+  # page container with 24/44/52px horizontal padding, 3.125rem header,
+  # 20px header-start gap, 12.25rem navigation column, 31.25rem search field,
+  # 59.25rem content measure, 14px/1.5714 article body, 1.8em/1.5em serif
+  # headings, 2px selected-tab underline and the official footer spacing.
+  # The clone measurements remain only for the infobox, which Vector itself
+  # does not style. The CSS is vutuv's own implementation; the A4 print rules
+  # stay.
   defp css_wikipedia do
     """
     /* Credit: the Wikipedia / MediaWiki Vector 2022 design is
@@ -915,7 +919,14 @@ defmodule VutuvWeb.CV.Html do
     * { box-sizing: border-box; }
     html, body { margin: 0; font-family: sans-serif; }
     body { background: #f8f9fa; color: #202122; }
-    .wiki-page { max-width: 99.75rem; margin: 0 auto; background: #fff; min-height: 100vh; }
+    .wiki-page { max-width: 99.75rem; margin: 0 auto; padding: 0 1.5rem;
+                 background: #fff; min-height: 100vh; }
+    @media (min-width: 1000px) {
+      .wiki-page { padding-left: 2.75rem; padding-right: 2.75rem; }
+    }
+    @media (min-width: 1200px) {
+      .wiki-page { padding-left: 3.25rem; padding-right: 3.25rem; }
+    }
 
     /* Links: official progressive-link colors, scoped to the surfaces that
        carry them; sidebar and logo links set their own color below. */
@@ -933,8 +944,8 @@ defmodule VutuvWeb.CV.Html do
        search bar with its magnifier icon, right-side personal links and the
        appearance control. */
     .wiki-sidebar-toggle { position: absolute; opacity: 0; pointer-events: none; }
-    .wiki-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
-                   min-height: 3.125rem; padding: 0.5rem 1.5rem; background: #fff; }
+    .wiki-header { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem;
+                   min-height: 3.125rem; padding: 0.5rem 0; background: #fff; }
     .wiki-menu-button { display: inline-flex; align-items: center; justify-content: center;
                         width: 32px; height: 32px; border-radius: 2px; color: #202122;
                         cursor: pointer; }
@@ -965,7 +976,7 @@ defmodule VutuvWeb.CV.Html do
     .wiki-search button:active { background: #eaecf0; }
 
     .wiki-personal { display: flex; align-items: center; gap: 0.75rem; margin-left: 0.25rem;
-                     font-size: 12.8px; white-space: nowrap; }
+                     font-size: 0.875em; white-space: nowrap; }
     .wiki-personal a, .wiki-personal summary { color: #202122; text-decoration: none; cursor: pointer; }
     .wiki-personal a:hover, .wiki-personal summary:hover { text-decoration: underline; }
     .wiki-appearance { position: relative; }
@@ -979,8 +990,8 @@ defmodule VutuvWeb.CV.Html do
                             font-size: 12.4px; line-height: 1.7; white-space: nowrap; }
     .wiki-appearance-menu span { font-weight: 700; margin-right: 4px; }
 
-    /* Columns: sidebar + main. */
-    .wiki-columns { display: flex; padding: 0 1.5rem; }
+    /* Columns: sidebar + main. The page container owns the horizontal padding. */
+    .wiki-columns { display: flex; padding: 0; }
 
     .wiki-sidebar { flex: 0 0 12.25rem; margin-right: 1.5rem; padding-top: 16px;
                     font-size: 13px; line-height: 1.6; }
@@ -1000,9 +1011,14 @@ defmodule VutuvWeb.CV.Html do
     .wiki-tabs { display: flex; justify-content: space-between; align-items: center;
                  gap: 1rem; border-bottom: 1px solid #eaecf0; font-size: 13px; }
     .wiki-tabs-left, .wiki-tabs-right { display: flex; align-items: center; gap: 1rem; }
-    .wiki-tab { color: #36c; text-decoration: none; padding: 6px 0; }
-    .wiki-tab:hover { color: #3056a9; text-decoration: underline; }
+    .wiki-tab { position: relative; display: inline-flex; align-items: center;
+                min-height: 2rem; color: #36c; text-decoration: none; padding: 0 0.5rem; }
+    .wiki-tab::after { position: absolute; bottom: 0; left: 0; width: 100%; height: 2px;
+                       background-color: transparent; content: ""; }
+    .wiki-tab:hover { color: #3056a9; text-decoration: none; }
+    .wiki-tab:hover::after { background-color: #3056a9; }
     .wiki-tab-active { color: #202122; font-weight: 700; }
+    .wiki-tab-active::after { background-color: #202122; }
     .wiki-title-row { display: flex; align-items: center; justify-content: space-between;
                       gap: 1rem; }
     .wiki-first-heading { margin: 0; padding: 8px 0 4px; color: #101418;
@@ -1018,8 +1034,9 @@ defmodule VutuvWeb.CV.Html do
 
     /* Article body: official Vector 2022 metrics — 14px sans, 1.5714 line
        height, serif section headings over a fine rule. */
-    .wiki-article { flex: 1; min-width: 0; padding-right: 12.32px; font-size: 14px;
-                    line-height: 1.5714285; }
+    .wiki-article { flex: 1; min-width: 0; max-width: 59.25rem; padding-right: 12.32px;
+                    font-size: 14px; line-height: 1.5714285; }
+    .wiki-article a { word-wrap: break-word; }
     .wiki-article > :first-child { margin-top: 0; }
     .wiki-article p { margin: 0.5em 0 1em 0; }
     .wiki-article ul, .wiki-article ol { margin: 0.3em 0 0 1.6em; padding: 0; }
@@ -1069,8 +1086,9 @@ defmodule VutuvWeb.CV.Html do
     .wiki-infobox-label { flex: 0 0 40%; }
     .wiki-infobox-contact { display: block; }
 
-    /* Footer: provenance/legal lines and the installation links row. */
-    .wiki-footer { margin-top: 24px; padding: 12px 0 24px; border-top: 1px solid #a2a9b1;
+    /* Footer: official container spacing (50px above, 82px below) and 12px
+       provenance/legal lines. */
+    .wiki-footer { margin-top: 50px; padding: 0.75em 0 82px; border-top: 1px solid #a2a9b1;
                    font-size: 12px; line-height: 16.8px; }
     .wiki-footer-links { margin-top: 6px; }
     .wiki-footer-links a { margin-right: 8.7px; }
@@ -1080,7 +1098,7 @@ defmodule VutuvWeb.CV.Html do
     /* Narrow screens: sidebar away, infobox above the article (the clone
        hides its chrome below 720px the same way). */
     @media (max-width: 880px) {
-      .wiki-columns { padding: 0 1rem; }
+      .wiki-page { padding-left: 1rem; padding-right: 1rem; }
       .wiki-sidebar { display: none; }
       .wiki-sidebar-toggle:checked ~ .wiki-page .wiki-columns { flex-direction: column; }
       .wiki-sidebar-toggle:checked ~ .wiki-page .wiki-sidebar { display: block; flex: none;
@@ -1120,7 +1138,9 @@ defmodule VutuvWeb.CV.Html do
       .wiki-tabs { border-color: #27292d; }
       .wiki-tab { color: #88a3e8; }
       .wiki-tab:hover { color: #a6bbf5; }
+      .wiki-tab:hover::after { background-color: #a6bbf5; }
       .wiki-tab-active { color: #eaecf0; }
+      .wiki-tab-active::after { background-color: #eaecf0; }
       .wiki-toc-toggle { color: #eaecf0; border-color: #72777d; }
       .wiki-toc-toggle:hover { background: #27292d; }
       .wiki-tagline { color: #a2a9b1; }
@@ -1151,8 +1171,9 @@ defmodule VutuvWeb.CV.Html do
     @media print {
       @page { size: A4; margin: 18mm; }
       body { background: #fff; }
-      .wiki-page { max-width: none; min-height: 0; }
+      .wiki-page { max-width: none; min-height: 0; padding-left: 0; padding-right: 0; }
       .wiki-header { min-height: 0; padding: 0 0 8px; }
+      .wiki-footer { margin-top: 12px; padding: 8px 0 0; }
       .wiki-search, .wiki-sidebar, .wiki-footer-links, .wiki-tabs,
       .wiki-personal, .wiki-menu-button, .wiki-toc-toggle { display: none; }
       .wiki-columns { padding: 0; }

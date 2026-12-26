@@ -452,7 +452,10 @@ defmodule VutuvWeb.CVLiveTest do
   describe "the owner's saved CV choices" do
     setup :owner_conn
 
-    test "the season toggle rides along in every download link", %{conn: conn, owner: owner} do
+    test "the season toggle rides along in every download link and Save persists it", %{
+      conn: conn,
+      owner: owner
+    } do
       {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
 
       assert has_element?(view, "#cv-period-months[aria-pressed='true']")
@@ -463,6 +466,13 @@ defmodule VutuvWeb.CVLiveTest do
       assert has_element?(view, "#cv-period-seasons[aria-pressed='true']")
       assert has_element?(view, "#cv-download-docx[href*='period=seasons']")
       assert has_element?(view, "#cv-download-html[href*='period=seasons']")
+
+      view |> element("#cv-save") |> render_click()
+      assert Repo.reload(owner).cv_period_mode == "seasons"
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      assert has_element?(view, "#cv-period-seasons[aria-pressed='true']")
+      assert has_element?(view, "#cv-download-docx[href*='period=seasons']")
 
       view |> element("#cv-period-months") |> render_click()
       refute has_element?(view, "#cv-download-docx[href*='period=seasons']")

@@ -131,6 +131,9 @@ defmodule VutuvWeb.CV.HtmlTest do
     assert html =~ "Linux Libertine"
     assert html =~ "#36c"
     assert html =~ "#202122"
+    assert html =~ "max-width: 59.25rem"
+    assert html =~ "height: 2px"
+    assert html =~ "padding: 0.75em 0 82px"
     assert html =~ "@media print"
   end
 

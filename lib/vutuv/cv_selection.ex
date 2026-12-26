@@ -159,6 +159,7 @@ defmodule Vutuv.CvSelection do
            :ok <- persist_contacts(user, hide),
            :ok <- persist_primary_contacts(user, Keyword.get(opts, :primary_contacts)),
            :ok <- persist_contact_selections(user, Keyword.get(opts, :contact_selections)),
+           :ok <- persist_period_mode(user, Keyword.get(opts, :period_mode)),
            :ok <-
              persist_section_order(
                user,
@@ -250,6 +251,17 @@ defmodule Vutuv.CvSelection do
   end
 
   defp persist_contact_selections(_user, _selections), do: :ok
+
+  # The CV-wide date-display default. Only the two supported modes are stored;
+  # anything else (including nil from a stale builder) leaves the current value
+  # alone rather than silently resetting the member's choice.
+  defp persist_period_mode(user, mode) do
+    case normalize_period_mode(mode) do
+      nil -> :ok
+      value when value == user.cv_period_mode -> :ok
+      value -> update_user(user, %{cv_period_mode: value})
+    end
+  end
 
   defp persist_entry_periods(cv, periods) when is_map(periods) do
     if map_size(periods) == 0 do

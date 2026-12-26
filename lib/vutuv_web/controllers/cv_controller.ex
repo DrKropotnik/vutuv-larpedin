@@ -207,10 +207,10 @@ defmodule VutuvWeb.CVController do
     do: render_format("tex", cv, style, params, user)
 
   # The CV's date-display choice (todo #14): `?period=seasons` writes seasons
-  # instead of month ranges. Anything else keeps the month ranges; the machine
-  # formats' ISO dates are unaffected either way.
+  # instead of month ranges. nil inherits the member's persisted default (and
+  # ultimately months); the machine formats' ISO dates are unaffected either way.
   defp parse_period(%{"period" => "seasons"}), do: :seasons
-  defp parse_period(_params), do: :months
+  defp parse_period(_params), do: nil
 
   # A member template selected for the export (`?template=<id>`), resolved to
   # the body of the matching format among the member's own or an

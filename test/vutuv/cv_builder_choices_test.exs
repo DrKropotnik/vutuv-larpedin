@@ -207,6 +207,34 @@ defmodule Vutuv.CvBuilderChoicesTest do
       assert "3/2018 - 8/2020" in staged
       assert "Spring 2018 - Summer 2020" in staged
     end
+
+    test "the CV-wide choice is persisted and a per-entry choice still wins" do
+      user = insert(:user)
+      pinned = work(user, "Pinned", "employment", 3, 2018, 8, 2020)
+      _default = work(user, "Default", "internship", 3, 2018, 8, 2020)
+
+      user =
+        user
+        |> Ecto.Changeset.change(%{cv_period_mode: "seasons"})
+        |> Repo.update!()
+
+      pinned =
+        pinned
+        |> Ecto.Changeset.change(%{cv_period_mode: "months"})
+        |> Repo.update!()
+
+      periods =
+        user
+        |> CV.build()
+        |> Map.fetch!(:sections)
+        |> Enum.flat_map(& &1.entries)
+        |> Enum.map(& &1.period)
+        |> Enum.sort()
+
+      assert "Spring 2018 - Summer 2020" in periods
+      assert "3/2018 - 8/2020" in periods
+      assert pinned.cv_period_mode == "months"
+    end
   end
 
   describe "section order" do
@@ -310,6 +338,17 @@ defmodule Vutuv.CvBuilderChoicesTest do
                CvSelection.persist(user, cv, MapSet.new(), entry_periods: %{job.id => nil})
 
       assert Repo.get!(Vutuv.Profiles.WorkExperience, job.id).cv_period_mode == nil
+    end
+
+    test "saves the CV-wide date-display default" do
+      user = insert(:user)
+      work(user, "Developer", "employment", 1, 2020, nil, nil)
+      cv = CV.build(user)
+
+      assert {:ok, _user} =
+               CvSelection.persist(user, cv, MapSet.new(), period_mode: :seasons)
+
+      assert Repo.get!(User, user.id).cv_period_mode == "seasons"
     end
   end
 end

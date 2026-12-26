@@ -106,10 +106,11 @@ defmodule VutuvWeb.CV do
     * `:photo` — `true` also derives the avatar as a JPEG data URI (used by
       the HTML/print rendering only, so the text formats skip the image
       work); `:url` takes the served avatar's URL instead.
-    * `:period` — `:months` (default) keeps the `3/2018 - 2/2020` date ranges;
+    * `:period` — `:months` keeps the `3/2018 - 2/2020` date ranges;
       `:seasons` writes meteorological seasons instead (`Winter 2026`,
-      `Summer 2026`), the CV's coarser date display (todo #14). Machine
-      formats keep their ISO `year_month` values either way.
+      `Summer 2026`), the CV's coarser date display (todo #14). nil (or
+      omitted) inherits the member's persisted `cv_period_mode`, defaulting to
+      months. Machine formats keep their ISO `year_month` values either way.
     * `:locale` — the reader's language (phase 9): the member's
       `Vutuv.ProfileTranslations` for it overlay the built map's element
       texts, every missing translation falling back to the original. nil
@@ -119,7 +120,7 @@ defmodule VutuvWeb.CV do
     user = preload(user)
     viewer = Keyword.get(opts, :viewer)
     vk = Vutuv.CvVisibility.viewer_kind(viewer)
-    period_mode = Keyword.get(opts, :period, :months)
+    period_mode = Keyword.get(opts, :period) || persisted_period_mode(user) || :months
     entry_periods = Keyword.get(opts, :entry_periods, %{})
 
     # Phase 9: resolve the reader's translations once and overlay them onto
@@ -514,6 +515,10 @@ defmodule VutuvWeb.CV do
       auto_hide?: edu.auto_hide?
     }
   end
+
+  defp persisted_period_mode(%{cv_period_mode: "seasons"}), do: :seasons
+  defp persisted_period_mode(%{cv_period_mode: "months"}), do: :months
+  defp persisted_period_mode(_user), do: nil
 
   # An entirely undated entry shows no period (format_duration/4 would call
   # the missing end date "Present", which is only right when a start exists).

@@ -13,6 +13,7 @@ defmodule Vutuv.Outbound.EncryptWireTest do
   use Vutuv.DataCase, async: false
 
   alias Vutuv.Mailer.SMTP
+  alias Vutuv.Newsletters
   alias Vutuv.Notifications.Emailer
   alias Vutuv.Outbound.Wkd
   alias Vutuv.Settings
@@ -46,6 +47,14 @@ defmodule Vutuv.Outbound.EncryptWireTest do
   defp public_key_binary do
     [entry | _] =
       File.read!(Path.expand("../../support/fixtures/wkd/recipient-public.asc", __DIR__))
+      |> OpenPGP.Radix64.decode()
+
+    entry.data
+  end
+
+  defp ecdh_public_key_binary do
+    [entry | _] =
+      File.read!(Path.expand("../../support/fixtures/wkd/recipient-ecdh-public.asc", __DIR__))
       |> OpenPGP.Radix64.decode()
 
     entry.data
@@ -85,7 +94,10 @@ defmodule Vutuv.Outbound.EncryptWireTest do
 
   # The armored message out of a rendered message, decrypted back to its
   # literal-data payload.
-  defp decrypted_inner_body(wire_body) do
+  defp decrypted_inner_body(wire_body, secret_armor \\ nil) do
+    secret_armor =
+      secret_armor || Path.expand("../../support/fixtures/wkd/recipient-secret.asc", __DIR__)
+
     # The split consumes the marker: the first piece is everything before it.
     [_before, rest] = String.split(wire_body, "-----BEGIN PGP MESSAGE-----", parts: 2)
 
@@ -96,7 +108,7 @@ defmodule Vutuv.Outbound.EncryptWireTest do
     [pkesk, seipd | _] = entry.data |> OpenPGP.list_packets() |> OpenPGP.cast_packets()
 
     [secret_entry | _] =
-      File.read!(Path.expand("../../support/fixtures/wkd/recipient-secret.asc", __DIR__))
+      File.read!(secret_armor)
       |> OpenPGP.Radix64.decode()
 
     sk =
@@ -185,5 +197,53 @@ defmodule Vutuv.Outbound.EncryptWireTest do
     assert session.body =~ @inner_body
     refute session.body =~ "multipart/encrypted"
     refute_receive :directory_was_called, 200
+  end
+
+  test "a newsletter test send to an ECDH (ProtonMail-shaped) recipient is encrypted on the wire" do
+    Settings.put("wkd_email_encryption", true)
+
+    stub_directory(fn conn ->
+      Plug.Conn.send_resp(conn, 200, ecdh_public_key_binary())
+    end)
+
+    admin = insert(:activated_user, first_name: "Erika", admin?: true)
+
+    {:ok, newsletter} =
+      Newsletters.create_newsletter(
+        %{"subject" => "Newsletter encryption", "body" => @inner_body},
+        admin
+      )
+
+    {:ok, _sink, port} = SMTPSink.start_link(self())
+
+    prev_mailer = Application.get_env(:vutuv, Vutuv.Mailer)
+
+    Application.put_env(:vutuv, Vutuv.Mailer,
+      adapter: SMTP,
+      relay: "127.0.0.1",
+      port: port,
+      tls: :never,
+      auth: :never,
+      no_mx_lookups: true,
+      retries: 0
+    )
+
+    on_exit(fn ->
+      if prev_mailer,
+        do: Application.put_env(:vutuv, Vutuv.Mailer, prev_mailer),
+        else: Application.delete_env(:vutuv, Vutuv.Mailer)
+    end)
+
+    assert {:ok, delivery} =
+             Newsletters.deliver_test(newsletter, "wkd-ecdh@example.org", admin)
+
+    assert delivery.status == "sent"
+    assert_receive {:smtp_session, session}, 5_000
+
+    assert session.rcpt_to == ["<wkd-ecdh@example.org>"]
+    assert session.body =~ "multipart/encrypted"
+    assert session.body =~ "Content-Type: application/pgp-encrypted"
+    assert session.body =~ "-----BEGIN PGP MESSAGE-----"
+    refute session.body =~ @inner_body
   end
 end

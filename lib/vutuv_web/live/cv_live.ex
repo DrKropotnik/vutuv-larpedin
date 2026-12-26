@@ -66,7 +66,10 @@ defmodule VutuvWeb.CVLive do
     # map only carries what this viewer may see), so they are loaded here too.
     user = Repo.preload(user, [:emails, :phone_numbers, :addresses])
 
-    period_mode = period_from_params(params) || period_from_session(session) || :months
+    period_mode =
+      period_from_params(params) || period_from_session(session) || persisted_period(user) ||
+        :months
+
     pdf_engines = Vutuv.CvPdf.supported_engines()
     pdf_engine = resolve_pdf_engine(params, session, user, pdf_engines)
 
@@ -318,6 +321,7 @@ defmodule VutuvWeb.CVLive do
     case CvSelection.persist(socket.assigns.user, socket.assigns.cv, socket.assigns.hide,
            contact_selections: socket.assigns.selected_contacts,
            entry_periods: socket.assigns.entry_periods,
+           period_mode: socket.assigns.period,
            section_order: socket.assigns.section_order,
            original_section_order: socket.assigns.original_section_order
          ) do
@@ -526,6 +530,9 @@ defmodule VutuvWeb.CVLive do
   defp period_from_params(_params), do: nil
 
   defp period_from_session(session), do: period_from_string(session["period"])
+
+  defp persisted_period(%{cv_period_mode: mode}), do: period_from_string(mode)
+  defp persisted_period(_user), do: nil
 
   defp period_from_string("seasons"), do: :seasons
   defp period_from_string("months"), do: :months

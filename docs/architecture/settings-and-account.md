@@ -592,8 +592,11 @@ categories (university, apprenticeship, school — collapsed to one "Education"
 section for the common degrees-only member, like the profile), tags, spoken
 languages (#865), certificates & licenses (#859), links, social media
 accounts, the member's selected email addresses / phone numbers / addresses as
-contact details, and the personal details (date of birth). Whenever a new
-profile data section ships, add it here too.
+contact details, and the personal details (date of birth). The builder's
+CV-wide months/seasons date choice and each entry's override are persisted with
+the selection; identical season endpoints collapse to one. Custom sections also
+carry a persisted listing mode (detailed, bullets, inline or comma). Whenever a
+new profile data section ships, add it here too.
 
 One renderer per format, all dependency-free (nothing for an air-gapped
 install to configure):

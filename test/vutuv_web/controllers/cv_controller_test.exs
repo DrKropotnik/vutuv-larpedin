@@ -508,6 +508,19 @@ defmodule VutuvWeb.CVControllerTest do
       assert tex =~ "Spring 2020 \\textendash{} Present"
     end
 
+    test "a download without ?period inherits the member's persisted default", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+
+      user
+      |> Changeset.change(%{cv_period_mode: "seasons"})
+      |> Repo.update!()
+
+      tex = conn |> get(~p"/#{user}/cv/download/tex") |> response(200)
+
+      assert tex =~ "Spring 2020 \\textendash{} Present"
+      refute tex =~ "3/2020"
+    end
+
     test "the file formats stay attachments", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
 
