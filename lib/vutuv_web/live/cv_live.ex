@@ -78,6 +78,8 @@ defmodule VutuvWeb.CVLive do
         locale: socket.assigns.locale
       )
 
+    selected_contacts = load_contact_selections(user)
+
     # The selection starts from the per-item `auto_hide?` flags every toggle
     # sinks to (`Vutuv.CvSelection`) — for the member and for a visitor alike,
     # so the builder agrees with a direct print/download. It is filtered
@@ -124,7 +126,8 @@ defmodule VutuvWeb.CVLive do
       |> assign(:touched, MapSet.new())
       |> assign(:style, style_from_params(params) || style_from_session(session) || :classic)
       |> assign(:period, period_mode)
-      |> assign(:primary_contacts, primary_contacts(user))
+      |> assign(:selected_contacts, selected_contacts)
+      |> assign(:entry_periods, %{})
       |> assign(:section_order, Enum.map(cv.sections, & &1.key))
       |> assign(:original_section_order, Enum.map(cv.sections, & &1.key))
       |> assign(
@@ -172,6 +175,28 @@ defmodule VutuvWeb.CVLive do
     end
   end
 
+  # Per-entry date display override. Staged like every other builder choice
+  # and persisted on Save; the preview rebuilds at once.
+  def handle_event("entry_period", %{"id" => id, "entry_period" => value}, socket) do
+    value = if value in ["months", "seasons"], do: value, else: nil
+
+    keys =
+      Enum.flat_map(socket.assigns.cv.sections, fn section ->
+        Enum.map(section.entries, & &1.id)
+      end)
+
+    if id in keys do
+      entry_periods = Map.put(socket.assigns.entry_periods, id, value)
+
+      {:noreply,
+       socket
+       |> assign(:entry_periods, entry_periods)
+       |> rebuild_cv()}
+    else
+      {:noreply, socket}
+    end
+  end
+
   # Phase 5b: the PDF engine choice. Only an engine this host can actually
   # compile is accepted; the member's persisted default lives in settings.
   def handle_event("engine", %{"engine" => engine}, socket) do
@@ -188,19 +213,20 @@ defmodule VutuvWeb.CVLive do
     end
   end
 
-  # The member's chosen CV contact per kind (todo #15). Only the owner sees the
-  # controls; an id that is not one of their own loaded rows is ignored, and ""
-  # clears the choice back to "first visible row". Staged until **Save**.
-  def handle_event("select_primary_contact", %{"kind" => kind, "id" => id}, socket)
+  # The member's selected CV contacts per kind (todo #15): a multi-select list
+  # of the owner's own rows. Only the owner sees the controls; foreign ids are
+  # ignored. Staged until **Save**.
+  def handle_event("toggle_contact", %{"kind" => kind, "id" => id}, socket)
       when kind in ~w(email phone address) do
-    id = if id == "", do: nil, else: id
     rows = contact_rows_for(socket.assigns.user, kind)
+    valid_ids = Enum.map(rows, & &1.id)
 
-    valid? = is_nil(id) or Enum.any?(rows, &(&1.id == id))
-
-    if valid? do
-      primary = Map.put(socket.assigns.primary_contacts, kind, id)
-      {:noreply, assign(socket, :primary_contacts, primary)}
+    if id in valid_ids do
+      current = Map.get(socket.assigns.selected_contacts, kind, valid_ids)
+      next = if id in current, do: List.delete(current, id), else: current ++ [id]
+      ordered = Enum.filter(valid_ids, &(&1 in next))
+      selected = Map.put(socket.assigns.selected_contacts, kind, ordered)
+      {:noreply, assign(socket, :selected_contacts, selected)}
     else
       {:noreply, socket}
     end
@@ -290,7 +316,8 @@ defmodule VutuvWeb.CVLive do
   # visitor's clicks belong to their session alone.
   def handle_event("save", _params, socket) do
     case CvSelection.persist(socket.assigns.user, socket.assigns.cv, socket.assigns.hide,
-           primary_contacts: socket.assigns.primary_contacts,
+           contact_selections: socket.assigns.selected_contacts,
+           entry_periods: socket.assigns.entry_periods,
            section_order: socket.assigns.section_order,
            original_section_order: socket.assigns.original_section_order
          ) do
@@ -378,7 +405,25 @@ defmodule VutuvWeb.CVLive do
 
   defp put_style(socket, style), do: socket |> assign(:style, style) |> put_query()
 
-  defp put_period(socket, period), do: socket |> assign(:period, period) |> put_query()
+  defp put_period(socket, period) do
+    socket |> assign(:period, period) |> rebuild_cv() |> put_query()
+  end
+
+  # Rebuild the preview CV from the member's data plus the staged builder
+  # choices (per-entry date display and section order).
+  defp rebuild_cv(socket) do
+    cv =
+      CV.build(socket.assigns.user,
+        viewer: socket.assigns.current_user,
+        photo: true,
+        period: socket.assigns.period,
+        entry_periods: socket.assigns.entry_periods,
+        locale: socket.assigns.locale
+      )
+      |> CV.apply_section_order(socket.assigns.section_order)
+
+    assign(socket, :cv, cv)
+  end
 
   defp put_pdf_engine(socket, engine),
     do: socket |> assign(:pdf_engine, engine) |> put_query()
@@ -414,6 +459,7 @@ defmodule VutuvWeb.CVLive do
         "odt" => query,
         "html" => html_template_query,
         "tex" => tex_query,
+        "typst" => query,
         "pdf" => pdf_query,
         "json" => query,
         "jsonresume" => jsonresume_query
@@ -556,14 +602,32 @@ defmodule VutuvWeb.CVLive do
     |> Enum.reject(&is_nil/1)
   end
 
-  # The member's saved CV contact per kind, as the builder stages it. nil is
-  # "first visible row" (the historical behaviour).
-  defp primary_contacts(user) do
-    %{
-      "email" => user.cv_primary_email_id,
-      "phone" => user.cv_primary_phone_id,
-      "address" => user.cv_primary_address_id
-    }
+  # The builder's starting contact selection per kind. An explicit saved
+  # array wins; a legacy single pointer starts with that row; otherwise every
+  # row is selected (the historical multi-contact HTML default).
+  defp load_contact_selections(user) do
+    for {kind, array_column, legacy_column} <- [
+          {"email", :cv_email_ids, :cv_primary_email_id},
+          {"phone", :cv_phone_ids, :cv_primary_phone_id},
+          {"address", :cv_address_ids, :cv_primary_address_id}
+        ],
+        into: %{} do
+      ids = user |> contact_rows_for(kind) |> Enum.map(& &1.id)
+
+      selected =
+        case Map.get(user, array_column) do
+          list when is_list(list) ->
+            Enum.filter(ids, &(&1 in list))
+
+          _ ->
+            case Map.get(user, legacy_column) do
+              legacy when is_binary(legacy) -> Enum.filter(ids, &(&1 == legacy))
+              _ -> ids
+            end
+        end
+
+      {kind, selected}
+    end
   end
 
   defp contact_rows_for(user, "email"), do: user.emails
@@ -644,6 +708,7 @@ defmodule VutuvWeb.CVLive do
     {"OpenDocument (.odt)", "odt"},
     {"HTML", "html"},
     {"LaTeX (.tex)", "tex"},
+    {"Typst (.typ)", "typst"},
     {"JSON Resume", "json"},
     {"JSON Resume (HTML)", "jsonresume"}
   ]
@@ -769,7 +834,7 @@ defmodule VutuvWeb.CVLive do
             <.section_title class="mb-1">{gettext("CV contact details")}</.section_title>
             <p class="text-sm text-slate-600 dark:text-slate-400">
               {gettext(
-                "Choose which email, phone number and address your CV exports. “Automatic” keeps the first contact visible to the viewer."
+                "Choose which email addresses, phone numbers and addresses your CV exports. Tick every contact you want to include."
               )}
             </p>
 
@@ -780,29 +845,16 @@ defmodule VutuvWeb.CVLive do
                   {identity_label(kind)}
                 </span>
 
-                <label class="mt-1.5 flex cursor-pointer items-baseline gap-2 text-sm text-slate-700 dark:text-slate-300">
-                  <input
-                    type="radio"
-                    name={"cv-primary-#{kind}"}
-                    class={radio_class()}
-                    checked={is_nil(Map.get(@primary_contacts, kind))}
-                    phx-click="select_primary_contact"
-                    phx-value-kind={kind}
-                    phx-value-id=""
-                  />
-                  <span>{gettext("Automatic (first visible)")}</span>
-                </label>
-
                 <label
                   :for={row <- rows}
-                  class="flex cursor-pointer items-baseline gap-2 text-sm text-slate-700 dark:text-slate-300"
+                  class="mt-1 flex cursor-pointer items-baseline gap-2 text-sm text-slate-700 dark:text-slate-300"
                 >
                   <input
-                    type="radio"
-                    name={"cv-primary-#{kind}"}
-                    class={radio_class()}
-                    checked={Map.get(@primary_contacts, kind) == row.id}
-                    phx-click="select_primary_contact"
+                    type="checkbox"
+                    name={"cv-contact-#{kind}"}
+                    class={checkbox_class()}
+                    checked={row.id in Map.get(@selected_contacts, kind, [])}
+                    phx-click="toggle_contact"
                     phx-value-kind={kind}
                     phx-value-id={row.id}
                   />
@@ -845,37 +897,59 @@ defmodule VutuvWeb.CVLive do
               </div>
             </div>
             <div class={["mt-3 space-y-2", shown?(@hide, section.key) || "opacity-40"]}>
-              <label
+              <div
                 :for={entry <- section.entries}
                 class={[
-                  "flex cursor-pointer items-baseline gap-3 rounded-lg px-2 py-1.5",
+                  "flex items-start gap-2 rounded-lg px-2 py-1.5",
                   shown?(@hide, entry.id) || "line-through opacity-50"
                 ]}
               >
-                <input
-                  type="checkbox"
-                  class={checkbox_class()}
-                  checked={shown?(@hide, entry.id)}
-                  phx-click="toggle"
-                  phx-value-key={entry.id}
-                />
-                <span class="min-w-0">
-                  <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {[entry.title, entry.organization] |> Enum.filter(& &1) |> Enum.join(", ")}
+                <label class="flex min-w-0 flex-1 cursor-pointer items-baseline gap-3">
+                  <input
+                    type="checkbox"
+                    class={checkbox_class()}
+                    checked={shown?(@hide, entry.id)}
+                    phx-click="toggle"
+                    phx-value-key={entry.id}
+                  />
+                  <span class="min-w-0">
+                    <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {[entry.title, entry.organization] |> Enum.filter(& &1) |> Enum.join(", ")}
+                    </span>
+                    <span :if={entry.period} class="ml-2 text-xs text-slate-600 dark:text-slate-400">
+                      {entry.period}
+                    </span>
+                    <span
+                      :if={entry.description}
+                      class="mt-0.5 block truncate text-xs text-slate-600 dark:text-slate-400"
+                    >
+                      {MarkdownBlocks.plain(entry.description,
+                        lie: Map.get(@cv, :lie, :strip)
+                      )}
+                    </span>
                   </span>
-                  <span :if={entry.period} class="ml-2 text-xs text-slate-600 dark:text-slate-400">
-                    {entry.period}
-                  </span>
-                  <span
-                    :if={entry.description}
-                    class="mt-0.5 block truncate text-xs text-slate-600 dark:text-slate-400"
-                  >
-                    {MarkdownBlocks.plain(entry.description,
-                      lie: Map.get(@cv, :lie, :strip)
-                    )}
-                  </span>
-                </span>
-              </label>
+                </label>
+
+                <select
+                  :if={@owner?}
+                  id={"cv-entry-period-#{entry.id}"}
+                  name="entry_period"
+                  phx-value-id={entry.id}
+                  phx-change="entry_period"
+                  aria-label={gettext("Date display for %{title}", title: entry.title)}
+                  class="shrink-0 rounded border border-slate-300 bg-white px-1.5 py-1 text-xs dark:border-slate-600 dark:bg-slate-800"
+                >
+                  <option value="" selected={is_nil(entry[:period_choice])}>
+                    {gettext("Default dates")}
+                  </option>
+                  <option value="months" selected={entry[:period_choice] == "months"}>
+                    {gettext("Months")}
+                  </option>
+                  <option value="seasons" selected={entry[:period_choice] == "seasons"}>
+                    {gettext("Seasons")}
+                  </option>
+                </select>
+              </div>
             </div>
           </.card>
 
@@ -1125,15 +1199,7 @@ defmodule VutuvWeb.CVLive do
                 </span>
               </label>
             </div>
-            <.button
-              id="cv-print"
-              href={~p"/#{@user}/cv/print?#{@html_query}"}
-              target="_blank"
-              rel="noopener"
-              class="w-full"
-            >
-              {gettext("Print / Save as PDF")}
-            </.button>
+
             <%!-- HTML opens as a page in a new tab — the controller serves it
             inline now, and an inline response would otherwise navigate the
             builder away. The file formats download without leaving the page,
@@ -1189,11 +1255,10 @@ defmodule VutuvWeb.CVLive do
                   class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
                   phx-change="jsonresume_theme"
                 >
-                  <option value="">{gettext("Professional")}</option>
                   <option
                     :for={theme <- @jsonresume_themes}
                     value={theme.id}
-                    selected={theme.id == @jsonresume_theme}
+                    selected={theme.id == (@jsonresume_theme || "professional")}
                   >
                     {theme.name}
                   </option>
@@ -1216,7 +1281,7 @@ defmodule VutuvWeb.CVLive do
             <p class="mt-4 text-xs text-slate-600 dark:text-slate-400">
               {raw(
                 gettext(
-                  "For a PDF, open the print view and choose \"Save as PDF\" in your browser's print dialog. Word and OpenDocument are editable; LaTeX is the typesetting source; JSON Resume is the open %{link} format.",
+                  "PDF is compiled on the server with the selected engine. Word and OpenDocument are editable; LaTeX and Typst are typesetting sources; JSON Resume is the open %{link} format.",
                   link: jsonresume_link()
                 )
               )}

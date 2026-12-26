@@ -64,6 +64,18 @@ defmodule VutuvWeb.CV.HtmlTest do
     refute html =~ ~s(href="/erika")
   end
 
+  test "the combined faculty/institution line keeps the normal text style" do
+    cv =
+      update_in(cv("Text"), [:sections, Access.at(0), :entries, Access.at(0)], & &1)
+      |> put_in([:sections, Access.at(0), :entries, Access.at(0), :faculty], "Faculty, School")
+
+    for style <- [:classic, :wikipedia] do
+      html = Html.render(cv, style: style)
+      assert html =~ ~s(<div class="entry-faculty">Faculty, School</div>)
+      assert html =~ "font-style: normal"
+    end
+  end
+
   test "a protocol-relative //host link is left alone, not prefixed with base" do
     html = Html.render(cv("See [this](//evil.com)"))
 

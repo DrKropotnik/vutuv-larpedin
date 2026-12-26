@@ -65,7 +65,7 @@ defmodule VutuvWeb.WorkExperienceHTML do
   def kind_options(user_id \\ nil)
 
   def kind_options(user_id) when is_binary(user_id) do
-    for kind <- SectionKinds.visible(user_id, "work") do
+    for kind <- SectionKinds.ordered(user_id, "work") do
       {kind_label_or(kind), kind.slug}
     end
   end

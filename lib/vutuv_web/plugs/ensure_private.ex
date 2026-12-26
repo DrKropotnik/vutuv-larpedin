@@ -7,7 +7,7 @@ defmodule VutuvWeb.Plug.EnsurePrivate do
 
   What stays open, by the decision that set this flag up:
 
-    * the CV builder, print view and file downloads (`/:slug/cv…`) — the
+    * the CV builder and file downloads (`/:slug/cv…`) — the
       allowlist's "api for e.g. html cv";
     * `/api/2.0` — it never runs through this pipeline (bearer tokens
       authenticate it);
@@ -58,7 +58,7 @@ defmodule VutuvWeb.Plug.EnsurePrivate do
   end
 
   # The CV routes are the one slug-routed family the allowlist keeps public:
-  # `/:slug/cv`, `/:slug/cv/print`, `/:slug/cv/download/:format` — "cv" is
+  # `/:slug/cv`, `/:slug/cv/download/:format` — "cv" is
   # always the second segment, and no other member sub-route uses that word.
   # The plug tests pin the boundary both ways.
   defp cv_export?(path_info), do: Enum.at(path_info, 1) == "cv"

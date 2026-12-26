@@ -91,24 +91,54 @@ defmodule VutuvWeb.CV.Typst do
 
   defp contact_line(cv) do
     parts =
-      [
-        cv.email && link("mailto:#{cv.email}", esc(cv.email)),
-        cv.phone && link("tel:#{Phone.tel(cv.phone)}", esc(cv.phone)),
-        cv.profile_url && link(cv.profile_url, esc(cv.profile_url))
-      ]
-      |> Enum.reject(&is_nil/1)
+      Enum.flat_map(contact_values(cv, :emails, :email), fn email ->
+        [link("mailto:#{email}", esc(email))]
+      end) ++
+        Enum.flat_map(contact_values(cv, :phones, :phone), fn phone ->
+          [link("tel:#{Phone.tel(phone)}", esc(phone))]
+        end) ++
+        if(cv.profile_url, do: [link(cv.profile_url, esc(cv.profile_url))], else: [])
 
     if parts == [],
       do: nil,
       else: "#text(size: 10pt)[#{Enum.join(parts, @dot)}]"
   end
 
+  defp contact_values(cv, list_key, value_key) do
+    values =
+      case Map.get(cv, list_key) do
+        list when is_list(list) -> Enum.map(list, & &1[:value])
+        _ -> [Map.get(cv, value_key)]
+      end
+
+    values |> Enum.filter(&is_binary/1) |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+  end
+
   defp link(target, label), do: "#link(#{typst_string(target)})[#{label}]"
 
-  defp address(%{address_lines: []}), do: nil
+  defp address(cv) do
+    case address_entries(cv) do
+      [] -> nil
+      entries -> "#text(size: 10pt)[#{esc(Enum.map_join(entries, @dot, &Enum.join(&1, ", ")))}]"
+    end
+  end
 
-  defp address(cv),
-    do: "#text(size: 10pt)[#{esc(Enum.join(cv.address_lines, ", "))}]"
+  defp address_entries(cv) do
+    case Map.get(cv, :addresses) do
+      entries when is_list(entries) ->
+        for entry <- entries,
+            lines = entry[:lines] || [],
+            lines != [] do
+          lines
+        end
+
+      _ ->
+        case Map.get(cv, :address_lines) do
+          lines when is_list(lines) and lines != [] -> [lines]
+          _ -> []
+        end
+    end
+  end
 
   defp birthdate(cv) do
     if cv.birthdate,
@@ -116,9 +146,29 @@ defmodule VutuvWeb.CV.Typst do
       else: nil
   end
 
+  defp section(%{heading: heading, listing_mode: mode} = section)
+       when mode in ["bullets", "inline", "comma"] do
+    "= #{esc(heading)}\n\n" <> concise_section(mode, section)
+  end
+
   defp section(%{heading: heading, entries: entries}) do
     body = Enum.map_join(entries, "\n\n", &entry/1)
     if body == "", do: "= #{esc(heading)}", else: "= #{esc(heading)}\n\n#{body}"
+  end
+
+  defp concise_section("bullets", %{entries: entries}) do
+    "#list(#{Enum.map_join(entries, ", ", fn entry -> "[#{esc(listing_label(entry))}]" end)})"
+  end
+
+  defp concise_section(mode, %{entries: entries}) do
+    separator = if mode == "comma", do: ", ", else: @dot
+    Enum.map_join(entries, separator, &esc(listing_label(&1)))
+  end
+
+  defp listing_label(entry) do
+    [entry.title, entry.organization]
+    |> Enum.filter(& &1)
+    |> Enum.join(", ")
   end
 
   defp entry(entry) do
@@ -142,7 +192,7 @@ defmodule VutuvWeb.CV.Typst do
     faculty =
       case Map.get(entry, :faculty) do
         value when is_binary(value) and value != "" ->
-          "\n#text(size: 10pt, fill: rgb(\"#64748b\"))[#{esc(value)}]"
+          "\n#text(size: 10pt, fill: rgb(\"#64748b\"), style: \"normal\")[#{esc(value)}]"
 
         _ ->
           ""

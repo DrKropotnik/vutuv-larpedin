@@ -162,13 +162,19 @@ defmodule Vutuv.SiteThemes do
   defp linkedin_logo(fill, label) do
     word = String.trim_trailing(label, "In")
 
-    ~s(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 24" width="104" height="24" ) <>
+    # The boxed "in" sits directly against the wordmark, as in LinkedIn's
+    # lockup. LinkedIn Sans is proprietary; the stack names it first and falls
+    # back to metrically close geometric/humanist sans faces.
+    ~s(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 94 24" width="94" height="24" ) <>
       ~s(role="img" aria-label="#{label}">) <>
-      ~s(<text x="0" y="19" fill="#{fill}" font-family="Arial, Helvetica, sans-serif" ) <>
-      ~s(font-size="20" font-weight="700" textLength="74" lengthAdjust="spacingAndGlyphs">#{word}</text>) <>
-      ~s(<rect x="80" y="0" width="24" height="24" rx="4" fill="#{fill}"/>) <>
-      ~s(<text x="92" y="17" fill="#ffffff" text-anchor="middle" ) <>
-      ~s(font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700">in</text>) <>
+      ~s(<text x="0" y="19" fill="#{fill}" ) <>
+      ~s(font-family="'LinkedIn Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif" ) <>
+      ~s(font-size="20" font-weight="700" letter-spacing="-0.6" textLength="66" ) <>
+      ~s(lengthAdjust="spacingAndGlyphs">#{word}</text>) <>
+      ~s(<rect x="70" y="0" width="24" height="24" rx="4" fill="#{fill}"/>) <>
+      ~s(<text x="82" y="17" fill="#ffffff" text-anchor="middle" ) <>
+      ~s(font-family="'LinkedIn Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif" ) <>
+      ~s(font-size="15" font-weight="700">in</text>) <>
       ~s(</svg>)
   end
 

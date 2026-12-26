@@ -81,6 +81,49 @@ defmodule Vutuv.CvBuilderChoicesTest do
 
       assert CV.build(Repo.preload(user, :emails)).email == "first@example.com"
     end
+
+    test "an explicit multi-contact selection replaces the automatic list" do
+      user = insert(:user)
+      first_email = insert(:email, user: user, value: "first@example.com")
+      second_email = insert(:email, user: user, value: "second@example.com")
+      first_phone = insert(:phone_number, user: user, value: "+49 30 111111")
+      second_phone = insert(:phone_number, user: user, value: "+49 30 222222")
+      _first_address = insert(:address, user: user, city: "Berlin")
+      second_address = insert(:address, user: user, city: "Lisbon")
+
+      user =
+        set_user!(user, %{
+          cv_email_ids: [second_email.id],
+          cv_phone_ids: [first_phone.id, second_phone.id],
+          cv_address_ids: [second_address.id]
+        })
+
+      cv = CV.build(Repo.preload(user, [:emails, :phone_numbers, :addresses]))
+
+      assert Enum.map(cv.emails, & &1.value) == ["second@example.com"]
+      assert cv.email == "second@example.com"
+      assert length(cv.phones) == 2
+      assert Enum.map(cv.addresses, & &1.lines) == [["Lisbon"]]
+      assert cv.address_lines == ["Lisbon"]
+      assert first_email.id != hd(cv.emails).id
+    end
+
+    test "an explicit empty selection exports no contact of that kind" do
+      user = insert(:user)
+      insert(:email, user: user, value: "first@example.com")
+      insert(:phone_number, user: user, value: "+49 30 111111")
+      insert(:address, user: user, city: "Berlin")
+
+      user = set_user!(user, %{cv_email_ids: [], cv_phone_ids: [], cv_address_ids: []})
+      cv = CV.build(Repo.preload(user, [:emails, :phone_numbers, :addresses]))
+
+      assert cv.emails == []
+      assert cv.phones == []
+      assert cv.addresses == []
+      assert cv.email == nil
+      assert cv.phone == nil
+      assert cv.address_lines == []
+    end
   end
 
   describe "season dates" do
@@ -113,6 +156,56 @@ defmodule Vutuv.CvBuilderChoicesTest do
 
       assert "Winter 2019 - Present" in periods
       assert "2015 - 2017" in periods
+    end
+
+    test "identical season endpoints collapse to one" do
+      user = insert(:user)
+      work(user, "Same season", "employment", 1, 2026, 1, 2026)
+      work(user, "Different seasons", "internship", 3, 2026, 8, 2026)
+
+      periods =
+        user
+        |> CV.build(period: :seasons)
+        |> Map.fetch!(:sections)
+        |> Enum.flat_map(& &1.entries)
+        |> Enum.map(& &1.period)
+        |> Enum.sort()
+
+      assert "Winter 2026" in periods
+      assert "Spring 2026 - Summer 2026" in periods
+    end
+
+    test "a per-entry override wins over the CV-wide choice" do
+      user = insert(:user)
+      seasons = work(user, "Seasons", "employment", 3, 2018, 8, 2020)
+      months = work(user, "Months", "internship", 3, 2018, 8, 2020)
+
+      seasons = Repo.update!(Ecto.Changeset.change(seasons, %{cv_period_mode: "seasons"}))
+      months = Repo.update!(Ecto.Changeset.change(months, %{cv_period_mode: "months"}))
+
+      periods =
+        user
+        |> CV.build(period: :months)
+        |> Map.fetch!(:sections)
+        |> Enum.flat_map(& &1.entries)
+        |> Enum.map(& &1.period)
+        |> Enum.sort()
+
+      assert "Spring 2018 - Summer 2020" in periods
+      assert "3/2018 - 8/2020" in periods
+
+      staged =
+        CV.build(user,
+          period: :months,
+          entry_periods: %{seasons.id => "months", months.id => "seasons"}
+        )
+        |> Map.fetch!(:sections)
+        |> Enum.flat_map(& &1.entries)
+        |> Enum.map(& &1.period)
+        |> Enum.sort()
+
+      assert "3/2018 - 8/2020" in staged
+      assert "Spring 2018 - Summer 2020" in staged
     end
   end
 
@@ -183,6 +276,40 @@ defmodule Vutuv.CvBuilderChoicesTest do
                )
 
       assert Repo.get!(User, user.id).cv_section_order == nil
+    end
+
+    test "saves multi-contact selections and per-entry date modes" do
+      user = insert(:user)
+      first_email = insert(:email, user: user, value: "first@example.com")
+      second_email = insert(:email, user: user, value: "second@example.com")
+      job = work(user, "Developer", "employment", 1, 2020, nil, nil)
+      cv = CV.build(user)
+
+      assert {:ok, _user} =
+               CvSelection.persist(user, cv, MapSet.new(),
+                 contact_selections: %{
+                   "email" => [second_email.id, first_email.id, first_email.id]
+                 },
+                 entry_periods: %{job.id => "seasons"}
+               )
+
+      reloaded = Repo.get!(User, user.id)
+      assert reloaded.cv_email_ids == [second_email.id, first_email.id]
+      assert reloaded.cv_primary_email_id == second_email.id
+
+      assert Repo.get!(Vutuv.Profiles.WorkExperience, job.id).cv_period_mode == "seasons"
+    end
+
+    test "per-entry date modes can be cleared again" do
+      user = insert(:user)
+      job = work(user, "Developer", "employment", 1, 2020, nil, nil)
+      Repo.update!(Ecto.Changeset.change(job, %{cv_period_mode: "seasons"}))
+      cv = CV.build(user)
+
+      assert {:ok, _user} =
+               CvSelection.persist(user, cv, MapSet.new(), entry_periods: %{job.id => nil})
+
+      assert Repo.get!(Vutuv.Profiles.WorkExperience, job.id).cv_period_mode == nil
     end
   end
 end

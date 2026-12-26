@@ -119,7 +119,7 @@ defmodule VutuvWeb.ApiV2.CustomSectionController do
   end
 
   defp section_params(%{"custom_section" => params}) when is_map(params), do: params
-  defp section_params(params), do: Map.take(params, ["title"])
+  defp section_params(params), do: Map.take(params, ["title", "listing_mode"])
 
   defp entry_params(%{"custom_section_entry" => params}) when is_map(params), do: params
 

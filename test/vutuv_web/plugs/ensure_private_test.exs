@@ -49,9 +49,9 @@ defmodule VutuvWeb.Plug.EnsurePrivateTest do
       assert conn |> get("/privateprobe.md") |> response(403)
     end
 
-    test "the CV builder, print view and downloads stay open", %{conn: conn} do
+    test "the CV builder and downloads stay open", %{conn: conn} do
       assert conn |> get("/privateprobe/cv") |> response(200)
-      assert conn |> get("/privateprobe/cv/print") |> response(200)
+      assert conn |> get("/privateprobe/cv/download/html") |> response(200)
       assert conn |> get("/privateprobe/cv/download/html") |> response(200)
     end
 

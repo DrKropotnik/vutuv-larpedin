@@ -1,10 +1,10 @@
 defmodule VutuvWeb.CV.Html do
   @moduledoc """
-  The CV as one self-contained, print-ready HTML document: inline styles,
-  no external assets, an `@media print` A4 setup — so "PDF" is the browser's
-  own print dialog (Save as PDF), with no server-side rendering dependency
-  (the issue #841 v1 decision). Served inline as the preview and offered as
-  the `.html` download.
+  The CV as one self-contained HTML document: inline styles, no external
+  assets, and an `@media print` A4 setup for browsers' own printing when a
+  reader wants it. The real server-side PDF is compiled by the Tectonic or
+  Typst engine. Served as a page download and the basis for the CV's
+  classic/Wikipedia document styles.
 
   Two document shapes share this module, selected with `:style`:
 
@@ -70,8 +70,7 @@ defmodule VutuvWeb.CV.Html do
     * `:style` — `:classic` (default) or `:wikipedia` (phase 4b), also
       accepted as `"classic"`/`"wikipedia"`; anything else falls back to
       classic. Only the stylesheet and `<body>` class differ.
-    * `:print_hint` — prepend the screen-only "print this to get a PDF"
-      helper bar (the preview passes it; the download stays clean).
+
   """
   def render(cv, opts \\ []) do
     cv = LieExport.prepare(cv)
@@ -83,7 +82,7 @@ defmodule VutuvWeb.CV.Html do
   end
 
   # The classic document: the light print sheet the format started as.
-  defp render_classic(cv, opts) do
+  defp render_classic(cv, _opts) do
     """
     <!DOCTYPE html>
     <html lang="#{Gettext.get_locale(VutuvWeb.Gettext)}">
@@ -95,7 +94,6 @@ defmodule VutuvWeb.CV.Html do
     <style>#{css_classic()}</style>
     </head>
     <body class="cv-style-classic">
-    #{if Keyword.get(opts, :print_hint, false), do: hint()}
     <div class="sheet">
     #{header(cv)}
     #{Enum.map_join(cv.sections, &section/1)}
@@ -116,7 +114,7 @@ defmodule VutuvWeb.CV.Html do
   # search, navigation/contents sidebar, the CV as article body with a right
   # infobox, and a footer. Same data, same escaping, same A4 print path as the
   # classic sheet; only the document shape and the stylesheet differ.
-  defp render_wikipedia(cv, opts) do
+  defp render_wikipedia(cv, _opts) do
     """
     <!DOCTYPE html>
     <html lang="#{Gettext.get_locale(VutuvWeb.Gettext)}">
@@ -128,7 +126,6 @@ defmodule VutuvWeb.CV.Html do
     <style>#{css_wikipedia()}</style>
     </head>
     <body class="cv-style-wikipedia">
-    #{if Keyword.get(opts, :print_hint, false), do: hint()}
     <input type="checkbox" id="wiki-sidebar-toggle" class="wiki-sidebar-toggle" aria-hidden="true"/>
     <div class="wiki-page">
     #{wiki_header(cv)}
@@ -161,12 +158,6 @@ defmodule VutuvWeb.CV.Html do
   defp title(%{name: nil}), do: gettext("CV")
   defp title(%{name: name}), do: "#{gettext("CV")}: #{name}"
 
-  defp hint do
-    """
-    <div class="noprint">#{esc(gettext("This is the print view of this CV. Use your browser's print dialog (Ctrl+P or Cmd+P) and choose \"Save as PDF\" to get a PDF file."))}</div>
-    """
-  end
-
   defp header(cv) do
     photo = if cv.photo, do: ~s(<img class="photo" src="#{esc(cv.photo)}" alt=""/>), else: ""
     name = if cv.name, do: ~s(<h1>#{esc(cv.name)}</h1>), else: ""
@@ -187,7 +178,7 @@ defmodule VutuvWeb.CV.Html do
           [cv.profile_url && ~s(<a href="#{esc(cv.profile_url)}">#{esc(cv.profile_url)}</a>)]
       )
 
-    address = contact_paragraph(Enum.map(cv.address_lines, &esc/1), ", ")
+    address = contact_paragraph(Enum.map(address_entries(cv), &esc(Enum.join(&1, ", "))))
 
     details =
       contact_paragraph([detail(gettext("Date of birth"), cv.birthdate)])
@@ -218,13 +209,41 @@ defmodule VutuvWeb.CV.Html do
   defp detail(_label, nil), do: nil
   defp detail(label, value), do: esc("#{label}: #{value}")
 
-  defp section(%{heading: heading, entries: entries}) do
+  defp section(%{heading: heading} = section) do
     """
     <section>
     <h2 id="#{section_slug(heading)}">#{esc(heading)}</h2>
-    #{Enum.map_join(entries, &entry/1)}
+    #{section_body(section)}
     </section>
     """
+  end
+
+  defp section_body(%{entries: []}), do: ""
+
+  defp section_body(%{listing_mode: mode, entries: entries}) when mode in ["bullets"] do
+    items =
+      Enum.map_join(entries, "", fn entry ->
+        ~s(<li>#{esc(listing_label(entry))}</li>)
+      end)
+
+    ~s(<ul class="items">#{items}</ul>)
+  end
+
+  defp section_body(%{listing_mode: mode, entries: entries})
+       when mode in ["inline", "comma"] do
+    separator = if mode == "comma", do: ", ", else: " &middot; "
+    labels = Enum.map(entries, &esc(listing_label(&1)))
+    ~s(<p class="items">#{Enum.join(labels, separator)}</p>)
+  end
+
+  defp section_body(%{entries: entries}) do
+    Enum.map_join(entries, &entry/1)
+  end
+
+  defp listing_label(entry) do
+    [entry.title, entry.organization]
+    |> Enum.filter(& &1)
+    |> Enum.join(", ")
   end
 
   defp entry(entry) do
@@ -476,7 +495,7 @@ defmodule VutuvWeb.CV.Html do
   end
 
   # The left sidebar: Vector 2022's collapsible pinned groups — Navigation,
-  # Contribute, Contents (the CV's own anchors), Tools, Print/export and
+  # Contribute, Contents (the CV's own anchors), Tools, Export and
   # Languages — filled with this document's real links.
   defp wiki_sidebar(cv) do
     root = theme_root(cv)
@@ -500,7 +519,6 @@ defmodule VutuvWeb.CV.Html do
     ]
 
     tools_items = [
-      {cv_base <> "/print?style=wikipedia", gettext("Printable version")},
       {profile, gettext("Permanent link")},
       {profile, gettext("What links here")},
       {profile, gettext("Page information")}
@@ -511,6 +529,7 @@ defmodule VutuvWeb.CV.Html do
         [
           {download_base <> "/html?style=wikipedia", gettext("Download as HTML")},
           {download_base <> "/latex", gettext("Download as LaTeX")},
+          {download_base <> "/typst", gettext("Download as Typst")},
           {download_base <> "/docx", gettext("Download as Word")},
           {download_base <> "/odt", gettext("Download as OpenDocument")},
           {download_base <> "/json", gettext("Download as JSON Resume")}
@@ -551,7 +570,7 @@ defmodule VutuvWeb.CV.Html do
     #{wiki_sidebar_group(gettext("Contribute"), wiki_sidebar_links(contribute_items))}
     #{contents}
     #{wiki_sidebar_group(gettext("Tools"), wiki_sidebar_links(tools_items))}
-    #{wiki_sidebar_group(gettext("Print/export"), wiki_sidebar_links(export_items))}
+    #{wiki_sidebar_group(gettext("Export"), wiki_sidebar_links(export_items))}
     #{wiki_sidebar_group(gettext("Languages"), wiki_sidebar_links(language_items))}
     </nav>
     """
@@ -663,7 +682,7 @@ defmodule VutuvWeb.CV.Html do
   defp wiki_infobox_rows(cv) do
     [
       wiki_row(gettext("Date of birth"), cv.birthdate && esc(cv.birthdate)),
-      wiki_row(gettext("Address"), address_value(cv.address_lines)),
+      wiki_row(gettext("Address"), address_value(address_entries(cv))),
       wiki_row(gettext("Email"), contact_cell(cv, :emails, :email, :email_mode, "mailto:")),
       wiki_row(gettext("Phone"), contact_cell(cv, :phones, :phone, :phone_mode, "tel:")),
       wiki_row(gettext("Profile"), profile_link(cv)),
@@ -676,7 +695,27 @@ defmodule VutuvWeb.CV.Html do
   end
 
   defp address_value([]), do: nil
-  defp address_value(lines), do: esc(Enum.join(lines, ", "))
+  defp address_value(entries), do: esc(Enum.map_join(entries, ", ", &Enum.join(&1, ", ")))
+
+  # Every selected address, as its ready-to-print line list. Hand-built maps
+  # and older callers without `:addresses` fall back to the single legacy
+  # `address_lines` value.
+  defp address_entries(cv) do
+    case Map.get(cv, :addresses) do
+      entries when is_list(entries) ->
+        for entry <- entries,
+            lines = entry[:lines] || [],
+            lines != [] do
+          lines
+        end
+
+      _ ->
+        case Map.get(cv, :address_lines) do
+          lines when is_list(lines) and lines != [] -> [lines]
+          _ -> []
+        end
+    end
+  end
 
   defp wiki_row(_label, value) when value in [nil, false], do: nil
 
@@ -829,7 +868,8 @@ defmodule VutuvWeb.CV.Html do
     .entry { margin: 0 0 14px; break-inside: avoid; }
     .entry-head { display: flex; justify-content: space-between; gap: 16px; }
     .role { font-size: 14px; }
-    .entry-faculty { color: #64748b; font-size: 13px; margin-top: 2px; }
+    .entry-faculty { color: #64748b; font-size: 13px; margin-top: 2px; font-style: normal;
+                     font-weight: normal; }
     .period { color: #64748b; font-size: 13px; white-space: nowrap; }
     .desc { margin: 4px 0 0; color: #334155; overflow-wrap: anywhere; }
     .desc p, .desc ul, .desc ol, .desc blockquote, .desc pre { margin: 6px 0 0; }
@@ -849,29 +889,23 @@ defmodule VutuvWeb.CV.Html do
     .links { margin: 0; padding-left: 18px; }
     .links li { margin: 0 0 4px; overflow-wrap: anywhere; }
     .links a { color: #1d4ed8; }
-    .noprint { max-width: 760px; margin: 16px auto 0; padding: 10px 16px; border-radius: 8px;
-               background: #dbeafe; color: #1e3a8a; font: 13px/1.5 -apple-system, "Segoe UI",
-               Helvetica, Arial, sans-serif; }
     @media print {
       @page { size: A4; margin: 18mm; }
       body { background: #fff; }
       .sheet { max-width: none; padding: 0; min-height: 0; }
-      .noprint { display: none; }
       .links a, .desc a, .headline a { color: inherit; text-decoration: none; }
     }
     """
   end
 
   # Wikipedia-style (Phase 4b): a full article-page reproduction. Design
-  # values come from two credited sources — the official Vector 2022 / Codex
-  # styles (sans body at 14px/1.5714, "Linux Libertine" serif headings at
-  # 1.8em/1.5em, links #36c → #3056a9 underlined on hover, visited #6a60b0,
-  # active #233566, borders #a2a9b1/#c8ccd1/#dadde3, fills
-  # #f8f9fa/#eaecf0/#dadde3, white 99.75rem page container on #f8f9fa,
-  # 3.125rem header) — and the ISC-licensed eadanie1/Wikipedia-website-clone
-  # measurements (271px infobox column at 12.4px with #a2a9b1 row rules on
-  # #f8f9fa, sidebar with #54595d headings over #eaeaea rules, 12px footer).
-  # The CSS itself is vutuv's own implementation; the A4 print rules stay.
+  # values were reconciled against the official Vector 2022 LESS sources
+  # (`skins.vector.styles/variables.less`, `typography.less` and the header,
+  # search and footer component styles): 99.75rem page container, 3.125rem
+  # header, 12.25rem navigation column, 31.25rem search field, 14px/1.5714
+  # article body and 1.8em/1.5em serif headings. The clone measurements
+  # remain only for the infobox, which Vector itself does not style. The CSS
+  # is vutuv's own implementation; the A4 print rules stay.
   defp css_wikipedia do
     """
     /* Credit: the Wikipedia / MediaWiki Vector 2022 design is
@@ -899,8 +933,8 @@ defmodule VutuvWeb.CV.Html do
        search bar with its magnifier icon, right-side personal links and the
        appearance control. */
     .wiki-sidebar-toggle { position: absolute; opacity: 0; pointer-events: none; }
-    .wiki-header { display: flex; align-items: center; gap: 1rem; min-height: 3.125rem;
-                   padding: 0.5rem 1.5rem; background: #fff; }
+    .wiki-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+                   min-height: 3.125rem; padding: 0.5rem 1.5rem; background: #fff; }
     .wiki-menu-button { display: inline-flex; align-items: center; justify-content: center;
                         width: 32px; height: 32px; border-radius: 2px; color: #202122;
                         cursor: pointer; }
@@ -915,8 +949,9 @@ defmodule VutuvWeb.CV.Html do
     .wiki-wordmark { font-size: 21px; font-weight: 700; }
     .wiki-tagline { font-size: 10.5px; color: #54595d; }
 
-    .wiki-search { display: flex; flex: 1; max-width: 30rem; margin-left: auto; }
-    .wiki-search input { flex: 1; min-width: 0; height: 32px; padding: 7px; font-size: 14px;
+    .wiki-search { display: flex; flex: 1; max-width: 31.25rem; margin-left: auto;
+                   margin-right: 0.75rem; }
+    .wiki-search input { flex: 1; min-width: 0; height: 32px; padding: 7px; font-size: 0.8125em;
                          color: #202122; background: #fff; border: 1px solid #a2a9b1;
                          border-radius: 2px 0 0 2px; }
     .wiki-search input:hover { border-color: #72777d; }
@@ -947,7 +982,7 @@ defmodule VutuvWeb.CV.Html do
     /* Columns: sidebar + main. */
     .wiki-columns { display: flex; padding: 0 1.5rem; }
 
-    .wiki-sidebar { flex: 0 0 13rem; margin-right: 1.625rem; padding-top: 16px;
+    .wiki-sidebar { flex: 0 0 12.25rem; margin-right: 1.5rem; padding-top: 16px;
                     font-size: 13px; line-height: 1.6; }
     .wiki-sidebar a { color: #202122; text-decoration: none; }
     .wiki-sidebar a:hover { text-decoration: underline; }
@@ -998,7 +1033,8 @@ defmodule VutuvWeb.CV.Html do
     /* Entries and Markdown bodies (shared markup with the classic style). */
     .entry { margin: 0 0 1em; break-inside: avoid; }
     .entry-head { display: flex; justify-content: space-between; gap: 1em; }
-    .entry-faculty { color: #54595d; font-size: 0.875em; margin-top: 2px; }
+    .entry-faculty { color: #54595d; font-size: 0.875em; margin-top: 2px; font-style: normal;
+                     font-weight: normal; }
     .role { font-size: 14px; }
     .period { color: #54595d; font-size: 13px; white-space: nowrap; }
     .desc { margin: 0.35em 0 0; overflow-wrap: anywhere; }
@@ -1040,11 +1076,6 @@ defmodule VutuvWeb.CV.Html do
     .wiki-footer-links a { margin-right: 8.7px; }
     .wiki-footer-note { color: #54595d; }
     .wiki-footer-legal { margin-top: 4px; color: #54595d; }
-
-    /* The screen-only print helper, as in the classic style. */
-    .noprint { max-width: 99.75rem; margin: 16px auto 0; padding: 10px 16px;
-               border: 1px solid #a2a9b1; background: #eaecf0; color: #202122;
-               font-size: 13px; line-height: 1.5; }
 
     /* Narrow screens: sidebar away, infobox above the article (the clone
        hides its chrome below 720px the same way). */
@@ -1114,7 +1145,6 @@ defmodule VutuvWeb.CV.Html do
       .wiki-infobox-row { border-color: #72777d; }
       .wiki-footer { border-color: #72777d; }
       .wiki-footer-note, .wiki-footer-legal { color: #a2a9b1; }
-      .noprint { border-color: #72777d; background: #27292d; color: #eaecf0; }
     }
 
     /* Paper: chrome away, letterhead and article stay. */
@@ -1123,7 +1153,7 @@ defmodule VutuvWeb.CV.Html do
       body { background: #fff; }
       .wiki-page { max-width: none; min-height: 0; }
       .wiki-header { min-height: 0; padding: 0 0 8px; }
-      .wiki-search, .wiki-sidebar, .wiki-footer-links, .noprint, .wiki-tabs,
+      .wiki-search, .wiki-sidebar, .wiki-footer-links, .wiki-tabs,
       .wiki-personal, .wiki-menu-button, .wiki-toc-toggle { display: none; }
       .wiki-columns { padding: 0; }
       .wiki-main { padding-top: 8px; }

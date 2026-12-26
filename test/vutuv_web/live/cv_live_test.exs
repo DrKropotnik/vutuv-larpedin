@@ -8,6 +8,9 @@ defmodule VutuvWeb.CVLiveTest do
 
   import Phoenix.LiveViewTest
 
+  import Ecto.Query
+
+  alias Vutuv.Accounts.Email
   alias Vutuv.Profiles.Language
   alias Vutuv.Profiles.WorkExperience
   alias Vutuv.Repo
@@ -62,11 +65,18 @@ defmodule VutuvWeb.CVLiveTest do
 
       assert has_element?(view, "#cv-anonymize")
       assert has_element?(view, "#cv-reset")
-      assert has_element?(view, "#cv-print")
+      refute has_element?(view, "#cv-print")
       assert has_element?(view, "#cv-download-docx")
+      assert has_element?(view, "#cv-download-typst")
       assert has_element?(view, "#cv-download-json")
       # The full CV downloads carry no ?hide= until something is unticked.
       assert has_element?(view, "#cv-download-docx[href='/#{owner.username}/cv/download/docx']")
+
+      # The bundled professional theme appears exactly once, selected by default.
+      options =
+        Regex.scan(~r(<option value="professional"[^>]*>), render(view))
+
+      assert length(options) == 1
     end
 
     test "the entry hint shows the description without Markdown markers", %{
@@ -105,7 +115,7 @@ defmodule VutuvWeb.CVLiveTest do
       view |> element("input[phx-value-key='internship']") |> render_click()
 
       assert has_element?(view, "#cv-download-docx[href*='hide=internship']")
-      assert has_element?(view, "#cv-print[href*='hide=internship']")
+      assert has_element?(view, "#cv-download-html[href*='hide=internship']")
     end
 
     test "offers toggles for the newer sections and personal details", %{conn: conn, owner: owner} do
@@ -136,7 +146,7 @@ defmodule VutuvWeb.CVLiveTest do
       assert has_element?(view, "a[href='https://jsonresume.org']", "jsonresume.org")
     end
 
-    test "the print/HTML style toggle updates the HTML and print links", %{
+    test "the HTML style toggle updates the HTML download link", %{
       conn: conn,
       owner: owner
     } do
@@ -149,7 +159,7 @@ defmodule VutuvWeb.CVLiveTest do
 
       assert has_element?(view, "#cv-style-wikipedia[aria-pressed='true']")
       assert has_element?(view, "#cv-download-html[href*='style=wikipedia']")
-      assert has_element?(view, "#cv-print[href*='style=wikipedia']")
+      assert has_element?(view, "#cv-download-html[href*='style=wikipedia']")
       # Non-HTML formats ignore the style but stay available.
       assert has_element?(view, "#cv-download-docx")
 
@@ -388,7 +398,7 @@ defmodule VutuvWeb.CVLiveTest do
       assert has_element?(view, "#cv-download-docx[href*='hide=']")
     end
 
-    test "the HTML-view toggle ignores auto-hide in HTML and print links only", %{
+    test "the HTML-view toggle ignores auto-hide in the HTML download only", %{
       conn: conn,
       owner: owner
     } do
@@ -415,9 +425,9 @@ defmodule VutuvWeb.CVLiveTest do
       # HTML and print omit the auto-hide key and tell the controller to
       # ignore the flags…
       refute has_element?(view, "#cv-download-html[href*='hide=#{flagged.id}']")
-      refute has_element?(view, "#cv-print[href*='hide=#{flagged.id}']")
+      refute has_element?(view, "#cv-download-html[href*='hide=#{flagged.id}']")
       assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
-      assert has_element?(view, "#cv-print[href*='ignore_auto_hide=1']")
+      assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
 
       # …while the file formats keep honoring it.
       assert has_element?(view, "#cv-download-docx[href*='hide=#{flagged.id}']")
@@ -427,7 +437,7 @@ defmodule VutuvWeb.CVLiveTest do
       view |> element("input[phx-value-key='languages']") |> render_click()
       assert has_element?(view, "#cv-download-html[href*='hide=languages']")
       assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
-      assert has_element?(view, "#cv-print[href*='hide=languages']")
+      assert has_element?(view, "#cv-download-html[href*='hide=languages']")
     end
 
     test "a ?ignore_auto_hide=1 visit starts with the toggle on", %{conn: conn, owner: owner} do
@@ -435,7 +445,7 @@ defmodule VutuvWeb.CVLiveTest do
 
       assert has_element?(view, "#cv-ignore-auto-hide[checked]")
       assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
-      assert has_element?(view, "#cv-print[href*='ignore_auto_hide=1']")
+      assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
     end
   end
 
@@ -452,7 +462,7 @@ defmodule VutuvWeb.CVLiveTest do
 
       assert has_element?(view, "#cv-period-seasons[aria-pressed='true']")
       assert has_element?(view, "#cv-download-docx[href*='period=seasons']")
-      assert has_element?(view, "#cv-print[href*='period=seasons']")
+      assert has_element?(view, "#cv-download-html[href*='period=seasons']")
 
       view |> element("#cv-period-months") |> render_click()
       refute has_element?(view, "#cv-download-docx[href*='period=seasons']")
@@ -465,11 +475,48 @@ defmodule VutuvWeb.CVLiveTest do
       assert has_element?(view, "#cv-download-docx[href*='period=seasons']")
     end
 
-    test "the owner picks which contact each CV kind exports, and Save persists it", %{
+    test "the owner picks a date display per entry, and Save persists it", %{
       conn: conn,
       owner: owner
     } do
-      _first_email = insert(:email, user: owner, value: "first@example.com")
+      entry =
+        insert(:work_experience,
+          user: owner,
+          title: "Season picker",
+          organization: "Example Ltd",
+          kind: "employment",
+          start_month: 3,
+          start_year: 2018,
+          end_month: 8,
+          end_year: 2020
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      assert has_element?(view, "#cv-entry-period-#{entry.id}")
+
+      render_change(view, "entry_period", %{
+        "id" => entry.id,
+        "entry_period" => "seasons"
+      })
+
+      assert render(view) =~ "Spring 2018 - Summer 2020"
+
+      view |> element("#cv-save") |> render_click()
+
+      assert Repo.reload(entry).cv_period_mode == "seasons"
+
+      {:ok, _view, _html} = live(conn, ~p"/#{owner}/cv")
+      assert Repo.reload(entry).cv_period_mode == "seasons"
+    end
+
+    test "the owner picks which contacts each CV kind exports, and Save persists them", %{
+      conn: conn,
+      owner: owner
+    } do
+      # Start from a known set: the factory user carries a registration email.
+      Repo.delete_all(from(e in Email, where: e.user_id == ^owner.id))
+      first_email = insert(:email, user: owner, value: "first@example.com")
       second_email = insert(:email, user: owner, value: "second@example.com")
       insert(:phone_number, user: owner, value: "+49 30 111111")
       insert(:address, user: owner, city: "Berlin")
@@ -477,30 +524,43 @@ defmodule VutuvWeb.CVLiveTest do
       {:ok, view, html} = live(conn, ~p"/#{owner}/cv")
 
       assert html =~ "cv-contact-details"
+      assert has_element?(view, "input[name='cv-contact-email'][checked]")
 
       assert has_element?(
                view,
-               "input[name='cv-primary-email'][phx-value-id='#{second_email.id}']"
+               "input[name='cv-contact-email'][phx-value-id='#{first_email.id}'][checked]"
              )
 
       view
-      |> element("input[name='cv-primary-email'][phx-value-id='#{second_email.id}']")
+      |> element("input[name='cv-contact-email'][phx-value-id='#{first_email.id}']")
       |> render_click()
 
       view |> element("#cv-save") |> render_click()
 
-      assert Repo.reload(owner).cv_primary_email_id == second_email.id
+      reloaded = Repo.reload(owner)
+      assert reloaded.cv_email_ids == [second_email.id]
+      assert reloaded.cv_primary_email_id == second_email.id
 
-      # The next visit starts from the saved choice.
-      {:ok, _view, html} = live(conn, ~p"/#{owner}/cv")
+      # The next visit starts from the saved multi-contact selection.
+      {:ok, view, html} = live(conn, ~p"/#{owner}/cv")
       assert html =~ "second@example.com"
+
+      assert has_element?(
+               view,
+               "input[name='cv-contact-email'][phx-value-id='#{second_email.id}'][checked]"
+             )
+
+      refute has_element?(
+               view,
+               "input[name='cv-contact-email'][phx-value-id='#{first_email.id}'][checked]"
+             )
     end
 
     test "a visitor sees no contact picker", %{owner: owner} do
       {:ok, view, _html} = live(build_conn(), ~p"/#{owner}/cv")
 
       refute has_element?(view, "#cv-contact-details")
-      refute has_element?(view, "input[name='cv-primary-email']")
+      refute has_element?(view, "input[name='cv-contact-email']")
     end
 
     test "the owner moves whole sections and Save persists the order", %{conn: conn, owner: owner} do

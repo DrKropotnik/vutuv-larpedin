@@ -120,6 +120,7 @@ defmodule VutuvWeb.CV do
     viewer = Keyword.get(opts, :viewer)
     vk = Vutuv.CvVisibility.viewer_kind(viewer)
     period_mode = Keyword.get(opts, :period, :months)
+    entry_periods = Keyword.get(opts, :entry_periods, %{})
 
     # Phase 9: resolve the reader's translations once and overlay them onto
     # the preloaded sources *before* the map is composed, so every renderer
@@ -131,7 +132,7 @@ defmodule VutuvWeb.CV do
       user.id
       |> CustomSections.list_for_user()
       |> Vutuv.ProfileTranslations.apply_sections_overlay(translations)
-      |> custom_section_maps(period_mode)
+      |> custom_section_maps(period_mode, entry_periods)
 
     # Every address/number this viewer may see, each carrying the anti-scrape
     # display mode the renderer applies to it. The CV's own per-audience
@@ -139,14 +140,17 @@ defmodule VutuvWeb.CV do
     # so an address the member enabled for logged-out CV visitors actually
     # reaches them. A contact whose mode is `hidden` for this viewer is dropped
     # entirely, so one the member hides from this audience never reaches the
-    # document. The member's saved primary contact (todo #15) wins when it is
-    # still visible to this viewer; otherwise the first visible row keeps the
-    # historical behaviour. HTML shows the full list either way.
-    emails = visible_contacts(user.emails, vk, &presence(&1.value))
-    phones = visible_contacts(user.phone_numbers, vk, &phone_display(&1.value))
-    primary_email = chosen_contact(emails, user.cv_primary_email_id)
-    primary_phone = chosen_contact(phones, user.cv_primary_phone_id)
-    primary_address = chosen_address(user.addresses, user.cv_primary_address_id)
+    # document. An explicit multi-contact selection (todo #15) keeps exactly the
+    # selected rows; without one, every visible row is kept and the legacy
+    # primary pointer only chooses the single-value compatibility fields.
+    visible_emails = visible_contacts(user.emails, vk, &presence(&1.value))
+    visible_phones = visible_contacts(user.phone_numbers, vk, &phone_display(&1.value))
+    emails = selected_contacts(visible_emails, user.cv_email_ids)
+    phones = selected_contacts(visible_phones, user.cv_phone_ids)
+    addresses = selected_addresses(user.addresses, user.cv_address_ids)
+    primary_email = chosen_contact(emails, user.cv_email_ids, user.cv_primary_email_id)
+    primary_phone = chosen_contact(phones, user.cv_phone_ids, user.cv_primary_phone_id)
+    primary_address = chosen_address(addresses, user.cv_address_ids, user.cv_primary_address_id)
     theme = Vutuv.SiteThemes.for_user(user)
 
     %{
@@ -164,6 +168,13 @@ defmodule VutuvWeb.CV do
       phone: primary_phone && primary_phone.value,
       phone_mode: primary_phone && primary_phone.mode,
       phones: phones,
+      addresses:
+        for(
+          address <- addresses,
+          lines = address_lines(address),
+          lines != [],
+          do: %{id: address.id, lines: lines}
+        ),
       address_lines: address_lines(primary_address),
       birthdate: birthdate(user),
       links:
@@ -173,7 +184,10 @@ defmodule VutuvWeb.CV do
         ),
       social_media: Enum.map(user.social_media_accounts, &social_media_entry/1),
       sections:
-        order_sections(sections(user, period_mode) ++ custom_sections, user.cv_section_order),
+        order_sections(
+          sections(user, period_mode, entry_periods) ++ custom_sections,
+          user.cv_section_order
+        ),
       skills:
         Enum.map(user.user_tags, &%{id: &1.id, name: UserTag.name(&1), auto_hide?: &1.auto_hide?}),
       qualifications: Enum.map(user.qualifications, &qualification_entry/1),
@@ -188,7 +202,7 @@ defmodule VutuvWeb.CV do
     }
   end
 
-  # Roughly the description text the print view's first A4 page holds: a
+  # Roughly the description text the CV document's first A4 page holds: a
   # 680 px measure at 14px is about 95 characters a line, and the page about
   # 45 lines. An estimate, deliberately generous: an overshoot is cut by the
   # thumbnail's frame, a shortfall would leave page 1 emptier than the print.
@@ -278,6 +292,7 @@ defmodule VutuvWeb.CV do
         phones: if(MapSet.member?(hide, "phone"), do: [], else: cv[:phones]),
         profile_url: hidden(cv.profile_url, "url", hide),
         birthdate: hidden(cv.birthdate, "birthdate", hide),
+        addresses: if(MapSet.member?(hide, "address"), do: [], else: Map.get(cv, :addresses, [])),
         address_lines: if(MapSet.member?(hide, "address"), do: [], else: cv.address_lines),
         sections: filter_sections(cv.sections, hide),
         skills: filter_by_id(cv.skills, "tags", hide),
@@ -358,13 +373,13 @@ defmodule VutuvWeb.CV do
     )
   end
 
-  defp sections(user, period_mode) do
+  defp sections(user, period_mode, entry_periods) do
     work =
       for {kind, entries} <- WorkExperience.group_by_kind(user.work_experiences) do
         %{
           key: kind,
           heading: WorkExperienceHTML.kind_heading(kind, entries),
-          entries: Enum.map(entries, &work_entry(&1, period_mode)),
+          entries: Enum.map(entries, &work_entry(&1, period_mode, entry_periods)),
           # Which table the entries live in, so the builder's per-item sink
           # (Vutuv.CvSelection) can write each entry's `auto_hide?` back to the
           # right schema. Renderers ignore it.
@@ -372,29 +387,31 @@ defmodule VutuvWeb.CV do
         }
       end
 
-    work ++ education_sections(user.educations, period_mode)
+    work ++ education_sections(user.educations, period_mode, entry_periods)
   end
 
   # Phase 4e: member-defined sections join the same `sections` list every
   # renderer already walks, keyed `custom:<id>` so the builder's hide keys
   # and per-entry hiding work without a special case. Empty sections drop.
-  defp custom_section_maps(sections, period_mode) do
+  defp custom_section_maps(sections, period_mode, entry_periods) do
     for section <- sections, section.entries != [] do
       %{
         key: "custom:" <> section.id,
         heading: section.title,
-        entries: Enum.map(section.entries, &custom_entry(&1, period_mode)),
+        listing_mode: Map.get(section, :listing_mode) || "detailed",
+        entries: Enum.map(section.entries, &custom_entry(&1, period_mode, entry_periods)),
         source: :custom_section_entries
       }
     end
   end
 
-  defp custom_entry(entry, period_mode) do
+  defp custom_entry(entry, period_mode, entry_periods) do
     organization = presence(entry.organization)
 
     %{
       id: entry.id,
-      period: period(entry, period_mode),
+      period: period(entry, period_mode, entry_periods),
+      period_choice: entry_period_setting(entry, entry_periods),
       title: entry.title,
       organization: organization,
       role: role_line(entry.title, organization),
@@ -405,10 +422,11 @@ defmodule VutuvWeb.CV do
     }
   end
 
-  defp work_entry(work, period_mode) do
+  defp work_entry(work, period_mode, entry_periods) do
     %{
       id: work.id,
-      period: period(work, period_mode),
+      period: period(work, period_mode, entry_periods),
+      period_choice: entry_period_setting(work, entry_periods),
       title: work.title,
       organization: work.organization,
       role: role_line(work.title, work.organization),
@@ -436,19 +454,19 @@ defmodule VutuvWeb.CV do
   defp role_line(title, organization),
     do: [title, organization] |> Enum.filter(& &1) |> Enum.join(", ")
 
-  defp education_sections([], _period_mode), do: []
+  defp education_sections([], _period_mode, _entry_periods), do: []
 
   # The issue #849 education categories, mirroring the profile's rule: the
   # common degrees-only member keeps one plain "Education" section (key
   # "education"), and the Studium / Berufsausbildung / Schulbildung headings
   # (keyed by kind) appear only once a non-university entry exists.
-  defp education_sections(educations, period_mode) do
+  defp education_sections(educations, period_mode, entry_periods) do
     if EducationHTML.show_kind_headings?(educations) do
       for {kind, entries} <- Education.group_by_kind(educations) do
         %{
           key: kind,
           heading: EducationHTML.kind_heading(kind, entries),
-          entries: Enum.map(entries, &education_entry(&1, period_mode)),
+          entries: Enum.map(entries, &education_entry(&1, period_mode, entry_periods)),
           source: :educations
         }
       end
@@ -457,7 +475,7 @@ defmodule VutuvWeb.CV do
         %{
           key: "education",
           heading: gettext("Education"),
-          entries: Enum.map(educations, &education_entry(&1, period_mode)),
+          entries: Enum.map(educations, &education_entry(&1, period_mode, entry_periods)),
           source: :educations
         }
       ]
@@ -466,7 +484,7 @@ defmodule VutuvWeb.CV do
 
   # A degree line ("BSc, Informatik") reads as the role, the school as the
   # organization; a school-only entry promotes the school to the role line.
-  defp education_entry(edu, period_mode) do
+  defp education_entry(edu, period_mode, entry_periods) do
     degree_line =
       [edu.degree, edu.field_of_study]
       |> Enum.filter(&presence/1)
@@ -486,7 +504,8 @@ defmodule VutuvWeb.CV do
 
     %{
       id: edu.id,
-      period: period(edu, period_mode),
+      period: period(edu, period_mode, entry_periods),
+      period_choice: entry_period_setting(edu, entry_periods),
       title: title,
       organization: organization,
       role: title,
@@ -498,18 +517,33 @@ defmodule VutuvWeb.CV do
 
   # An entirely undated entry shows no period (format_duration/4 would call
   # the missing end date "Present", which is only right when a start exists).
-  defp period(%{start_year: nil, end_year: nil}, _period_mode), do: nil
+  defp period(%{start_year: nil, end_year: nil}, _period_mode, _entry_periods), do: nil
 
-  defp period(entry, :seasons) do
-    [
-      season_endpoint(entry.start_month, entry.start_year),
-      " - ",
-      season_endpoint(entry.end_month, entry.end_year)
-    ]
-    |> IO.iodata_to_binary()
+  defp period(entry, default_mode, entry_periods) do
+    case entry_period_setting(entry, entry_periods) do
+      "months" -> month_period(entry)
+      "seasons" -> season_period(entry)
+      _ -> if(default_mode == :seasons, do: season_period(entry), else: month_period(entry))
+    end
   end
 
-  defp period(entry, _period_mode) do
+  defp entry_period_setting(entry, entry_periods) when is_map(entry_periods) do
+    case Map.fetch(entry_periods, entry.id) do
+      {:ok, value} -> value
+      :error -> Map.get(entry, :cv_period_mode)
+    end
+  end
+
+  defp entry_period_setting(entry, _entry_periods), do: Map.get(entry, :cv_period_mode)
+
+  defp season_period(entry) do
+    start = season_endpoint(entry.start_month, entry.start_year)
+    finish = season_endpoint(entry.end_month, entry.end_year)
+
+    if start == finish, do: start, else: "#{start} - #{finish}"
+  end
+
+  defp month_period(entry) do
     IO.iodata_to_binary(
       WorkExperienceHTML.format_duration(
         entry.start_month,
@@ -534,21 +568,44 @@ defmodule VutuvWeb.CV do
   defp season_name(month) when month in [6, 7, 8], do: gettext("Summer")
   defp season_name(_month), do: gettext("Autumn")
 
+  # An explicit multi-contact selection array keeps exactly the selected rows
+  # (in the source order the viewer sees); nil keeps the historical automatic
+  # list of every visible row. An empty array deliberately selects nothing.
+  defp selected_contacts(contacts, selected) when is_list(selected) do
+    ids = MapSet.new(selected)
+    Enum.filter(contacts, &MapSet.member?(ids, &1.id))
+  end
+
+  defp selected_contacts(contacts, _selected), do: contacts
+
+  defp selected_addresses(addresses, selected) when is_list(selected) do
+    ids = MapSet.new(selected)
+    Enum.filter(addresses, &MapSet.member?(ids, &1.id))
+  end
+
+  defp selected_addresses(addresses, _selected), do: addresses
+
   # The member's saved primary contact when it is still one this viewer may
-  # see; otherwise the first visible row (todo #15). The pointer is an id on
-  # the contact row, so a deleted row (the DB nilifies it) or a row hidden for
-  # this audience falls through rather than leaking or crashing.
-  defp chosen_contact(contacts, id) when is_binary(id) do
+  # see; otherwise the first selected/visible row (todo #15). The pointer is
+  # an id on the contact row, so a deleted row (the DB nilifies it) or a row
+  # hidden for this audience falls through rather than leaking or crashing.
+  defp chosen_contact(contacts, selected, _legacy_id) when is_list(selected),
+    do: List.first(contacts)
+
+  defp chosen_contact(contacts, _selected, id) when is_binary(id) do
     Enum.find(contacts, &(&1.id == id)) || List.first(contacts)
   end
 
-  defp chosen_contact(contacts, _id), do: List.first(contacts)
+  defp chosen_contact(contacts, _selected, _id), do: List.first(contacts)
 
-  defp chosen_address(addresses, id) when is_binary(id) do
+  defp chosen_address(addresses, selected, _legacy_id) when is_list(selected),
+    do: List.first(addresses)
+
+  defp chosen_address(addresses, _selected, id) when is_binary(id) do
     Enum.find(addresses, &(&1.id == id)) || List.first(addresses)
   end
 
-  defp chosen_address(addresses, _id), do: List.first(addresses)
+  defp chosen_address(addresses, _selected, _id), do: List.first(addresses)
 
   # The member's chosen whole-section order (todo #14). Keys the CV does not
   # offer (a deleted custom section, a stale category) are ignored; sections

@@ -208,7 +208,7 @@ defmodule VutuvWeb.Plug.ContentSecurityPolicyTest do
       cv_anonymous_display: "javascript"
     )
 
-    response = get(conn, ~p"/#{user}/cv/print")
+    response = get(conn, ~p"/#{user}/cv/download/html")
     assert response.status == 200
     assert [_, body] = Regex.run(~r/<script>(.*?)<\/script>/s, response.resp_body)
 

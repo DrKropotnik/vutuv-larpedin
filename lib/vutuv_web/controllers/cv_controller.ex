@@ -2,22 +2,22 @@ defmodule VutuvWeb.CVController do
   @moduledoc """
   The formatted CV (Lebenslauf) at `/:slug/cv`, issue #841. `show` embeds the
   interactive builder `VutuvWeb.CVLive` (via `live_render/3`, the profile's
-  pattern); `print` serves the print-ready HTML document inline (the PDF path
-  = the browser's print dialog); `download` sends one of the file formats as
-  an attachment — except HTML, which opens in the browser (inline
-  disposition) so the CV reads as a page, not a file.
+  pattern); `download` sends one of the file formats as an attachment — except
+  HTML, which opens in the browser (inline disposition) so the CV reads as a
+  page, not a file.
 
   Public like the profile: every viewer gets the CV built from the data they
   may already see (`VutuvWeb.CV` resolves contacts through the member's
-  per-audience CV visibility settings). All three actions honor the builder's
-  `?hide=<keys>` selection — a comma-separated set of identity fields, section
-  keys and entry ids to leave out — so a shared/anonymized link carries its
-  trimming. The HTML/print view also accepts `?ignore_auto_hide=1`, which
-  ignores persisted per-item `auto_hide?` flags while still applying contact
-  obfuscation/hidden modes. Every download format, JSON Resume included, is
-  offered to every viewer: they all render the same public CV a member chose
-  to export, so none is gated (the profile's agent-doc opt-out governs
-  crawler access to the profile, not a member-initiated CV download).
+  per-audience CV visibility settings). The builder and download actions honor
+  the builder's `?hide=<keys>` selection — a comma-separated set of identity
+  fields, section keys and entry ids to leave out — so a shared/anonymized
+  link carries its trimming. The HTML download also accepts
+  `?ignore_auto_hide=1`, which ignores persisted per-item `auto_hide?` flags
+  while still applying contact obfuscation/hidden modes. Every download format,
+  JSON Resume included, is offered to every viewer: they all render the same
+  public CV a member chose to export, so none is gated (the profile's
+  agent-doc opt-out governs crawler access to the profile, not a
+  member-initiated CV download).
 
   The owner-only GDPR data dump keeps its own home at `/:slug/export`
   (`ExportController`).
@@ -34,6 +34,7 @@ defmodule VutuvWeb.CVController do
   @content_types %{
     "html" => "text/html",
     "tex" => "application/x-tex",
+    "typst" => "application/x-typst",
     "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "odt" => "application/vnd.oasis.opendocument.text",
     "json" => "application/json",
@@ -69,30 +70,6 @@ defmodule VutuvWeb.CVController do
 
     conn
     |> ControllerHelpers.render_live(VutuvWeb.CVLive, session)
-  end
-
-  def print(conn, params) do
-    user = conn.assigns[:user]
-    viewer = conn.assigns[:current_user]
-
-    cv =
-      CV.build(user,
-        viewer: viewer,
-        photo: true,
-        period: parse_period(params),
-        locale: conn.assigns[:locale]
-      )
-
-    hide = effective_hide(cv, user, params, ignore_auto_hide?(params))
-
-    document =
-      cv
-      |> CV.apply_hide(hide)
-      |> CV.Html.render(print_hint: true, style: parse_style(params))
-
-    conn
-    |> put_resp_content_type("text/html")
-    |> send_resp(200, document)
   end
 
   def download(conn, %{"format" => format} = params) when is_map_key(@content_types, format) do
@@ -166,9 +143,9 @@ defmodule VutuvWeb.CVController do
   # A comma-separated list of hide-keys (identity fields / section keys /
   # entry ids); only ever removes data, so no validation beyond splitting.
   # The profile is the page a name search should find. Every CV surface —
-  # builder, print view, downloads — shows the same data as a tool, so all
-  # three actions are served `X-Robots-Tag: noindex` (forced; the member's
-  # own AI axis rides along) and stay crawlable precisely so the header is
+  # builder and downloads — shows the same data as a tool, so all actions
+  # are served `X-Robots-Tag: noindex` (forced; the member's own AI axis
+  # rides along) and stay crawlable precisely so the header is
   # seen — the same noindex-not-Disallow doctrine as the profile detail
   # sub-pages and the RSS feeds (see VutuvWeb.RobotsTxt).
   defp noindex(conn, _opts) do
@@ -270,6 +247,7 @@ defmodule VutuvWeb.CVController do
     end
   end
 
+  defp render_format("typst", cv, _style, _params, _user), do: CV.Typst.render(cv)
   defp render_format("docx", cv, _style, _params, _user), do: CV.Docx.render(cv)
   defp render_format("odt", cv, _style, _params, _user), do: CV.Odt.render(cv)
   defp render_format("json", cv, _style, _params, _user), do: CV.JsonResume.render(cv)

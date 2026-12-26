@@ -304,6 +304,7 @@ defmodule VutuvWeb.AgentDocs.SectionDocs do
       id: section.id,
       title: section.title,
       position: section.position,
+      listing_mode: Map.get(section, :listing_mode, "detailed"),
       entries: Enum.map(section.entries, &custom_entry/1)
     }
   end

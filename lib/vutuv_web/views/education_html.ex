@@ -164,7 +164,7 @@ defmodule VutuvWeb.EducationHTML do
   def kind_options(user_id \\ nil)
 
   def kind_options(user_id) when is_binary(user_id) do
-    for kind <- SectionKinds.visible(user_id, "education") do
+    for kind <- SectionKinds.ordered(user_id, "education") do
       label =
         if is_binary(kind.label) and kind.label != "", do: kind.label, else: kind_label(kind.slug)
 

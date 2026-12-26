@@ -158,6 +158,7 @@ defmodule Vutuv.CvSelection do
       with :ok <- persist_identity(user, hide),
            :ok <- persist_contacts(user, hide),
            :ok <- persist_primary_contacts(user, Keyword.get(opts, :primary_contacts)),
+           :ok <- persist_contact_selections(user, Keyword.get(opts, :contact_selections)),
            :ok <-
              persist_section_order(
                user,
@@ -165,6 +166,7 @@ defmodule Vutuv.CvSelection do
                Keyword.get(opts, :section_order),
                Keyword.get(opts, :original_section_order)
              ),
+           :ok <- persist_entry_periods(cv, Keyword.get(opts, :entry_periods)),
            :ok <- persist_entries(cv, hide) do
         user
       else
@@ -213,6 +215,83 @@ defmodule Vutuv.CvSelection do
   end
 
   defp persist_primary_contacts(_user, _primary), do: :ok
+
+  # The multi-contact selections: each kind maps to a list of contact ids.
+  # Only ids belonging to the member are stored; a list (including []) is an
+  # explicit choice, and the legacy primary pointer follows the first choice.
+  defp persist_contact_selections(user, selections) when is_map(selections) do
+    attrs =
+      Enum.reduce(
+        [
+          {"email", :cv_email_ids, :cv_primary_email_id, :emails},
+          {"phone", :cv_phone_ids, :cv_primary_phone_id, :phone_numbers},
+          {"address", :cv_address_ids, :cv_primary_address_id, :addresses}
+        ],
+        %{},
+        fn {kind, array_column, pointer_column, assoc}, acc ->
+          case Map.fetch(selections, kind) do
+            {:ok, ids} when is_list(ids) ->
+              rows = assoc_rows(user, assoc)
+              allowed = MapSet.new(rows, & &1.id)
+              kept = ids |> Enum.filter(&MapSet.member?(allowed, &1)) |> Enum.uniq()
+              pointer = List.first(kept)
+
+              acc
+              |> Map.put(array_column, kept)
+              |> maybe_put(pointer_column, pointer, Map.get(user, pointer_column) != pointer)
+
+            _ ->
+              acc
+          end
+        end
+      )
+
+    update_user(user, attrs)
+  end
+
+  defp persist_contact_selections(_user, _selections), do: :ok
+
+  defp persist_entry_periods(cv, periods) when is_map(periods) do
+    if map_size(periods) == 0 do
+      :ok
+    else
+      results =
+        for section <- cv.sections,
+            entry <- section.entries,
+            Map.has_key?(periods, entry.id) do
+          value = normalize_period_mode(Map.get(periods, entry.id))
+          update_entry_period(section_module(section), entry.id, value)
+        end
+
+      collect(results)
+    end
+  end
+
+  defp persist_entry_periods(_cv, _periods), do: :ok
+
+  defp normalize_period_mode(value) when value in ["months", "seasons", :months, :seasons],
+    do: to_string(value)
+
+  defp normalize_period_mode(_value), do: nil
+
+  defp update_entry_period(module, id, value) do
+    case Repo.get_by(module, id: id) do
+      nil ->
+        :ok
+
+      %{cv_period_mode: ^value} ->
+        :ok
+
+      row ->
+        case Repo.update(change(row, %{cv_period_mode: value})) do
+          {:ok, _row} -> :ok
+          {:error, changeset} -> {:error, changeset}
+        end
+    end
+  end
+
+  defp maybe_put(attrs, key, value, true), do: Map.put(attrs, key, value)
+  defp maybe_put(attrs, _key, _value, false), do: attrs
 
   # The member's chosen whole-section order (todo #14). Unknown keys are
   # dropped and unlisted sections keep their current relative order after the

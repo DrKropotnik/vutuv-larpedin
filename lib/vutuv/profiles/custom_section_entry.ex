@@ -22,6 +22,9 @@ defmodule Vutuv.Profiles.CustomSectionEntry do
     # Phase 4g: pre-hide this entry in CV downloads by default (see
     # `Vutuv.Profiles.WorkExperience` for the same flag).
     field(:auto_hide?, :boolean, default: false)
+    # Per-entry CV date display override ("months" | "seasons"); nil inherits
+    # the CV-wide choice. Set only by Vutuv.CvSelection.
+    field(:cv_period_mode, :string)
 
     belongs_to(:section, CustomSection, foreign_key: :section_id)
     timestamps()

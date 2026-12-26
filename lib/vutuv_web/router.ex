@@ -2343,12 +2343,10 @@ defmodule VutuvWeb.Router do
       get("/export", ExportController, :index)
       get("/export/download", ExportController, :download)
       # The public, viewer-scoped CV / Lebenslauf (issue #841): the
-      # interactive builder LiveView, the print-ready view (the PDF path via
-      # the browser print dialog) and the file downloads (docx/odt/html/tex/
-      # json). Every part is include/excludable, so a recruiter can tailor or
-      # anonymize the CV; the selection rides along as ?hide=<keys>.
+      # interactive builder LiveView and the file downloads (docx/odt/html/tex/
+      # typst/json). Every part is include/excludable, so a recruiter can tailor
+      # or anonymize the CV; the selection rides along as ?hide=<keys>.
       get("/cv", CVController, :show)
-      get("/cv/print", CVController, :print)
       get("/cv/download/:format", CVController, :download)
       resources("/emails", EmailController, only: [:index, :show])
       resources("/followers", FollowerController, only: [:index])

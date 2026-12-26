@@ -62,13 +62,12 @@ defmodule VutuvWeb.CV.Docx do
 
   defp document_rels(cv) do
     links =
-      [
-        cv.email && hyperlink_rel("rId2", "mailto:" <> cv.email),
-        cv.phone && hyperlink_rel("rId3", "tel:" <> Phone.tel(cv.phone)),
-        cv.profile_url && hyperlink_rel("rId4", cv.profile_url)
-      ]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.join("\n")
+      cv
+      |> contact_links()
+      |> Enum.with_index(2)
+      |> Enum.map_join("\n", fn {{target, _text}, index} ->
+        hyperlink_rel("rId#{index}", target)
+      end)
 
     """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -139,22 +138,40 @@ defmodule VutuvWeb.CV.Docx do
   end
 
   defp contact(cv) do
-    parts =
-      [
-        cv.email && hyperlink("rId2", cv.email),
-        cv.phone && hyperlink("rId3", cv.phone),
-        cv.profile_url && hyperlink("rId4", cv.profile_url)
-      ]
-      |> Enum.reject(&is_nil/1)
+    links = cv |> contact_links() |> Enum.with_index(2)
 
-    if parts != [] do
+    if links != [] do
       separator = ~s(<w:r>#{muted_rpr()}<w:t xml:space="preserve"> | </w:t></w:r>)
 
-      ~s(<w:p>#{Enum.join(parts, separator)}</w:p>)
+      parts =
+        Enum.map_join(links, separator, fn {{target, text}, index} ->
+          hyperlink("rId#{index}", target, text)
+        end)
+
+      ~s(<w:p>#{parts}</w:p>)
     end
   end
 
-  defp hyperlink(id, text) do
+  defp contact_links(cv) do
+    emails = contact_values(cv, :emails, :email)
+    phones = contact_values(cv, :phones, :phone)
+
+    Enum.map(emails, &{"mailto:" <> &1, &1}) ++
+      Enum.map(phones, &{"tel:" <> Phone.tel(&1), &1}) ++
+      if(cv.profile_url, do: [{cv.profile_url, cv.profile_url}], else: [])
+  end
+
+  defp contact_values(cv, list_key, value_key) do
+    values =
+      case Map.get(cv, list_key) do
+        list when is_list(list) -> Enum.map(list, & &1[:value])
+        _ -> [Map.get(cv, value_key)]
+      end
+
+    values |> Enum.filter(&is_binary/1) |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+  end
+
+  defp hyperlink(id, _target, text) do
     ~s(<w:hyperlink r:id="#{id}"><w:r>#{muted_rpr()}<w:t xml:space="preserve">#{esc(text)}</w:t></w:r></w:hyperlink>)
   end
 
@@ -162,8 +179,29 @@ defmodule VutuvWeb.CV.Docx do
     ~s(<w:rPr><w:color w:val="64748B"/><w:sz w:val="20"/></w:rPr>)
   end
 
-  defp address(%{address_lines: []}), do: nil
-  defp address(cv), do: paragraph(Enum.join(cv.address_lines, ", "), muted: true)
+  defp address(cv) do
+    case address_entries(cv) do
+      [] -> nil
+      entries -> paragraph(Enum.map_join(entries, " | ", &Enum.join(&1, ", ")), muted: true)
+    end
+  end
+
+  defp address_entries(cv) do
+    case Map.get(cv, :addresses) do
+      entries when is_list(entries) ->
+        for entry <- entries,
+            lines = entry[:lines] || [],
+            lines != [] do
+          lines
+        end
+
+      _ ->
+        case Map.get(cv, :address_lines) do
+          lines when is_list(lines) and lines != [] -> [lines]
+          _ -> []
+        end
+    end
+  end
 
   defp details(cv) do
     line =
@@ -177,8 +215,28 @@ defmodule VutuvWeb.CV.Docx do
   defp detail(_label, nil), do: nil
   defp detail(label, value), do: "#{label}: #{value}"
 
+  defp section(%{heading: heading, entries: entries, listing_mode: mode})
+       when mode in ["bullets", "inline", "comma"] do
+    [paragraph(heading, style: "Heading1"), concise_section(mode, entries)]
+  end
+
   defp section(%{heading: heading, entries: entries}) do
     [paragraph(heading, style: "Heading1") | Enum.map(entries, &entry/1)]
+  end
+
+  defp concise_section("bullets", entries) do
+    Enum.map(entries, &paragraph("• " <> listing_label(&1), after: 40))
+  end
+
+  defp concise_section(mode, entries) do
+    separator = if mode == "comma", do: ", ", else: " | "
+    paragraph(Enum.map_join(entries, separator, &listing_label/1))
+  end
+
+  defp listing_label(entry) do
+    [entry.title, entry.organization]
+    |> Enum.filter(& &1)
+    |> Enum.join(", ")
   end
 
   defp entry(entry) do

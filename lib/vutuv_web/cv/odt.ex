@@ -99,21 +99,53 @@ defmodule VutuvWeb.CV.Odt do
 
   defp contact(cv) do
     parts =
-      [
-        cv.email && link("mailto:" <> cv.email, cv.email),
-        cv.phone && link("tel:" <> Phone.tel(cv.phone), cv.phone),
-        cv.profile_url && link(cv.profile_url, cv.profile_url)
-      ]
-      |> Enum.reject(&is_nil/1)
+      Enum.flat_map(contact_values(cv, :emails, :email), fn email ->
+        [link("mailto:" <> email, email)]
+      end) ++
+        Enum.flat_map(contact_values(cv, :phones, :phone), fn phone ->
+          [link("tel:" <> Phone.tel(phone), phone)]
+        end) ++
+        if(cv.profile_url, do: [link(cv.profile_url, cv.profile_url)], else: [])
 
     if parts != [],
       do: ~s(<text:p text:style-name="CVMuted">#{Enum.join(parts, " | ")}</text:p>)
   end
 
+  defp contact_values(cv, list_key, value_key) do
+    values =
+      case Map.get(cv, list_key) do
+        list when is_list(list) -> Enum.map(list, & &1[:value])
+        _ -> [Map.get(cv, value_key)]
+      end
+
+    values |> Enum.filter(&is_binary/1) |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+  end
+
   defp link(href, text), do: ~s(<text:a xlink:href="#{esc(href)}">#{esc(text)}</text:a>)
 
-  defp address(%{address_lines: []}), do: nil
-  defp address(cv), do: p(Enum.join(cv.address_lines, ", "), "CVMuted")
+  defp address(cv) do
+    case address_entries(cv) do
+      [] -> nil
+      entries -> p(Enum.map_join(entries, " | ", &Enum.join(&1, ", ")), "CVMuted")
+    end
+  end
+
+  defp address_entries(cv) do
+    case Map.get(cv, :addresses) do
+      entries when is_list(entries) ->
+        for entry <- entries,
+            lines = entry[:lines] || [],
+            lines != [] do
+          lines
+        end
+
+      _ ->
+        case Map.get(cv, :address_lines) do
+          lines when is_list(lines) and lines != [] -> [lines]
+          _ -> []
+        end
+    end
+  end
 
   defp details(cv) do
     line =
@@ -127,8 +159,28 @@ defmodule VutuvWeb.CV.Odt do
   defp detail(_label, nil), do: nil
   defp detail(label, value), do: "#{label}: #{value}"
 
+  defp section(%{heading: heading, entries: entries, listing_mode: mode})
+       when mode in ["bullets", "inline", "comma"] do
+    [heading(heading), concise_section(mode, entries)]
+  end
+
   defp section(%{heading: heading, entries: entries}) do
     [heading(heading) | Enum.map(entries, &entry/1)]
+  end
+
+  defp concise_section("bullets", entries) do
+    Enum.map(entries, &p("• " <> listing_label(&1)))
+  end
+
+  defp concise_section(mode, entries) do
+    separator = if mode == "comma", do: ", ", else: " | "
+    p(Enum.map_join(entries, separator, &listing_label/1))
+  end
+
+  defp listing_label(entry) do
+    [entry.title, entry.organization]
+    |> Enum.filter(& &1)
+    |> Enum.join(", ")
   end
 
   defp entry(entry) do

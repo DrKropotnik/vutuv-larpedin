@@ -12,6 +12,7 @@ defmodule Vutuv.Profiles.CustomSectionsTest do
   alias VutuvWeb.CV.JsonResume
   alias VutuvWeb.CV.Latex
   alias VutuvWeb.CV.Odt
+  alias VutuvWeb.CV.Typst
 
   defp insert_entry(section, attrs \\ %{}) do
     {:ok, entry} =
@@ -117,11 +118,51 @@ defmodule Vutuv.Profiles.CustomSectionsTest do
       assert Odt.render(cv) != nil
       json = JsonResume.render(cv) |> Jason.decode!()
 
-      assert [%{"title" => "Interests", "entries" => [%{"title" => "Chess club"}]}] =
-               json["customSections"]
+      assert [
+               %{
+                 "title" => "Interests",
+                 "listingMode" => "detailed",
+                 "entries" => [%{"title" => "Chess club"}]
+               }
+             ] = json["customSections"]
 
       doc = ProfileDoc.build(user)
       assert [%{title: "Interests", entries: [%{title: "Chess club"}]}] = doc.custom_sections
     end
+
+    test "the listing mode is persisted and honoured by the renderers" do
+      user = insert_activated_user(first_name: "Erika", last_name: "Beispiel")
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+      {:ok, section} = CustomSections.update_section(section, %{"listing_mode" => "bullets"})
+      _one = insert_entry(section, %{"title" => "Chess club", "organization" => "Local club"})
+      _two = insert_entry(section, %{"title" => "Choir"})
+
+      cv = CV.build(user)
+      [%{listing_mode: "bullets"}] = cv.sections
+
+      html = Html.render(cv)
+      assert html =~ ~s(<ul class="items">)
+      assert html =~ "Chess club, Local club"
+      assert html =~ "Choir"
+
+      assert Latex.render(cv) =~ "\\begin{itemize}"
+      assert Latex.render(cv) =~ "\\item Chess club, Local club"
+      assert Typst.render(cv) =~ "#list("
+
+      docx = Docx.render(cv) |> unzipped()
+      assert docx["word/document.xml"] =~ "• Chess club, Local club"
+      assert Odt.render(cv) |> unzipped() |> Map.fetch!("content.xml") =~ "• Choir"
+
+      json = JsonResume.render(cv) |> Jason.decode!()
+      assert [%{"listingMode" => "bullets"}] = json["customSections"]
+
+      assert {:error, _changeset} =
+               CustomSections.update_section(section, %{"listing_mode" => "compact"})
+    end
+  end
+
+  defp unzipped(binary) do
+    {:ok, files} = :zip.unzip(binary, [:memory])
+    Map.new(files, fn {name, body} -> {to_string(name), body} end)
   end
 end

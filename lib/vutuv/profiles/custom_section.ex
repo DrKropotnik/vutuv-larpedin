@@ -13,6 +13,8 @@ defmodule Vutuv.Profiles.CustomSection do
     field(:title, :string)
     field(:position, :integer, default: 0)
     field(:built_in, :boolean, default: false)
+    # How the CV lists this section's entries: detailed, bullets, inline/comma.
+    field(:listing_mode, :string, default: "detailed")
 
     belongs_to(:user, Vutuv.Accounts.User)
 
@@ -27,12 +29,18 @@ defmodule Vutuv.Profiles.CustomSection do
   @doc "Sections in the member's chosen order (see `Vutuv.Ordering`)."
   def ordered(query \\ __MODULE__), do: Vutuv.Ordering.by_position(query)
 
-  @doc "Changeset for the section's title."
+  @listing_modes ~w(detailed bullets inline comma)
+
+  @doc "The valid CV listing modes for a custom section."
+  def listing_modes, do: @listing_modes
+
+  @doc "Changeset for the section's title and listing mode."
   def changeset(section, params \\ %{}) do
     section
-    |> cast(params, [:title])
+    |> cast(params, [:title, :listing_mode])
     |> Vutuv.ChangesetHelpers.trim_fields([:title])
     |> validate_required([:title])
     |> validate_length(:title, max: 255)
+    |> validate_inclusion(:listing_mode, @listing_modes)
   end
 end

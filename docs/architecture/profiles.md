@@ -525,7 +525,7 @@ would download (the owner's private email included, nobody else's).
 Three things keep it cheap. Entries stop once roughly a page of text is
 reached, and the lists the print puts after them go too, so a long history
 does not ride along below the crop. The photo is the served avatar's URL
-(`build(user, photo: :url)`) rather than the data URI the print view derives
+(`build(user, photo: :url)`) rather than the data URI the CV document derives
 from the original. And the server renders the page once: the magnifier in
 the thumbnail's corner (`VutuvWeb.UI.zoom_corner/1`, as on a post's photo)
 opens the lightbox, which copies the frame it names in `data-photo-frame`

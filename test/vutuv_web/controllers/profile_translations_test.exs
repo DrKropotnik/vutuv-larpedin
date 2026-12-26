@@ -75,13 +75,13 @@ defmodule VutuvWeb.ProfileTranslationsTest do
   end
 
   describe "the CV surfaces" do
-    test "the print view follows the reader's language", %{conn: conn} do
+    test "the HTML download follows the reader's language", %{conn: conn} do
       user = owner_with_french()
 
       body =
         conn
         |> put_req_header("accept-language", "fr-FR,fr")
-        |> get(~p"/#{user}/cv/print")
+        |> get(~p"/#{user}/cv/download/html")
         |> html_response(200)
 
       assert body =~ "Développeuse senior"
@@ -107,7 +107,7 @@ defmodule VutuvWeb.ProfileTranslationsTest do
     test "an English reader keeps the original CV", %{conn: conn} do
       user = owner_with_french()
 
-      body = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+      body = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
 
       assert body =~ "Senior Developer"
       refute body =~ "Développeuse senior"

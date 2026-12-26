@@ -577,12 +577,13 @@ every section and every single entry has a toggle, plus an
 **Anonymize** preset that hides the name, photo, contact details, personal
 details and social media accounts in one click. The right column is the
 download panel. So a recruiter can drop sections, tailor the CV to a role, or
-forward a bias-free anonymized version. Nothing is persisted: the selection
-lives in the socket and is encoded into every download/print link as
-`?hide=<comma-separated keys>` (identity keys, section keys — a work/education
-category or `tags`/`qualifications`/`languages`/`links`/`social_media` — and
-entry UUIDs), which `CVController` parses and `VutuvWeb.CV.apply_hide/2`
-applies before rendering.
+forward a bias-free anonymized version. The selection is encoded into every
+download link as `?hide=<comma-separated keys>` (identity keys, section keys —
+a work/education category or `tags`/`qualifications`/`languages`/`links`/
+`social_media` — and entry UUIDs), which `CVController` parses and
+`VutuvWeb.CV.apply_hide/2` applies before rendering. On an explicit owner save,
+the selection sinks to each item's `auto_hide?` flag and later visits start
+from it.
 
 `VutuvWeb.CV.build/2` produces one keyed data map, kept in step with the
 profile as sections are added: the issue #840 work-experience categories in CV
@@ -590,19 +591,20 @@ order (employment, internships, volunteering), education in its issue #849
 categories (university, apprenticeship, school — collapsed to one "Education"
 section for the common degrees-only member, like the profile), tags, spoken
 languages (#865), certificates & licenses (#859), links, social media
-accounts, the member's **first** email / phone number / address as contact
-details, and the personal details (date of birth). Whenever a new
+accounts, the member's selected email addresses / phone numbers / addresses as
+contact details, and the personal details (date of birth). Whenever a new
 profile data section ships, add it here too.
 
 One renderer per format, all dependency-free (nothing for an air-gapped
 install to configure):
 
-- **Print view** (`/:slug/cv/print`): a self-contained HTML document with an
-  `@media print` A4 setup. **PDF = the browser's print dialog** on this view;
-  there is no server-side PDF renderer (yet — that would be an external binary
-  behind a config flag, split into #853).
-- **Downloads** (`/:slug/cv/download/:format`): `html` (the same document),
-  `tex` (plain `article`-class LaTeX, all specials escaped), `docx` / `odt`
+- **HTML document** (`html`): a self-contained document with an
+  `@media print` A4 setup for browsers' own printing when a reader wants it.
+- **PDF** (`pdf`): server-side Tectonic/LaTeX or Typst, selected per export or
+  by the member's persisted default. Installs without the chosen binary answer
+  404 rather than falling back silently.
+- **Downloads** (`/:slug/cv/download/:format`): `tex` (plain `article`-class
+  LaTeX, all specials escaped), `typst` (Typst source), `docx` / `odt`
   (minimal OOXML / ODF ZIP packages built with Erlang's `:zip`), and `json`
   (the [JSON Resume](https://jsonresume.org) schema; internships join `work`,
   volunteering maps to `volunteer`, spoken languages become `languages`,

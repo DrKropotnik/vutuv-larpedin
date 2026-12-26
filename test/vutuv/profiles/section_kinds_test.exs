@@ -57,6 +57,10 @@ defmodule Vutuv.Profiles.SectionKindsTest do
                SectionKinds.ordered(user.id, "work"),
                &(&1.slug == "internship" and &1.hidden)
              )
+
+      # Hidden only removes the category from output ordering; the member can
+      # still select and edit an entry as that category.
+      assert {"Internship", "internship"} in VutuvWeb.WorkExperienceHTML.kind_options(user.id)
     end
 
     test "rename sets the label and kind_heading prefers it" do

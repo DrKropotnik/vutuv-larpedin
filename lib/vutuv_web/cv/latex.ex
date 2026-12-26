@@ -142,23 +142,55 @@ defmodule VutuvWeb.CV.Latex do
     do: "{\\centering\\small #{esc(MarkdownBlocks.plain(headline))}\\par}"
 
   defp contact_line(cv) do
-    email_part = if cv.email, do: [href("mailto:#{cv.email}", esc(cv.email))], else: []
-    phone_part = if cv.phone, do: [href("tel:#{Phone.tel(cv.phone)}", esc(cv.phone))], else: []
-    url_part = if cv.profile_url, do: ["\\url{#{url(cv.profile_url)}}"], else: []
-
-    parts = email_part ++ phone_part ++ url_part
+    parts =
+      Enum.flat_map(contact_values(cv, :emails, :email), fn email ->
+        [href("mailto:#{email}", esc(email))]
+      end) ++
+        Enum.flat_map(contact_values(cv, :phones, :phone), fn phone ->
+          [href("tel:#{Phone.tel(phone)}", esc(phone))]
+        end) ++
+        if(cv.profile_url, do: ["\\url{#{url(cv.profile_url)}}"], else: [])
 
     if parts == [],
       do: nil,
       else: "{\\small #{Enum.join(parts, " #{@dot} ")}}"
   end
 
+  defp contact_values(cv, list_key, value_key) do
+    values =
+      case Map.get(cv, list_key) do
+        list when is_list(list) -> Enum.map(list, & &1[:value])
+        _ -> [Map.get(cv, value_key)]
+      end
+
+    values |> Enum.filter(&is_binary/1) |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+  end
+
   defp href(target, text), do: "\\href{#{url(target)}}{#{text}}"
 
-  defp address(%{address_lines: []}), do: nil
+  defp address(cv) do
+    case address_entries(cv) do
+      [] -> nil
+      entries -> "{\\small #{Enum.map_join(entries, " #{@dot} ", &esc(Enum.join(&1, ", ")))}}"
+    end
+  end
 
-  defp address(cv),
-    do: "{\\small #{Enum.map_join(cv.address_lines, ", ", &esc/1)}}"
+  defp address_entries(cv) do
+    case Map.get(cv, :addresses) do
+      entries when is_list(entries) ->
+        for entry <- entries,
+            lines = entry[:lines] || [],
+            lines != [] do
+          lines
+        end
+
+      _ ->
+        case Map.get(cv, :address_lines) do
+          lines when is_list(lines) and lines != [] -> [lines]
+          _ -> []
+        end
+    end
+  end
 
   defp birthdate(cv) do
     if cv.birthdate,
@@ -174,9 +206,29 @@ defmodule VutuvWeb.CV.Latex do
     "\\section{#{esc(title)}}#{guarded}"
   end
 
+  defp section(%{heading: heading, listing_mode: mode} = section)
+       when mode in ["bullets", "inline", "comma"] do
+    cvsection(heading, concise_section(mode, section))
+  end
+
   defp section(%{heading: heading, entries: entries}) do
     body = Enum.map_join(entries, "\n\\medskip\n\n", &entry/1)
     cvsection(heading, body)
+  end
+
+  defp concise_section("bullets", %{entries: entries}) do
+    "\\begin{itemize}\n#{Enum.map_join(entries, "\n", fn entry -> "\\item " <> esc(listing_label(entry)) end)}\n\\end{itemize}"
+  end
+
+  defp concise_section(mode, %{entries: entries}) do
+    separator = if mode == "comma", do: ", ", else: " #{@dot} "
+    Enum.map_join(entries, separator, &esc(listing_label(&1)))
+  end
+
+  defp listing_label(entry) do
+    [entry.title, entry.organization]
+    |> Enum.filter(& &1)
+    |> Enum.join(", ")
   end
 
   # Date on the right; `\nobreak\hfill\mbox{...}` keeps the date together and

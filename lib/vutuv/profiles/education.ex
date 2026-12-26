@@ -30,6 +30,9 @@ defmodule Vutuv.Profiles.Education do
     # Phase 4g: pre-hide this entry in CV downloads by default (see
     # `Vutuv.Profiles.WorkExperience` for the same flag).
     field(:auto_hide?, :boolean, default: false)
+    # Per-entry CV date display override ("months" | "seasons"); nil inherits
+    # the CV-wide choice. Set only by Vutuv.CvSelection.
+    field(:cv_period_mode, :string)
     # The author's "tell my followers about this" choice (issue #980), taken
     # once when the entry is created — `CvSection.cast_announcement/2` ignores
     # the param on an update. Deliberately NOT in @cast_fields.

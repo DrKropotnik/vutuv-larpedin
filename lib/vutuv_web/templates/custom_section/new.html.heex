@@ -20,6 +20,21 @@
           {msg}
         </p>
       </div>
+      <div>
+        <label for="custom_section_listing_mode" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+          {gettext("Listing mode")}
+        </label>
+        <select
+          id="custom_section_listing_mode"
+          name="custom_section[listing_mode]"
+          class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+        >
+          <option value="detailed">{gettext("Detailed entries")}</option>
+          <option value="bullets">{gettext("Bullets")}</option>
+          <option value="inline">{gettext("Inline")}</option>
+          <option value="comma">{gettext("Comma list")}</option>
+        </select>
+      </div>
       <div class="flex items-center gap-3">
         <button
           type="submit"

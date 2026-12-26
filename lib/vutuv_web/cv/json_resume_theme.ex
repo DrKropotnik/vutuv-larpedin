@@ -229,8 +229,35 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
   end
 
   defp category_section(section) do
-    body = Enum.map_join(section.entries, &category_entry(section[:source], &1))
+    body =
+      case Map.get(section, :listing_mode, "detailed") do
+        mode when mode in ["bullets", "inline", "comma"] ->
+          concise_section(mode, section.entries)
+
+        _ ->
+          Enum.map_join(section.entries, &category_entry(section[:source], &1))
+      end
+
     section(section.heading, body)
+  end
+
+  defp concise_section("bullets", entries) do
+    ~s(<ul class="tags">) <>
+      Enum.map_join(entries, "", fn entry -> "<li>#{esc(listing_label(entry))}</li>" end) <>
+      "</ul>"
+  end
+
+  defp concise_section(mode, entries) do
+    separator = if mode == "comma", do: ", ", else: " · "
+
+    ~s(<p class="entry-summary">) <>
+      Enum.map_join(entries, separator, &esc(listing_label(&1))) <> "</p>"
+  end
+
+  defp listing_label(entry) do
+    [entry.title, entry.organization]
+    |> Enum.filter(& &1)
+    |> Enum.join(", ")
   end
 
   defp category_entry(:educations, entry), do: education_entry_block(entry)
@@ -277,12 +304,14 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
   end
 
   # A flat JSON Resume education entry: the schema's institution is the
-  # combined "faculty, school" value, and `area` is the field of study.
+  # combined "faculty, school" value, and `area` is the field of study. It is
+  # deliberately rendered as the ordinary (non-italic) faculty line rather
+  # than the organization line.
   defp flat_education_entry(entry) do
     entry_block(
       %{
         "position" => entry["studyType"],
-        "name" => entry["institution"],
+        "faculty" => entry["institution"],
         "startDate" => entry["startDate"],
         "endDate" => entry["endDate"],
         "period" => range(entry["startDate"], entry["endDate"])
@@ -466,7 +495,7 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
     .jr-professional .entry-dates { grid-column: 2; grid-row: 1;
       justify-self: end; font-size: 13.5px; color: #555; white-space: nowrap; }
     .jr-professional .entry-faculty { margin-top: 2px; color: #555;
-      font-size: 13.5px; }
+      font-size: 13.5px; font-style: normal; font-weight: normal; }
     .jr-professional .entry-summary { margin: 2px 0 0; color: #222; }
     .jr-professional ul { margin: 0; padding-left: 18px; }
     .jr-professional .tags li, .jr-professional .profiles li { margin-bottom: 2px; }

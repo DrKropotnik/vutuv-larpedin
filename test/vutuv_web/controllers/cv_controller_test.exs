@@ -256,7 +256,7 @@ defmodule VutuvWeb.CVControllerTest do
     test "renders a standalone print document with every section", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
 
-      body = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+      body = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
 
       # A standalone document with its own print stylesheet — not an app page.
       assert body =~ "@media print"
@@ -296,7 +296,7 @@ defmodule VutuvWeb.CVControllerTest do
     test "carries the newer sections and honors hiding them", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
 
-      body = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+      body = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
 
       # Sections added after the CV shipped are all present: spoken languages
       # (#865), certificates (#859), social media accounts and personal details.
@@ -311,7 +311,7 @@ defmodule VutuvWeb.CVControllerTest do
       hidden =
         conn
         |> recycle()
-        |> get(~p"/#{user}/cv/print?#{[hide: "social_media,languages,birthdate"]}")
+        |> get(~p"/#{user}/cv/download/html?#{[hide: "social_media,languages,birthdate"]}")
         |> html_response(200)
 
       refute hidden =~ "octocat"
@@ -328,7 +328,7 @@ defmodule VutuvWeb.CVControllerTest do
       # Hide a whole section (tags), a single entry (the internship) and the
       # name (anonymize).
       hide = "tags,name,#{internship.id}"
-      body = conn |> get(~p"/#{user}/cv/print?#{[hide: hide]}") |> html_response(200)
+      body = conn |> get(~p"/#{user}/cv/download/html?#{[hide: hide]}") |> html_response(200)
 
       refute body =~ "alpha-tag"
       refute body =~ "Werkstudent"
@@ -344,7 +344,7 @@ defmodule VutuvWeb.CVControllerTest do
       Repo.update!(Changeset.change(werkstudent, auto_hide?: true))
 
       # A print with no ?hide= leaves the flagged entry out on its own…
-      body = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+      body = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
 
       refute body =~ "Werkstudent"
       assert body =~ "Senior Developer"
@@ -378,7 +378,7 @@ defmodule VutuvWeb.CVControllerTest do
       # Print and HTML download bring the auto-hidden entry back…
       print =
         conn
-        |> get(~p"/#{owner}/cv/print?#{[ignore_auto_hide: "1"]}")
+        |> get(~p"/#{owner}/cv/download/html?#{[ignore_auto_hide: "1"]}")
         |> html_response(200)
 
       assert print =~ "Werkstudent"
@@ -403,7 +403,9 @@ defmodule VutuvWeb.CVControllerTest do
       trimmed =
         conn
         |> recycle()
-        |> get(~p"/#{owner}/cv/print?#{[ignore_auto_hide: "1", hide: "#{werkstudent.id}"]}")
+        |> get(
+          ~p"/#{owner}/cv/download/html?#{[ignore_auto_hide: "1", hide: "#{werkstudent.id}"]}"
+        )
         |> html_response(200)
 
       refute trimmed =~ "Werkstudent"
@@ -432,7 +434,7 @@ defmodule VutuvWeb.CVControllerTest do
       )
       |> Repo.update!()
 
-      body = conn |> get(~p"/#{owner}/cv/print") |> html_response(200)
+      body = conn |> get(~p"/#{owner}/cv/download/html") |> html_response(200)
       assert body =~ "Vutuv"
       assert body =~ "https://example.social/@user"
       refute body =~ "Mastodon"
@@ -449,14 +451,14 @@ defmodule VutuvWeb.CVControllerTest do
     test "the Wikipedia style is selectable and combines with ?hide", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
 
-      classic = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+      classic = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
       assert classic =~ ~s(<body class="cv-style-classic">)
       refute classic =~ "cv-style-wikipedia"
 
       wikipedia =
         conn
         |> recycle()
-        |> get(~p"/#{user}/cv/print?#{[style: "wikipedia", hide: "tags"]}")
+        |> get(~p"/#{user}/cv/download/html?#{[style: "wikipedia", hide: "tags"]}")
         |> html_response(200)
 
       assert wikipedia =~ ~s(<body class="cv-style-wikipedia">)
@@ -491,7 +493,9 @@ defmodule VutuvWeb.CVControllerTest do
     test "the print and file downloads honor ?period=seasons", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
 
-      print = conn |> get(~p"/#{user}/cv/print?#{[period: "seasons"]}") |> html_response(200)
+      print =
+        conn |> get(~p"/#{user}/cv/download/html?#{[period: "seasons"]}") |> html_response(200)
+
       assert print =~ "Spring 2020 - Present"
       refute print =~ "3/2020"
 
@@ -511,6 +515,67 @@ defmodule VutuvWeb.CVControllerTest do
 
       assert [disposition] = get_resp_header(conn, "content-disposition")
       assert disposition =~ "attachment"
+    end
+
+    test "every selected contact renders in every format", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+      first_email = insert(:email, user: user, value: "first@example.com")
+      second_email = insert(:email, user: user, value: "second@example.com")
+      second_phone = insert(:phone_number, user: user, value: "+49 30 222222")
+      second_address = insert(:address, user: user, city: "Lisbon", country: "Portugal")
+
+      user =
+        user
+        |> Changeset.change(%{
+          cv_email_ids: [first_email.id, second_email.id],
+          cv_phone_ids: [second_phone.id],
+          cv_address_ids: [second_address.id]
+        })
+        |> Repo.update!()
+
+      html = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
+      tex = conn |> recycle() |> get(~p"/#{user}/cv/download/tex") |> response(200)
+      typst = conn |> recycle() |> get(~p"/#{user}/cv/download/typst") |> response(200)
+
+      docx =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/docx")
+        |> response(200)
+        |> unzipped()
+        |> Map.fetch!("word/document.xml")
+
+      odt =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/odt")
+        |> response(200)
+        |> unzipped()
+        |> Map.fetch!("content.xml")
+
+      resume = conn |> recycle() |> get(~p"/#{user}/cv/download/json") |> json_response(200)
+
+      for body <- [html, tex, typst, docx, odt] do
+        assert body =~ "second@example.com"
+        assert body =~ "+49 (30) 222222"
+        assert body =~ "Lisbon"
+      end
+
+      assert resume["basics"]["email"] =~ "second@example.com"
+      assert resume["basics"]["phone"] =~ "+49 (30) 222222"
+      assert resume["basics"]["location"]["address"] =~ "Lisbon"
+    end
+
+    test "Typst is downloadable source", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+
+      conn = get(conn, ~p"/#{user}/cv/download/typst")
+
+      assert [content_type] = get_resp_header(conn, "content-type")
+      assert content_type =~ "application/x-typst"
+      assert [disposition] = get_resp_header(conn, "content-disposition")
+      assert disposition =~ "attachment"
+      assert conn.resp_body =~ "#set page"
     end
 
     test "shows only the city, never the full street address", %{conn: conn} do
@@ -752,8 +817,8 @@ defmodule VutuvWeb.CVControllerTest do
       %{conn: conn, user: user}
     end
 
-    test "is a link in the print view", %{conn: conn, user: user} do
-      body = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+    test "is a link in the HTML download", %{conn: conn, user: user} do
+      body = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
 
       assert body =~ ~s(href="https://coworkland.de/")
       refute body =~ "[CoWorkLand eG]"
@@ -807,7 +872,7 @@ defmodule VutuvWeb.CVControllerTest do
         cv_anonymous_display: "hidden"
       )
 
-      body = conn |> get(~p"/#{owner}/cv/print") |> html_response(200)
+      body = conn |> get(~p"/#{owner}/cv/download/html") |> html_response(200)
       assert body =~ "Senior Developer"
       assert body =~ "visible@example.com"
       assert body =~ "+49 (30) 111111"
@@ -824,7 +889,7 @@ defmodule VutuvWeb.CVControllerTest do
       {conn, user} = login_with_profile(conn)
       refute Enum.any?(Repo.preload(user, :emails).emails, & &1.public?)
 
-      body = conn |> get(~p"/#{user}/cv/print") |> html_response(200)
+      body = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
       assert body =~ "cv-owner@example.com"
     end
 
@@ -841,18 +906,22 @@ defmodule VutuvWeb.CVControllerTest do
       assert resume["basics"]["name"]
 
       assert conn |> recycle() |> get(~p"/#{owner}/cv/download/docx") |> response(200)
-      assert conn |> recycle() |> get(~p"/#{owner}/cv/print") |> response(200)
+      assert conn |> recycle() |> get(~p"/#{owner}/cv/download/html") |> response(200)
     end
 
-    # The profile is the page a name search should find; the CV builder, the
-    # print view and the downloads show the same data as a tool, so they must
+    # The profile is the page a name search should find; the CV builder and
+    # the downloads show the same data as a tool, so they must
     # never compete with the profile in the index. They stay crawlable (no
     # robots.txt block, see VutuvWeb.RobotsTxt) precisely so this header is
     # seen and Google can drop already-known CV URLs.
     test "every CV surface is noindex for a permissive member", %{conn: conn} do
       owner = seed_profile(insert(:activated_user))
 
-      for path <- [~p"/#{owner}/cv", ~p"/#{owner}/cv/print", ~p"/#{owner}/cv/download/html"] do
+      for path <- [
+            ~p"/#{owner}/cv",
+            ~p"/#{owner}/cv/download/html",
+            ~p"/#{owner}/cv/download/html"
+          ] do
         result = get(conn, path)
 
         assert result.status == 200

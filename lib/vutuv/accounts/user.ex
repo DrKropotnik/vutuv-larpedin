@@ -218,6 +218,10 @@ defmodule Vutuv.Accounts.User do
     field(:cv_primary_email_id, :binary_id)
     field(:cv_primary_phone_id, :binary_id)
     field(:cv_primary_address_id, :binary_id)
+    # The multi-contact CV selections (nil = legacy automatic fallback).
+    field(:cv_email_ids, {:array, :binary_id})
+    field(:cv_phone_ids, {:array, :binary_id})
+    field(:cv_address_ids, {:array, :binary_id})
     # The member's chosen order of whole CV sections (work/education category
     # keys and `custom:<id>` keys). nil keeps the shipped order (work categories,
     # then education categories, then custom sections). Written only through

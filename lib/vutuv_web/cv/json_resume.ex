@@ -34,10 +34,10 @@ defmodule VutuvWeb.CV.JsonResume do
           # A title, so plain text; the entries' `summary` below keeps the
           # Markdown source (see `VutuvWeb.CV.MarkdownBlocks`).
           "label" => cv.headline && MarkdownBlocks.plain(cv.headline),
-          "email" => cv.email,
-          "phone" => cv.phone,
+          "email" => contacts(cv, :emails, :email),
+          "phone" => contacts(cv, :phones, :phone),
           "url" => cv.profile_url,
-          "location" => location(cv.address_lines),
+          "location" => location(address_entries(cv)),
           "profiles" => profiles(cv.links, cv.social_media)
         }),
       "work" => work(cv.work_groups),
@@ -51,6 +51,7 @@ defmodule VutuvWeb.CV.JsonResume do
         for section <- cv.sections, String.starts_with?(section.key, "custom:") do
           %{
             "title" => section.heading,
+            "listingMode" => Map.get(section, :listing_mode, "detailed"),
             "entries" =>
               for entry <- section.entries do
                 compact(%{
@@ -94,10 +95,43 @@ defmodule VutuvWeb.CV.JsonResume do
     end
   end
 
-  # The CV carries the coarse location (city only) as a ready-to-print line,
-  # which lands in the schema's single `location.address` string.
+  # The CV carries the coarse location (city only) as ready-to-print lines,
+  # which land in the schema's single `location.address` string.
   defp location([]), do: nil
-  defp location(lines), do: %{"address" => Enum.join(lines, ", ")}
+  defp location(entries), do: %{"address" => Enum.map_join(entries, "; ", &Enum.join(&1, ", "))}
+
+  defp contacts(cv, list_key, value_key) do
+    values =
+      case Map.get(cv, list_key) do
+        list when is_list(list) -> Enum.map(list, & &1[:value])
+        _ -> [Map.get(cv, value_key)]
+      end
+
+    case values
+         |> Enum.filter(&is_binary/1)
+         |> Enum.map(&String.trim/1)
+         |> Enum.reject(&(&1 == "")) do
+      [] -> nil
+      present -> Enum.join(present, ", ")
+    end
+  end
+
+  defp address_entries(cv) do
+    case Map.get(cv, :addresses) do
+      entries when is_list(entries) ->
+        for entry <- entries,
+            lines = entry[:lines] || [],
+            lines != [] do
+          lines
+        end
+
+      _ ->
+        case Map.get(cv, :address_lines) do
+          lines when is_list(lines) and lines != [] -> [lines]
+          _ -> []
+        end
+    end
+  end
 
   # Each profile link and social media account becomes a `profiles` entry (the
   # link's description / the account's network name is the network); a link
