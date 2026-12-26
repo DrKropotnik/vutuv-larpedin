@@ -12,6 +12,7 @@ defmodule Vutuv.Outbound.EncryptTest do
 
   @public_armor Path.expand("../../support/fixtures/wkd/recipient-public.asc", __DIR__)
   @secret_armor Path.expand("../../support/fixtures/wkd/recipient-secret.asc", __DIR__)
+  @ecdh_public_armor Path.expand("../../support/fixtures/wkd/recipient-ecdh-public.asc", __DIR__)
 
   @inner_body "the body that must not travel in the clear"
 
@@ -39,6 +40,11 @@ defmodule Vutuv.Outbound.EncryptTest do
 
   defp keyed_wkd do
     fn _address -> {:ok, public_key_binary()} end
+  end
+
+  defp ecdh_key_binary do
+    [entry | _] = File.read!(@ecdh_public_armor) |> OpenPGP.Radix64.decode()
+    entry.data
   end
 
   # The armored message out of an encrypted MIME, decrypted back to its
@@ -147,6 +153,14 @@ defmodule Vutuv.Outbound.EncryptTest do
       assert decrypted_inner_body(encrypted) == @inner_body
     end
 
+    test "ECDH/Curve25519Legacy recipient keys encrypt too" do
+      wkd = fn _ -> {:ok, ecdh_key_binary()} end
+
+      assert {:encrypted, mime} = Encrypt.maybe_encrypt(email(), rendered(), wkd: wkd)
+      refute mime =~ @inner_body
+      assert mime =~ "-----BEGIN PGP MESSAGE-----"
+    end
+
     test "folded header lines survive the wrapper" do
       folded =
         String.replace(rendered(), "Subject: A subject\r\n", "Subject: A folded\r\n  subject\r\n")
@@ -196,8 +210,8 @@ defmodule Vutuv.Outbound.EncryptTest do
       assert_receive {:wkd, "third@example.org"}, 500
     end
 
-    test "a key that is not RSA keeps the message plaintext" do
-      wkd = fn _ -> {:ok, "not an RSA key"} end
+    test "a key with no supported material keeps the message plaintext" do
+      wkd = fn _ -> {:ok, "not a supported key"} end
 
       assert Encrypt.maybe_encrypt(email(), rendered(), wkd: wkd) == :plaintext
     end

@@ -17,7 +17,7 @@ defmodule Vutuv.Mailer.SMTP do
   Message rendering, DKIM signing and the gen_smtp config transformations
   are upstream's, unchanged — with one addition at the wire level: when the
   `wkd_email_encryption` installation flag is on and every recipient
-  publishes an RSA key, `Vutuv.Outbound.Encrypt` replaces the rendered
+  publishes a supported key, `Vutuv.Outbound.Encrypt` replaces the rendered
   message with its PGP/MIME encrypted form before it goes out. Everything
   else — and the admin-only `/sent_emails` dev mailbox, which captures its
   copy in the Emailer before delivery — keeps the rendered original.
@@ -51,7 +51,7 @@ defmodule Vutuv.Mailer.SMTP do
 
   # The WKD encryption seam (see Vutuv.Outbound.Encrypt): the rendered
   # message goes out as-is unless the flag is on, every recipient publishes
-  # an RSA key, and the encryption succeeds — fail-open by design.
+  # a supported key, and the encryption succeeds — fail-open by design.
   defp maybe_encrypt_for_wkd(body, email) do
     case Vutuv.Outbound.Encrypt.maybe_encrypt(email, body) do
       {:encrypted, mime} -> mime

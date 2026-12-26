@@ -15,15 +15,27 @@ defmodule Vutuv.Outbound.CryptoTest do
   @fixture_dir Path.expand("../../support/fixtures/wkd", __DIR__)
   @public_armor Path.join(@fixture_dir, "recipient-public.asc")
   @secret_armor Path.join(@fixture_dir, "recipient-secret.asc")
+  @ecdh_public_armor Path.join(@fixture_dir, "recipient-ecdh-public.asc")
+  @ecdh_secret_armor Path.join(@fixture_dir, "recipient-ecdh-secret.asc")
 
   defp public_key_binary do
     [entry | _] = File.read!(@public_armor) |> OpenPGP.Radix64.decode()
     entry.data
   end
 
+  defp ecdh_public_key_binary do
+    [entry | _] = File.read!(@ecdh_public_armor) |> OpenPGP.Radix64.decode()
+    entry.data
+  end
+
   defp rsa_keys do
     {:ok, keys} = Crypto.rsa_material(public_key_binary())
     keys
+  end
+
+  defp ecdh_keys do
+    {:ok, keys} = Crypto.key_material(ecdh_public_key_binary())
+    Enum.filter(keys, &(&1.type == :ecdh))
   end
 
   # The fixture secret key, decrypted (empty passphrase).
@@ -76,6 +88,20 @@ defmodule Vutuv.Outbound.CryptoTest do
     end
   end
 
+  describe "key_material/1 for ECDH/Curve25519Legacy" do
+    test "reads the ECDH subkey material and ignores the EdDSA primary key" do
+      [key] = ecdh_keys()
+
+      assert key.type == :ecdh
+      assert key.oid == <<0x2B, 0x06, 0x01, 0x04, 0x01, 0x97, 0x55, 0x01, 0x05, 0x01>>
+      assert key.oid_len == 10
+      assert key.kdf_hash == 8
+      assert key.kek_alg == 7
+      assert byte_size(key.native_pub) == 32
+      assert byte_size(key.fingerprint) == 20
+    end
+  end
+
   describe "encrypt_body/2" do
     test "produces an armored message: one PKESK v3 for RSA, one SEIPD" do
       {:ok, armored} = Crypto.encrypt_body("hello", rsa_keys())
@@ -117,6 +143,65 @@ defmodule Vutuv.Outbound.CryptoTest do
       assert Enum.count(packets, &match?(%OpenPGP.PublicKeyEncryptedSessionKeyPacket{}, &1)) == 2
 
       decrypt(armored, "two keys, one session")
+    end
+
+    test "builds a PKESK v3 for ECDH keys: algo 18 point MPI and wrapped key" do
+      {:ok, armored} = Crypto.encrypt_body("hello ecdh", ecdh_keys())
+
+      [entry] = OpenPGP.Radix64.decode(armored)
+
+      assert [
+               %OpenPGP.PublicKeyEncryptedSessionKeyPacket{
+                 version: 3,
+                 public_key_algo: {18, _},
+                 public_key_id: <<0x03, 0x47, 0x05, 0xB8, 0x1B, 0xB2, 0xF5, 0xD1>>
+               },
+               %OpenPGP.IntegrityProtectedDataPacket{}
+             ] = entry.data |> OpenPGP.list_packets() |> OpenPGP.cast_packets()
+    end
+
+    test "gpg decrypts ECDH messages too" do
+      gpg = System.find_executable("gpg")
+
+      if gpg do
+        body = "wkd ecdh gpg interop #{System.unique_integer([:positive])}"
+        {:ok, armored} = Crypto.encrypt_body(body, ecdh_keys())
+
+        home = Path.join(System.tmp_dir!(), "wkd_gpg_ecdh_#{System.unique_integer([:positive])}")
+        File.mkdir_p!(home)
+        File.chmod!(home, 0o700)
+
+        try do
+          {_log, 0} =
+            System.cmd(gpg, ["--batch", "--import", @ecdh_secret_armor],
+              env: [{"GNUPGHOME", home}],
+              stderr_to_stdout: true
+            )
+
+          encrypted = Path.join(home, "message.asc")
+          File.write!(encrypted, armored)
+
+          {plaintext, 0} =
+            System.cmd(
+              gpg,
+              [
+                "--batch",
+                "--yes",
+                "--pinentry-mode",
+                "loopback",
+                "--passphrase",
+                "",
+                "--decrypt",
+                encrypted
+              ],
+              env: [{"GNUPGHOME", home}]
+            )
+
+          assert plaintext == body
+        after
+          File.rm_rf!(home)
+        end
+      end
     end
 
     test "gpg decrypts what encrypt_body/2 produces" do

@@ -7,12 +7,13 @@ defmodule Vutuv.Outbound.Encrypt do
   The decision, in order:
 
     1. the installation flag (`wkd_email_encryption`) is on;
-    2. every recipient (to, cc, bcc) has an RSA key in the Web Key Directory
+    2. every recipient (to, cc, bcc) has a key in the Web Key Directory
        (`Vutuv.Outbound.Wkd`) — all-or-nothing, because a message whose body
        is encrypted is unreadable for a recipient without a key, and half-
        encrypting a message helps nobody;
-    3. every key parses to RSA material (`Vutuv.Outbound.Crypto`) — ECDH,
-       ElGamal and OpenPGP v6/PQ keys are outside the v1 scope;
+    3. every key parses to supported key material (`Vutuv.Outbound.Crypto`:
+       RSA or ECDH/Curve25519Legacy) — ElGamal and OpenPGP v6/PQ keys are
+       outside the scope;
     4. the encryption itself succeeds.
 
   Anything else sends the message as it was rendered — **fail-open**, with a
@@ -32,8 +33,8 @@ defmodule Vutuv.Outbound.Encrypt do
   @dropped_headers ~w(content-type content-transfer-encoding mime-version)
 
   @doc """
-  `{:encrypted, mime}` when the flag is on, every recipient has an RSA WKD
-  key and the encryption succeeded; `:plaintext` otherwise.
+  `{:encrypted, mime}` when the flag is on, every recipient has a supported
+  WKD key and the encryption succeeded; `:plaintext` otherwise.
 
   `opts` carries `:wkd` — the lookup function, injectable for tests; it
   defaults to `Vutuv.Outbound.Wkd.key_for/1`.
@@ -78,15 +79,15 @@ defmodule Vutuv.Outbound.Encrypt do
       results = Enum.map(addresses, fn address -> wkd.(address) end)
 
       if Enum.all?(results, &match?({:ok, _}, &1)) do
-        merge_rsa_materials(Enum.map(results, fn {:ok, key} -> key end))
+        merge_key_materials(Enum.map(results, fn {:ok, key} -> key end))
       else
         {:error, :no_wkd_key}
       end
     end
   end
 
-  defp merge_rsa_materials(key_binaries) do
-    results = Enum.map(key_binaries, &Crypto.rsa_material/1)
+  defp merge_key_materials(key_binaries) do
+    results = Enum.map(key_binaries, &Crypto.key_material/1)
 
     if Enum.all?(results, &match?({:ok, _}, &1)) do
       {:ok, Enum.flat_map(results, fn {:ok, keys} -> keys end)}
