@@ -34,7 +34,12 @@ defmodule Vutuv.Settings do
       keyserver fallback is configured, asks a third party before falling
       back), and the wire carries PGP/MIME ciphertext for recipients that
       publish RSA keys — everyone else, and every lookup failure, keeps the
-      message plaintext.
+      message plaintext;
+    * `pdf_signing` — CV PDF exports carry a detached CMS signature made with
+      the installation's self-signed X.509 certificate (see `Vutuv.PdfSign`).
+      Ships on; a host without the configured certificate/key or without the
+      `openssl` binary fails open and serves the unsigned PDF. Downloads can
+      opt out per export with `?sign=0`.
 
   Reads go straight to the table: the gate runs once per request, not per
   rendered card, and one indexed lookup is cheaper than a second cache to keep
@@ -45,14 +50,15 @@ defmodule Vutuv.Settings do
   alias Vutuv.Repo
   alias Vutuv.Settings.InstallationSetting
 
-  @keys ~w(registration_requires_approval profiles_private directory_private mirroring_enabled online_profile_translation wkd_email_encryption)
+  @keys ~w(registration_requires_approval profiles_private directory_private mirroring_enabled online_profile_translation wkd_email_encryption pdf_signing)
   @defaults %{
     "registration_requires_approval" => false,
     "profiles_private" => false,
     "directory_private" => false,
     "mirroring_enabled" => true,
     "online_profile_translation" => false,
-    "wkd_email_encryption" => true
+    "wkd_email_encryption" => true,
+    "pdf_signing" => true
   }
 
   @doc "Every flag key, in the order the admin page shows them."
@@ -109,6 +115,13 @@ defmodule Vutuv.Settings do
   plaintext message.
   """
   def wkd_email_encryption?, do: get("wkd_email_encryption")
+
+  @doc """
+  Whether CV PDF exports are signed with the installation's self-signed
+  X.509 certificate (see `Vutuv.PdfSign`). Ships on; missing tooling or a
+  missing certificate fails open and serves the unsigned PDF.
+  """
+  def pdf_signing?, do: get("pdf_signing")
 
   @doc "The current value of `key` as a boolean."
   def get(key) when key in @keys do

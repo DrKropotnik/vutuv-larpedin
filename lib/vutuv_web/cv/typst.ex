@@ -36,6 +36,10 @@ defmodule VutuvWeb.CV.Typst do
 
     """
     // #{comment_safe(title(cv))}
+    #set document(
+      title: #{typst_string(title(cv))},
+      author: #{typst_string(pdf_author(cv))}
+    )
     #set page(paper: "a4", margin: 22mm)
     #set text(font: "New Computer Modern", size: 11pt, lang: #{typst_string(locale())})
     #show raw: set text(font: "New Computer Modern Mono")
@@ -71,6 +75,9 @@ defmodule VutuvWeb.CV.Typst do
 
   defp title(%{name: nil}), do: gettext("CV")
   defp title(%{name: name}), do: "#{gettext("CV")}: #{name}"
+
+  defp pdf_author(%{name: name}) when is_binary(name), do: name
+  defp pdf_author(_cv), do: ""
 
   defp masthead(cv) do
     lines =

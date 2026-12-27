@@ -23,6 +23,7 @@
           esbuild
           tailwindcss_4
           poppler-utils
+          openssl # Vutuv.PdfSign: official OpenSSL CLI for CMS PDF signing
           tectonic # Phase 5b: server-side CV PDF compilation (capability-probed)
           typst # Phase 5b: second first-class CV PDF engine (capability-probed)
           ffmpeg

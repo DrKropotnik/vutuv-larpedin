@@ -40,8 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install poppler-utils and ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils ffmpeg gnupg
+      - name: Install poppler-utils, ffmpeg, gnupg and openssl
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils ffmpeg gnupg openssl
 
       - name: Install typst
         run: |
@@ -79,6 +79,8 @@ jobs:
         run: |
           mix test \
             test/vutuv/cv_pdf_test.exs \
+            test/vutuv/pdf_sign_test.exs \
+            test/vutuv_web/controllers/cv_pdf_signing_test.exs \
             test/vutuv_web/cv/typst_test.exs \
             test/vutuv_web/cv/latex_test.exs \
             test/vutuv_web/cv/html_test.exs \

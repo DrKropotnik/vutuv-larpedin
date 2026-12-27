@@ -24,6 +24,9 @@ Two system libraries are also required (not managed by mise):
 - **libvips** — all image processing (avatars, cover photos, post images, URL screenshots) goes through the [`image`](https://hex.pm/packages/image) package, which needs libvips. Install with `brew install vips` (macOS) or `apt-get install libvips-dev` (Debian/Ubuntu).
 - **Chromium** (optional) — only needed for URL screenshots and moderation evidence screenshots; set `CHROMIUM_PATH` if the binary is not on `$PATH`.
 
+**OpenSSL** (optional, but in the nix dev shell) signs the CV PDF exports. See
+[CV PDF signing](#cv-pdf-signing-in-development) below.
+
 esbuild and Tailwind themselves are Elixir deps (no global install). Node.js is
 needed only to fetch the JS libraries bundled into `app.js` — currently
 [Milkdown](https://milkdown.dev/), the WYSIWYG Markdown editor behind the post and
@@ -154,6 +157,32 @@ relay refuses is logged as a warning at the chokepoint instead of vanishing.
 The email architecture (the single `Emailer` chokepoint, the multipart
 text + HTML bodies, bounce handling) is described in
 [architecture/email.md](architecture/email.md).
+
+### CV PDF signing in development
+
+CV PDF exports are signed by `Vutuv.PdfSign` after the PDF engine renders
+them. Development reads a local keypair from `shared/pdf_signing/` (the
+checkout's own gitignored `shared/` tree); generate it once with the official
+OpenSSL CLI:
+
+```bash
+scripts/pdf_signing/generate_cert.sh
+```
+
+The script refuses to overwrite an existing key or certificate. With the nix
+dev shell `openssl` is already on `$PATH`; elsewhere set `OPENSSL_PATH`, or
+point the app at a different pair with `VUTUV_PDF_SIGNING_KEY_PATH` and
+`VUTUV_PDF_SIGNING_CERT_PATH` (the same variables production reads). A missing
+certificate, key or `openssl` binary is **fail-open**: the download still
+succeeds and serves the unsigned PDF while the log carries one warning line.
+`?sign=0` on the download URL (or the owner-only builder toggle) opts out per
+export.
+
+The test suite uses a synthetic **TEST ONLY** RSA-2048 keypair under
+`test/support/fixtures/pdf_signing/`; never use it on a real installation. Its
+tests sign the minimal PDF fixture, verify the detached CMS with
+`openssl cms -verify`, and run the result through poppler's `pdfsig`/`pdfinfo`/
+`pdftotext` when those binaries are installed.
 
 ### AI tooling in development
 

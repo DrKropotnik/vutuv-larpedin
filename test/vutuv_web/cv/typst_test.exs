@@ -50,6 +50,17 @@ defmodule VutuvWeb.CV.TypstTest do
   end
 
   describe "render/1" do
+    test "sets the PDF document metadata with Typst string literals" do
+      source = Typst.render(cv())
+
+      assert source =~ ~S|#set document(|
+      assert source =~ ~S|title: "CV: Erika Beispiel"|
+      assert source =~ ~S|author: "Erika Beispiel"|
+
+      escaped = Typst.render(cv(%{name: ~s|Erika "E" \\ Beispiel|}))
+      assert escaped =~ ~S|title: "CV: Erika \"E\" \\ Beispiel"|
+    end
+
     test "uses real Typst headings, a rule and a justified masthead only" do
       source = Typst.render(cv())
 

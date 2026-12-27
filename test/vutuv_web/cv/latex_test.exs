@@ -78,6 +78,23 @@ defmodule VutuvWeb.CV.LatexTest do
   end
 
   describe "render/1" do
+    test "sets the PDF metadata through hyperref with escaped values" do
+      tex =
+        Latex.render(
+          cv(%{
+            headline: "Engineer & *builder*",
+            skills: [%{name: "Elixir"}, %{name: "R&D"}]
+          })
+        )
+
+      assert tex =~ ~S(\hypersetup{)
+      assert tex =~ ~S(pdftitle={CV: Erika Beispiel})
+      assert tex =~ ~S(pdfauthor={Erika Beispiel})
+      assert tex =~ ~S(pdfsubject={Engineer \& builder})
+      assert tex =~ ~S(pdfkeywords={Elixir, R\&D})
+      assert tex =~ ~S(pdfcreator={vutuv})
+    end
+
     test "uses real sections styled with titlesec and hyperref bookmarks" do
       tex = Latex.render(cv())
 

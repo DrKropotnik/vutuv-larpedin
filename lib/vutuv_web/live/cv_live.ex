@@ -28,6 +28,7 @@ defmodule VutuvWeb.CVLive do
   alias Vutuv.Moderation
   alias Vutuv.Phone
   alias Vutuv.Repo
+  alias Vutuv.Settings
   alias VutuvWeb.CV
   alias VutuvWeb.CV.JsonResumeTheme
   alias VutuvWeb.CV.MarkdownBlocks
@@ -51,37 +52,20 @@ defmodule VutuvWeb.CVLive do
     # the twin in `VutuvWeb.UserProfileLive.subject!/2`.
     user = visible_subject(session["profile_user_id"], current_user)
 
-    # Name-qualify the tab/OpenGraph title and give the CV page its own
-    # OpenGraph description, so a shared link reads as "<Name>'s Lebenslauf",
-    # not the generic site pitch (the socket assigns reach VutuvWeb.OpenGraph
-    # in the document head, like the profile's do). The on-page h1 stays the
-    # short "CV" from the template. A member who hid their title from
-    # logged-out visitors keeps the name out of the head too: the title falls
-    # back to the bare "CV" and the back-link to their username.
-    title_visible? = User.profile_title_visible?(user, current_user)
-    name = if title_visible?, do: full_name(user), else: user.username
-    head_name = if title_visible?, do: full_name(user), else: nil
-
     # The contact rows drive the builder's email/phone/address toggles (the CV
     # map only carries what this viewer may see), so they are loaded here too.
     user = Repo.preload(user, [:emails, :phone_numbers, :addresses])
 
-    period_mode =
-      period_from_params(params) || period_from_session(session) || persisted_period(user) ||
-        :months
+    %{name: name, head_name: head_name} = header_names(user, current_user)
+    period_mode = initial_period(params, session, user)
 
-    persisted_workplace_below_title? = Map.get(user, :cv_workplace_below_title?) == true
-
-    workplace_below_title? =
-      [
-        workplace_below_title_from_params(params),
-        workplace_below_title_from_session(session),
-        persisted_workplace_below_title?
-      ]
-      |> Enum.find(&is_boolean/1)
+    {workplace_below_title?, persisted_workplace_below_title?} =
+      initial_workplace_below_title(params, session, user)
 
     pdf_engines = Vutuv.CvPdf.supported_engines()
     pdf_engine = resolve_pdf_engine(params, session, user, pdf_engines)
+    pdf_signing_enabled? = Settings.pdf_signing?()
+    sign_pdf? = initial_sign(params, session, pdf_signing_enabled?)
 
     cv =
       CV.build(user,
@@ -93,24 +77,9 @@ defmodule VutuvWeb.CVLive do
       )
 
     selected_contacts = load_contact_selections(user)
-
-    # The selection starts from the per-item `auto_hide?` flags every toggle
-    # sinks to (`Vutuv.CvSelection`) — for the member and for a visitor alike,
-    # so the builder agrees with a direct print/download. It is filtered
-    # against the keys this CV actually offers, so a deleted entry or a forged
-    # row hides nothing.
-    owner? =
-      is_struct(current_user, User) and is_struct(user, User) and current_user.id == user.id
-
+    owner? = subject_owner?(current_user, user)
     allowed_keys = allowed_keys(cv)
-
-    auto_hide =
-      CvSelection.hide_keys(cv, user)
-      |> MapSet.intersection(allowed_keys)
-      |> MapSet.to_list()
-      |> Enum.take(@max_hide_keys)
-      |> MapSet.new()
-
+    auto_hide = initial_hide(cv, user)
     hide = auto_hide
 
     socket =
@@ -153,6 +122,8 @@ defmodule VutuvWeb.CVLive do
       |> assign(:pdf_supported?, pdf_engines != [])
       |> assign(:pdf_engines, pdf_engines)
       |> assign(:pdf_engine, pdf_engine)
+      |> assign(:pdf_signing_enabled?, pdf_signing_enabled?)
+      |> assign(:sign_pdf?, sign_pdf?)
       |> assign_template_selections(current_user)
       |> put_hide(hide)
 
@@ -200,6 +171,19 @@ defmodule VutuvWeb.CVLive do
      |> assign(:workplace_below_title?, not socket.assigns.workplace_below_title?)
      |> rebuild_cv()
      |> put_query()}
+  end
+
+  # The owner-only PDF signing opt-out. Staged into the PDF download link as
+  # `?sign=0`; everyone else keeps the installation default.
+  def handle_event("toggle_sign_pdf", _params, socket) do
+    if socket.assigns.owner? and socket.assigns.pdf_signing_enabled? do
+      {:noreply,
+       socket
+       |> assign(:sign_pdf?, not socket.assigns.sign_pdf?)
+       |> put_query()}
+    else
+      {:noreply, socket}
+    end
   end
 
   # Per-entry date display override. Staged like every other builder choice
@@ -461,6 +445,14 @@ defmodule VutuvWeb.CVLive do
   defp put_pdf_engine(socket, engine),
     do: socket |> assign(:pdf_engine, engine) |> put_query()
 
+  defp put_sign_query(query, socket) do
+    if socket.assigns.pdf_signing_enabled? and not socket.assigns.sign_pdf? do
+      Map.put(query, "sign", "0")
+    else
+      query
+    end
+  end
+
   # The export query carried by every print/download link: the hide selection
   # and, for the HTML/print document, the chosen Wikipedia-style toggle. The
   # HTML/print links also carry the "ignore auto-hide" toggle: when on, the
@@ -492,7 +484,11 @@ defmodule VutuvWeb.CVLive do
     tex_query = Map.merge(query, template_param(socket, :latex_template))
     html_template_query = Map.merge(html_query, template_param(socket, :html_template))
     jsonresume_query = Map.merge(query, template_param(socket, :jsonresume_theme, "theme"))
-    pdf_query = Map.merge(tex_query, %{"engine" => Atom.to_string(socket.assigns.pdf_engine)})
+
+    pdf_query =
+      tex_query
+      |> Map.merge(%{"engine" => Atom.to_string(socket.assigns.pdf_engine)})
+      |> put_sign_query(socket)
 
     socket
     |> assign(:query, query)
@@ -582,9 +578,74 @@ defmodule VutuvWeb.CVLive do
   defp workplace_below_title_from_session(session),
     do: boolean_flag(session["workplace_below_title"])
 
+  # Name-qualify the tab/OpenGraph title and give the CV page its own
+  # OpenGraph description, so a shared link reads as "<Name>'s Lebenslauf",
+  # not the generic site pitch. A member who hid their title from logged-out
+  # visitors keeps the name out of the head too: the title falls back to the
+  # bare "CV" and the back-link to their username.
+  defp header_names(user, current_user) do
+    title_visible? = User.profile_title_visible?(user, current_user)
+    name = if title_visible?, do: full_name(user), else: user.username
+    head_name = if title_visible?, do: full_name(user), else: nil
+
+    %{name: name, head_name: head_name}
+  end
+
+  defp initial_period(params, session, user) do
+    period_from_params(params) || period_from_session(session) || persisted_period(user) ||
+      :months
+  end
+
+  defp initial_workplace_below_title(params, session, user) do
+    persisted? = Map.get(user, :cv_workplace_below_title?) == true
+
+    value =
+      [
+        workplace_below_title_from_params(params),
+        workplace_below_title_from_session(session),
+        persisted?
+      ]
+      |> Enum.find(&is_boolean/1)
+
+    {value, persisted?}
+  end
+
+  defp initial_sign(params, session, signing_enabled?) do
+    explicit_sign =
+      case sign_from_params(params) do
+        nil -> sign_from_session(session)
+        value -> value
+      end
+
+    signing_enabled? and explicit_sign != false
+  end
+
+  defp subject_owner?(current_user, user) do
+    is_struct(current_user, User) and is_struct(user, User) and current_user.id == user.id
+  end
+
+  # The selection starts from the per-item `auto_hide?` flags every toggle
+  # sinks to (`Vutuv.CvSelection`) — for the member and for a visitor alike,
+  # so the builder agrees with a direct print/download. It is filtered
+  # against the keys this CV actually offers, so a deleted entry or a forged
+  # row hides nothing.
+  defp initial_hide(cv, user) do
+    cv
+    |> CvSelection.hide_keys(user)
+    |> MapSet.intersection(allowed_keys(cv))
+    |> MapSet.to_list()
+    |> Enum.take(@max_hide_keys)
+    |> MapSet.new()
+  end
+
   defp boolean_flag(value) when value in ["1", "true", true], do: true
   defp boolean_flag(value) when value in ["0", "false", false], do: false
   defp boolean_flag(_value), do: nil
+
+  defp sign_from_params(%{"sign" => value}), do: boolean_flag(value)
+  defp sign_from_params(_params), do: nil
+
+  defp sign_from_session(session), do: boolean_flag(session["sign"])
 
   defp style_from_string("wikipedia"), do: :wikipedia
   defp style_from_string("classic"), do: :classic
@@ -684,22 +745,24 @@ defmodule VutuvWeb.CVLive do
         ],
         into: %{} do
       ids = user |> contact_rows_for(kind) |> Enum.map(& &1.id)
-
-      selected =
-        case Map.get(user, array_column) do
-          list when is_list(list) ->
-            Enum.filter(ids, &(&1 in list))
-
-          _ ->
-            case Map.get(user, legacy_column) do
-              legacy when is_binary(legacy) -> Enum.filter(ids, &(&1 == legacy))
-              _ -> ids
-            end
-        end
-
-      {kind, selected}
+      {kind, selected_contact_ids(user, ids, array_column, legacy_column)}
     end
   end
+
+  defp selected_contact_ids(user, ids, array_column, legacy_column) do
+    case Map.get(user, array_column) do
+      list when is_list(list) ->
+        Enum.filter(ids, &(&1 in list))
+
+      _ ->
+        legacy_contact_ids(ids, Map.get(user, legacy_column))
+    end
+  end
+
+  defp legacy_contact_ids(ids, legacy) when is_binary(legacy),
+    do: Enum.filter(ids, &(&1 == legacy))
+
+  defp legacy_contact_ids(ids, _legacy), do: ids
 
   defp contact_rows_for(user, "email"), do: user.emails
   defp contact_rows_for(user, "phone"), do: user.phone_numbers
@@ -1274,6 +1337,30 @@ defmodule VutuvWeb.CVLive do
                   {pdf_engine_label(engine)}
                 </button>
               </div>
+            </div>
+            <div
+              :if={@pdf_supported? and @owner? and @pdf_signing_enabled?}
+              class="mb-4"
+            >
+              <label class="flex cursor-pointer items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                <input
+                  type="checkbox"
+                  id="cv-sign-pdf"
+                  class={checkbox_class()}
+                  checked={@sign_pdf?}
+                  phx-click="toggle_sign_pdf"
+                />
+                <span>
+                  <span class="font-medium text-slate-700 dark:text-slate-300">
+                    {gettext("Sign this PDF")}
+                  </span>
+                  <span class="block">
+                    {gettext(
+                      "Adds the installation's self-signed certificate signature to CV PDF downloads."
+                    )}
+                  </span>
+                </span>
+              </label>
             </div>
             <div>
               <label class="mt-3 flex cursor-pointer items-start gap-2 text-xs text-slate-600 dark:text-slate-400">

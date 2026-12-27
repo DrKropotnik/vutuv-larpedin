@@ -15,6 +15,7 @@ defmodule Vutuv.SettingsTest do
     assert Settings.online_profile_translation?() == false
     # WKD mail encryption ships on (user decision 2026-12-25), like mirroring.
     assert Settings.wkd_email_encryption?() == true
+    assert Settings.pdf_signing?() == true
 
     assert Settings.all() == %{
              "registration_requires_approval" => false,
@@ -22,7 +23,8 @@ defmodule Vutuv.SettingsTest do
              "directory_private" => false,
              "mirroring_enabled" => true,
              "online_profile_translation" => false,
-             "wkd_email_encryption" => true
+             "wkd_email_encryption" => true,
+             "pdf_signing" => true
            }
   end
 
@@ -33,7 +35,8 @@ defmodule Vutuv.SettingsTest do
              "directory_private",
              "mirroring_enabled",
              "online_profile_translation",
-             "wkd_email_encryption"
+             "wkd_email_encryption",
+             "pdf_signing"
            ]
 
     assert Settings.default("registration_requires_approval") == false
@@ -42,6 +45,7 @@ defmodule Vutuv.SettingsTest do
     assert Settings.default("mirroring_enabled") == true
     assert Settings.default("online_profile_translation") == false
     assert Settings.default("wkd_email_encryption") == true
+    assert Settings.default("pdf_signing") == true
   end
 
   # A private installation pins its defaults through application env so the

@@ -28,12 +28,14 @@ defmodule VutuvWeb.Admin.SettingsControllerTest do
       assert body =~ "Hide profiles from visitors who are not logged in"
       assert body =~ "Hide the member directory from visitors who are not logged in"
       assert body =~ "Encrypt outbound mail to Web Key Directory keys"
-      # Shipped defaults: the privacy boxes unchecked; mirroring and the WKD
-      # mail-encryption box checked (the latter a user decision, 2026-12-25).
+      assert body =~ "Sign exported CV PDFs"
+      # Shipped defaults: the privacy boxes unchecked; mirroring, the WKD
+      # mail-encryption box and PDF signing checked.
       refute checkbox_checked?(body, "settings[registration_requires_approval]")
       refute checkbox_checked?(body, "settings[profiles_private]")
       refute checkbox_checked?(body, "settings[directory_private]")
       assert checkbox_checked?(body, "settings[wkd_email_encryption]")
+      assert checkbox_checked?(body, "settings[pdf_signing]")
     end
 
     test "reflects a flag an operator already turned on", %{conn: conn} do

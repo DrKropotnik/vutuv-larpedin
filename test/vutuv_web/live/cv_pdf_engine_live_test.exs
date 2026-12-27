@@ -16,6 +16,7 @@ defmodule VutuvWeb.CVLivePdfEngineTest do
   import Phoenix.LiveViewTest
 
   alias Vutuv.CvPdf
+  alias Vutuv.Settings
 
   setup do
     CvPdf.reset_cache()
@@ -104,5 +105,69 @@ defmodule VutuvWeb.CVLivePdfEngineTest do
     refute has_element?(view, "#cv-pdf-engine-latex")
     refute has_element?(view, "#cv-pdf-engine-typst")
     refute has_element?(view, "#cv-download-pdf")
+  end
+
+  describe "the owner's PDF signing opt-out" do
+    test "the owner toggles signing off for the PDF links only", %{conn: conn} do
+      pin_engines([:latex, :typst])
+      {conn, user} = create_and_login_user(conn)
+
+      {:ok, view, _html} = live(conn, ~p"/#{user.username}/cv")
+
+      assert has_element?(view, "#cv-sign-pdf[checked]")
+      refute has_element?(view, "#cv-download-pdf[href*='sign=0']")
+
+      view |> element("#cv-sign-pdf") |> render_click()
+
+      refute has_element?(view, "#cv-sign-pdf[checked]")
+      assert has_element?(view, "#cv-download-pdf[href*='engine=latex']")
+      assert has_element?(view, "#cv-download-pdf[href*='sign=0']")
+      refute has_element?(view, "#cv-download-docx[href*='sign=']")
+      refute has_element?(view, "#cv-download-html[href*='sign=']")
+
+      view |> element("#cv-sign-pdf") |> render_click()
+
+      assert has_element?(view, "#cv-sign-pdf[checked]")
+      refute has_element?(view, "#cv-download-pdf[href*='sign=0']")
+    end
+
+    test "a ?sign=0 visit starts opted out and the toggle clears it", %{conn: conn} do
+      pin_engines([:latex, :typst])
+      {conn, user} = create_and_login_user(conn)
+
+      {:ok, view, _html} = live(conn, ~p"/#{user.username}/cv?sign=0")
+
+      refute has_element?(view, "#cv-sign-pdf[checked]")
+      assert has_element?(view, "#cv-download-pdf[href*='sign=0']")
+
+      view |> element("#cv-sign-pdf") |> render_click()
+
+      assert has_element?(view, "#cv-sign-pdf[checked]")
+      refute has_element?(view, "#cv-download-pdf[href*='sign=0']")
+    end
+
+    test "a visitor gets no signing toggle and no sign=0 link", %{conn: conn} do
+      pin_engines([:latex])
+      user = owner()
+
+      {:ok, view, _html} = live(conn, ~p"/#{user}/cv")
+
+      refute has_element?(view, "#cv-sign-pdf")
+      refute has_element?(view, "#cv-download-pdf[href*='sign=0']")
+
+      render_hook(view, "toggle_sign_pdf", %{})
+      refute has_element?(view, "#cv-download-pdf[href*='sign=0']")
+    end
+
+    test "the installation flag off hides the toggle", %{conn: conn} do
+      pin_engines([:latex])
+      {:ok, _} = Settings.put("pdf_signing", false)
+      {conn, user} = create_and_login_user(conn)
+
+      {:ok, view, _html} = live(conn, ~p"/#{user.username}/cv")
+
+      refute has_element?(view, "#cv-sign-pdf")
+      refute has_element?(view, "#cv-download-pdf[href*='sign=0']")
+    end
   end
 end

@@ -79,6 +79,10 @@ erl_crash.dump
 #
 log.csv
 
+# Local CV PDF signing keypair generated in development (Vutuv.PdfSign).
+# Production stores the pair under $APP_ROOT/shared/pdf_signing instead.
+/shared/pdf_signing/
+
 # Local planning docs (not for version control)
 #
 /docs/plans/

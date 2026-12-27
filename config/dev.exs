@@ -214,3 +214,17 @@ config :vutuv, :bounce_webhook_token, "dev-bounce-webhook-token"
 # start with no configured path and just :ignore). Test bounce handling via the
 # webhook above, or the Deliverability context directly.
 config :vutuv, :bounce_watcher, false
+
+# CV PDF signing (Vutuv.PdfSign), see docs/DEVELOPERS.md. Generate the local
+# key pair with scripts/pdf_signing/generate_cert.sh; missing files fail open
+# to unsigned PDFs.
+pdf_signing_dir = Path.expand("../shared/pdf_signing", __DIR__)
+
+config :vutuv, Vutuv.PdfSign,
+  key_path:
+    System.get_env("VUTUV_PDF_SIGNING_KEY_PATH") ||
+      Path.join(pdf_signing_dir, "vutuv-pdf-signing.key"),
+  cert_path:
+    System.get_env("VUTUV_PDF_SIGNING_CERT_PATH") ||
+      Path.join(pdf_signing_dir, "vutuv-pdf-signing.pem"),
+  openssl: System.get_env("OPENSSL_PATH") || "openssl"

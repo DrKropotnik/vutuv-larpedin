@@ -44,38 +44,55 @@ defmodule VutuvWeb.CVController do
 
   def show(conn, params) do
     user = conn.assigns[:user]
-
-    session = %{"profile_user_id" => user.id}
-
-    session =
-      if params["style"] == "wikipedia",
-        do: Map.put(session, "style", "wikipedia"),
-        else: session
-
-    session =
-      if params["period"] == "seasons",
-        do: Map.put(session, "period", "seasons"),
-        else: session
-
-    session =
-      case parse_workplace_below_title(params) do
-        nil -> session
-        value -> Map.put(session, "workplace_below_title", if(value, do: "1", else: "0"))
-      end
-
-    session =
-      if ignore_auto_hide?(params),
-        do: Map.put(session, "ignore_auto_hide", "1"),
-        else: session
-
-    session =
-      case parse_engine(params) do
-        nil -> session
-        engine -> Map.put(session, "engine", Atom.to_string(engine))
-      end
+    session = show_session(params, user)
 
     conn
     |> ControllerHelpers.render_live(VutuvWeb.CVLive, session)
+  end
+
+  # The builder reads its staged choices from the LiveView session; every
+  # query parameter that changes a download choice is carried into it here.
+  defp show_session(params, user) do
+    %{"profile_user_id" => user.id}
+    |> put_style_session(params)
+    |> put_period_session(params)
+    |> put_workplace_session(params)
+    |> put_ignore_auto_hide_session(params)
+    |> put_sign_session(params)
+    |> put_engine_session(params)
+  end
+
+  defp put_style_session(session, params) do
+    if params["style"] == "wikipedia", do: Map.put(session, "style", "wikipedia"), else: session
+  end
+
+  defp put_period_session(session, params) do
+    if params["period"] == "seasons", do: Map.put(session, "period", "seasons"), else: session
+  end
+
+  defp put_workplace_session(session, params) do
+    case parse_workplace_below_title(params) do
+      nil -> session
+      value -> Map.put(session, "workplace_below_title", if(value, do: "1", else: "0"))
+    end
+  end
+
+  defp put_ignore_auto_hide_session(session, params) do
+    if ignore_auto_hide?(params), do: Map.put(session, "ignore_auto_hide", "1"), else: session
+  end
+
+  defp put_sign_session(session, params) do
+    case parse_sign_param(params) do
+      nil -> session
+      value -> Map.put(session, "sign", value)
+    end
+  end
+
+  defp put_engine_session(session, params) do
+    case parse_engine(params) do
+      nil -> session
+      engine -> Map.put(session, "engine", Atom.to_string(engine))
+    end
   end
 
   def download(conn, %{"format" => format} = params) when is_map_key(@content_types, format) do
@@ -123,6 +140,8 @@ defmodule VutuvWeb.CVController do
 
         case Vutuv.CvPdf.render(source, engine) do
           {:ok, pdf} ->
+            pdf = Vutuv.PdfSign.maybe_sign(pdf, sign: parse_sign(params))
+
             send_download(conn, {:binary, pdf},
               filename: filename(user, hide, "pdf"),
               content_type: "application/pdf"
@@ -230,6 +249,14 @@ defmodule VutuvWeb.CVController do
        do: false
 
   defp parse_workplace_below_title(_params), do: nil
+
+  # Export-time signing opt-out (`?sign=0`) for a single CV PDF download.
+  defp parse_sign(%{"sign" => value}) when value in ["0", "false", false], do: false
+  defp parse_sign(_params), do: true
+
+  defp parse_sign_param(%{"sign" => value}) when value in ["0", "false", false], do: "0"
+  defp parse_sign_param(%{"sign" => value}) when value in ["1", "true", true], do: "1"
+  defp parse_sign_param(_params), do: nil
 
   # A member template selected for the export (`?template=<id>`), resolved to
   # the body of the matching format among the member's own or an

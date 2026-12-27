@@ -59,6 +59,11 @@ Related documents: [README](../README.md) (overview) ·
   minute of two cores on a modern server; at most `VIDEO_CONCURRENCY` clips
   are worked on at once and every run is `nice`d. See
   [docs/architecture/video.md](architecture/video.md).
+- **openssl** (optional, `apt-get install openssl`) — signs exported CV PDFs
+  when the installation has a self-signed signing keypair (see
+  [CV PDF signing](#cv-pdf-signing) below). Without `openssl`, or without the
+  configured keypair, CV PDF downloads still work and simply serve unsigned
+  PDFs after a warning line in the log.
 - An **SMTP relay** vutuv can send email through. Email is not optional:
   login works via emailed PINs (vutuv is passwordless).
 - **nginx** (or another reverse proxy) in front of the app. Optional for a
@@ -143,6 +148,8 @@ Everything else has a default (the vutuv.de production value):
 | `ATTACHMENT_PREVIEWS` | `true` | `false` renders no preview pages at all, and with them goes the AI scan of a file's contents. A PDF page is rendered by `pdftoppm`, a text or Markdown file by the headless Chromium the link previews use — where neither is installed the file simply shows no preview, and nothing else changes. A picture sent in a message always has exactly one preview page, which is the picture itself. Replaces `ATTACHMENT_PREVIEW_PAGES`, which is ignored now |
 | `ATTACHMENT_RENDER_CONCURRENCY` | `1` | How many files have their preview pages rendered at once. Everything past that queues. Raise it on a machine with cores to spare |
 | `PDFINFO_PATH` / `PDFDETACH_PATH` / `PDFTOPPM_PATH` | `pdfinfo` / `pdfdetach` / `pdftoppm` | The three poppler binaries — the first two run the PDF check, the third renders preview pages — if not on `$PATH` under those names. Missing either of the first two means PDFs are not offered (see the dependency list above); missing the third only means no preview pages |
+| `VUTUV_PDF_SIGNING_KEY_PATH` / `VUTUV_PDF_SIGNING_CERT_PATH` | `$APP_ROOT/shared/pdf_signing/vutuv-pdf-signing.key` / `.pem` | The private key and public certificate `Vutuv.PdfSign` uses for the detached CMS signature on CV PDF exports. `APP_ROOT` defaults to `/var/www/vutuv3`; see [CV PDF signing](#cv-pdf-signing) for generation and rotation |
+| `OPENSSL_PATH` | `openssl` | The OpenSSL binary used for CV PDF signing and verification, if not on `$PATH` under that name. Missing tooling fails open to unsigned PDFs |
 | `SCREENSHOT_BLOCKLIST` | – | Extra pages never to take a link-preview screenshot of, on top of the shipped `reddit.com` and `heise.de`. Comma-separated domains and/or URLs, copied into the blocklist table the first time you migrate; afterwards the live list is edited in the admin area (see "Screenshot blocklist" below) and this variable is inert. `SCREENSHOT_BLOCKED_HOSTS` is the older name and still works |
 | `SCREENSHOT_PAGE_CHECK` | `true` | Whether each link-preview capture is judged by the Ollama vision model on whether it shows the page or a consent / ad / login wall or a bot check, and the site blocklisted when it does not (see "The list mostly writes itself" below). `false` leaves the blocklist entirely hand-written — the setting for an installation without Ollama. Independent of `IMAGE_MODERATION_ENABLED`: that one is the safety gate, this one is a quality filter |
 | `LINK_FILE_PREVIEWS` | `true` | A post whose one link is a picture, a PDF or a text file previews with the picture, the PDF's first page or the text's first screenful instead of the bare link. The file is downloaded (at most `ATTACHMENT_MAX_MB`, a text file 256 kB), drawn like an uploaded file (poppler for a PDF, the headless Chromium for text) and passes the AI image scan like every screenshot; nothing of it is kept. Any other file type keeps the bare link and is never downloaded. `false` downloads no files at all. Only runs where screenshots do (`:generate_screenshots`) |
@@ -311,22 +318,56 @@ picks up the resolutions a deploy or a crash interrupted), and
 
 ## Instance settings (admission & privacy)
 
-Two installation-level flags live in the database
+Installation-level flags live in the database
 (`installation_settings`) and are toggled by an admin at **`/admin/settings`**
 — no environment variables, no restart: a save takes effect on the next
-request. A flag with no row is at its shipped default (both off), so a fresh
-installation starts public and open.
+request. A flag with no row is at its shipped default; the admission/privacy
+ones ship off, so a fresh installation starts public and open, while CV PDF
+signing ships on (and then serves unsigned PDFs if its keypair is absent).
 
-| Flag | On | Off (the default) |
+| Flag | On | Off |
 |---|---|---|
 | `registration_requires_approval` | New registrations stay hidden from everyone but their owner and the admins until an admin rules on them under **Members** (registration filter "Awaiting approval" → Approve / Reject). Approving makes the profile visible like any member's and mints the member's ActivityPub actor at that moment — nothing about a pending member reaches the Fediverse before then. Rejecting deactivates the account for good (restorable like any removal). Both decisions email the member and land in their activity trail naming the deciding admin. Toggling the flag never retroactively affects members who are already on the installation | Registrations go live immediately |
 | `profiles_private` | Profiles and every other slug-routed member surface (profile pages, section pages, their agent-format siblings, the per-member feeds) answer a visitor who is not logged in with **403** and a members-only notice carrying the login link. The decided allowlist stays open to everyone: the API (`/api/2.0`), the CV exports (`/:slug/cv`, `/:slug/cv/download/:format`), ActivityPub dereferences and actor endpoints, writes that carry their own authorization, and — deliberately — the member directory, search, avatars and og-cards | Everything is public as before |
+| `pdf_signing` | CV PDF exports are signed with the installation's self-signed certificate (see below). A download can still opt out per export with `?sign=0`; the owner's builder has a matching "Sign this PDF" toggle | CV PDF exports are served without the signature |
 
 An installation that must stay private even across a database reset can pin
 the defaults at the config level: `config :vutuv, :installation_setting_defaults`
 (a map, e.g. `%{"profiles_private" => true}`) in its secret or runtime config
 survives `ecto.reset` and wiped tables; an explicit admin toggle (a table
 row) always overrides the pin.
+
+## CV PDF signing
+
+CV PDF exports can carry a detached CMS signature from a self-signed X.509
+certificate. Signing happens after the PDF engine renders the document; the
+certificate's public half travels inside every signature, so no member-specific
+key material is stored and the signed file is self-contained for verification.
+Acrobat and other readers show an "unknown certificate" warning until the user
+trusts the certificate manually — inherent to self-signed.
+
+Generate the pair once, as the app user, in a directory shared by both
+blue/green slots (the shipped default is `$APP_ROOT/shared/pdf_signing`):
+
+```bash
+mkdir -p /var/www/vutuv3/shared/pdf_signing
+scripts/pdf_signing/generate_cert.sh /var/www/vutuv3/shared/pdf_signing
+chmod 600 /var/www/vutuv3/shared/pdf_signing/vutuv-pdf-signing.key
+```
+
+The script uses the official `openssl` CLI (or `$OPENSSL_PATH`) and refuses to
+overwrite an existing key or certificate. Point the app at it with
+`VUTUV_PDF_SIGNING_KEY_PATH` / `VUTUV_PDF_SIGNING_CERT_PATH` (the defaults
+follow `$APP_ROOT`; the reference deployment uses `/var/www/vutuv3`). Rotate by
+generating a new pair, switching those variables and restarting: exports signed
+before the rotation still verify because they carry their old certificate.
+
+If the certificate, key or `openssl` binary is missing or broken, downloads
+fail **open**: `Vutuv.PdfSign` logs one warning line and serves the unsigned
+PDF rather than failing the request. The admin flag `pdf_signing` (on by
+default) is the installation-wide off switch; a single export can opt out with
+`?sign=0` on the download URL, or from the owner-only "Sign this PDF" toggle in
+the CV builder.
 
 ## systemd
 

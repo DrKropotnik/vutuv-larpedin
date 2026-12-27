@@ -316,3 +316,11 @@ config :vutuv, Vutuv.Mailer, adapter: Swoosh.Adapters.Test
 # The bounce ingestion endpoint (POST /webhooks/bounces) is enabled with a
 # fixed token in tests; production reads BOUNCE_WEBHOOK_TOKEN at runtime.
 config :vutuv, :bounce_webhook_token, "test-bounce-webhook-token"
+
+# Test-only CV PDF signing keypair (synthetic, committed under test/support).
+pdf_signing_dir = Path.expand("../test/support/fixtures/pdf_signing", __DIR__)
+
+config :vutuv, Vutuv.PdfSign,
+  key_path: Path.join(pdf_signing_dir, "test-key.pem"),
+  cert_path: Path.join(pdf_signing_dir, "test-cert.pem"),
+  openssl: System.get_env("OPENSSL_PATH") || "openssl"

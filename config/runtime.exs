@@ -1144,4 +1144,21 @@ if config_env() == :prod do
   config :vutuv, Vutuv.Deliverability.Watcher,
     path: System.get_env("MAIL_LOG_PATH", "/var/log/mail.log"),
     poll_ms: String.to_integer(System.get_env("MAIL_LOG_POLL_MS") || "5000")
+
+  # CV PDF signing (Vutuv.PdfSign). The self-signed certificate and its key
+  # live under $APP_ROOT/shared/pdf_signing (chmod 600, shared by both blue and
+  # green slots) and are generated once with
+  # scripts/pdf_signing/generate_cert.sh. Missing files fail open to unsigned
+  # PDFs rather than failing the download.
+  pdf_signing_dir =
+    Path.join(System.get_env("APP_ROOT") || "/var/www/vutuv3", "shared/pdf_signing")
+
+  config :vutuv, Vutuv.PdfSign,
+    key_path:
+      System.get_env("VUTUV_PDF_SIGNING_KEY_PATH") ||
+        Path.join(pdf_signing_dir, "vutuv-pdf-signing.key"),
+    cert_path:
+      System.get_env("VUTUV_PDF_SIGNING_CERT_PATH") ||
+        Path.join(pdf_signing_dir, "vutuv-pdf-signing.pem"),
+    openssl: System.get_env("OPENSSL_PATH") || "openssl"
 end

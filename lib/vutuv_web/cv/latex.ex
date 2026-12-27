@@ -67,6 +67,13 @@ defmodule VutuvWeb.CV.Latex do
     \\usepackage{ragged2e}
     \\usepackage{titlesec}
     \\usepackage[hidelinks]{hyperref}
+    \\hypersetup{
+      pdftitle={#{esc(title(cv))}},
+      pdfauthor={#{esc(pdf_author(cv))}},
+      pdfsubject={#{esc(pdf_subject(cv))}},
+      pdfkeywords={#{esc(pdf_keywords(cv))}},
+      pdfcreator={vutuv}
+    }
     \\pagestyle{empty}
     \\setlength{\\parindent}{0pt}
     \\setlength{\\parskip}{0pt}
@@ -114,6 +121,28 @@ defmodule VutuvWeb.CV.Latex do
 
   defp title(%{name: nil}), do: gettext("CV")
   defp title(%{name: name}), do: "#{gettext("CV")}: #{name}"
+
+  defp pdf_author(%{name: name}) when is_binary(name), do: name
+  defp pdf_author(_cv), do: ""
+
+  defp pdf_subject(%{headline: headline}) when is_binary(headline) and headline != "",
+    do: MarkdownBlocks.plain(headline)
+
+  defp pdf_subject(_cv), do: gettext("CV")
+
+  defp pdf_keywords(%{skills: skills}) when is_list(skills) do
+    keywords =
+      skills
+      |> Enum.map(&Map.get(&1, :name))
+      |> Enum.filter(&is_binary/1)
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.join(", ")
+
+    if keywords == "", do: gettext("CV"), else: keywords
+  end
+
+  defp pdf_keywords(_cv), do: gettext("CV")
 
   # The centred masthead: the name, the headline (plain text, Markdown
   # flattened), then one line for email/phone/profile link, one for the

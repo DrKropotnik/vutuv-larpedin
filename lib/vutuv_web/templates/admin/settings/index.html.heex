@@ -180,6 +180,33 @@ instead of "absent". Saving takes effect on the next request. --%>
       </div>
 
       <div>
+        <label
+          for="settings-pdf_signing"
+          class="block text-sm font-medium text-slate-900 dark:text-white"
+        >
+          {gettext("Sign exported CV PDFs")}
+        </label>
+        <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+          {gettext(
+            "CV PDF exports carry a detached signature from the installation's self-signed certificate. The certificate is self-signed, so viewers do not trust it until they add it manually; a host without the configured certificate key pair or the OpenSSL binary serves unsigned PDFs instead."
+          )}
+        </p>
+        <div class="mt-1.5">
+          <span class="inline-flex">
+            <input type="hidden" name="settings[pdf_signing]" value="false" />
+            <input
+              type="checkbox"
+              id="settings-pdf_signing"
+              name="settings[pdf_signing]"
+              value="true"
+              checked={@settings["pdf_signing"]}
+              class={checkbox_class()}
+            />
+          </span>
+        </div>
+      </div>
+
+      <div>
         <.button type="submit" id="save-settings">{gettext("Save settings")}</.button>
       </div>
     </.form>
