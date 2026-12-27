@@ -248,7 +248,11 @@ defmodule VutuvWeb.PageHTML do
       entry(
         "open_source",
         gettext("Is vutuv open source?"),
-        [gettext("Yes, the whole source code under the MIT license.")],
+        [
+          gettext(
+            "Yes, the whole source code is under the GNU Affero General Public License v3.0 or later."
+          )
+        ],
         [check_link(gettext("Source code"), SourceRepo.url(), external: true)]
       ),
       entry(
