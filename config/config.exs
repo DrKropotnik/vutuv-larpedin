@@ -1093,7 +1093,7 @@ config :vutuv, :node_name, "vutuv"
 
 # Keep it to a sentence or two: real entries run 10-20 words (mastodon.social
 # 12, chaos.social 10, norden.social 17) and directories truncate. Everything
-# claimed here is true of the SOFTWARE on every installation — MIT-licensed, one
+# claimed here is true of the SOFTWARE on every installation — AGPL-3.0-or-later, one
 # first-party cookie and nothing loaded from another host — so it stays honest
 # for an operator who never edits it. Where the servers stand is deliberately
 # NOT in here: `Vutuv.NodeInfo` appends that from :data_location, which is the

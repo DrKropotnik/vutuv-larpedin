@@ -29,8 +29,9 @@ defmodule Vutuv.NodeInfo do
   A directory prints `nodeDescription` verbatim beside the entry, so every word
   of it is a public claim made in the operator's name — which is why the default
   states only what is true of the **software** on every installation: it is
-  MIT-licensed, it sets one first-party cookie and it loads nothing from another
-  host. An operator who never edits the string still says nothing false.
+  licensed under AGPL-3.0-or-later, it sets one first-party cookie and it loads
+  nothing from another host. An operator who never edits the string still says
+  nothing false.
 
   Where the servers stand is the one claim of the four that is **not** a
   property of the software, so it is not in the string: `node_description/0`

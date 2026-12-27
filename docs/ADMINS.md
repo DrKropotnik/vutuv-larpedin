@@ -1,6 +1,7 @@
 # Running your own vutuv
 
-vutuv is free, open-source software (MIT license): any organization or person can
+vutuv is free, open-source software (GNU Affero General Public License v3.0 or later):
+any organization or person can
 run their own installation — on the public internet or inside an intranet.
 This document is the operator's manual: how to install, configure, and run it.
 
@@ -160,7 +161,7 @@ Everything else has a default (the vutuv.de production value):
 | `OPERATOR_EMAIL` | `postmaster@` your mail domain (vutuv.de's operator only on vutuv.de) | **Set this.** Unset, the release warns at boot and falls back to `postmaster@` the domain of `MAILER_FROM_ADDRESS` (or `PHX_HOST`). Receives the daily report, the weekly report of trapped sign-ups, ad bookings and cancellations, and account-deletion records; also the `security.txt` contact. **This pair is shown to visitors**, by name and as a `mailto:`, on the two pages that cannot say what went wrong: the 500 error page and the offline page the service worker keeps. Both ask the reader to come back later and to write to you if it persists, quoting the status code and the UTC minute, so use an address a human reads |
 | `OPERATOR_URL` | `https://wintermeyer-consulting.de` | **Set this.** Linked from the site/email footer |
 | `OPERATOR_ADDRESS` | (vutuv.de's) | **Set this.** One-line postal address in every email footer |
-| `SOURCE_URL` | `https://github.com/wintermeyer/vutuv` | Where the source of the software you run can be read — the footer's "Source" link and the commit link beside it, the bug-report links on the 400 error page and in the developer docs, and the `source_url` / `repository` fields both API discovery documents publish. **Change this if you run a modified vutuv:** the link claims to be the source of what your users are running, so once you have patched anything, ours is no longer an honest answer. vutuv is MIT, so this is about accuracy rather than a licence obligation |
+| `SOURCE_URL` | `https://github.com/wintermeyer/vutuv` | Where the source of the software you run can be read — the footer's "Source" link and the commit link beside it, the bug-report links on the 400 error page and in the developer docs, and the `source_url` / `repository` fields both API discovery documents publish. **Change this if you run a modified vutuv:** the link claims to be the source of what your users are running, so once you have patched anything, ours is no longer an honest answer. vutuv is AGPL-3.0-or-later, so this is about accuracy and a licence obligation |
 | `SERVER_STATUS` | `true` | Whether the public page `/system/status` exists, with its link in every page's footer. It shows each server's processor, memory, disks added up, uptime and graphics cards, refreshed every ten seconds, and names servers only by number ("Server 1"). Out of the box it reads the machine vutuv runs on straight from `/proc` and calls nowhere. `false` removes the page (404), the footer link and the background sampler |
 | `SERVER_STATUS_HOSTS` | `local` | The servers on that page, comma-separated, in the order they are numbered. `local` is the machine vutuv runs on; anything else is a host running Prometheus' [node_exporter](https://github.com/prometheus/node_exporter) on port 9100 (`10.0.0.3`), a `host:port`, or the full URL of its metrics page. `10.0.0.1,local,10.0.0.3` makes this machine "Server 2". Point it at an internal address and keep the exporter port closed to the internet: the page shows the numbers, never the host |
 | `SERVER_STATUS_GPU_HOSTS` | – | The hosts in that list that also run an [nvidia_gpu_exporter](https://github.com/utkuozdemir/nvidia_gpu_exporter) (port 9835 unless given), so their card shows each graphics card's load, memory, temperature and power. `localhost` means the machine vutuv runs on |
@@ -1168,8 +1169,9 @@ number your top bar and your member directory already show. Check yours at
 
 **Two claims in the default description are worth understanding before you
 publish them under your own name.** "Open source" and "no tracking, no
-third-party cookies" are properties of the software: vutuv is MIT-licensed, it
-sets exactly one first-party cookie, and its pages load nothing from another
+third-party cookies" are properties of the software: vutuv is licensed under
+AGPL-3.0-or-later, it sets exactly one first-party cookie, and its pages load
+nothing from another
 host, so those hold on your installation too. "Hosted on our own hardware in X"
 is **not** a property of the software, so it is not in the description string at
 all — vutuv appends it from `DATA_LOCATION`, the same variable that drives the

@@ -10,7 +10,7 @@ runs at
 [vutuv.de](https://vutuv.de); **anyone can run their own** — on the public
 internet or inside a company or organization intranet.
 
-We use the [MIT License](LICENSE).
+We use the [GNU Affero General Public License v3.0 or later](LICENSE).
 
 ## What it does
 
