@@ -76,6 +76,46 @@ defmodule VutuvWeb.CV.HtmlTest do
     end
   end
 
+  test "puts the organization below the title when workplace-below-title is set" do
+    entry = %{
+      id: "entry-1",
+      period: nil,
+      title: "Developer",
+      organization: "Acme",
+      role: "Developer",
+      workplace_below_title?: true,
+      description: "Text"
+    }
+
+    cv = Map.put(cv("Text"), :sections, [%{heading: "Experience", entries: [entry]}])
+    html = Html.render(cv)
+
+    assert html =~ ~s(<span class="role"><strong>Developer</strong></span>)
+    assert html =~ ~s(<div class="entry-faculty">Acme</div>)
+    refute html =~ "Developer, Acme"
+  end
+
+  test "concise listing modes keep the plain item description" do
+    entry = %{
+      id: "entry-1",
+      period: nil,
+      title: "Developer",
+      organization: "Acme",
+      role: "Developer, Acme",
+      description: "Led **team** ships"
+    }
+
+    for {mode, label} <- [
+          {"comma", "Developer, Acme, Led team ships"},
+          {"inline", "Developer, Acme (Led team ships)"},
+          {"bullets", "Developer, Acme (Led team ships)"}
+        ] do
+      section = %{heading: "Experience", listing_mode: mode, entries: [entry]}
+      html = Html.render(Map.put(cv(""), :sections, [section]))
+      assert html =~ label, mode
+    end
+  end
+
   test "a protocol-relative //host link is left alone, not prefixed with base" do
     html = Html.render(cv("See [this](//evil.com)"))
 

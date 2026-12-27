@@ -10,6 +10,7 @@ defmodule Vutuv.Profiles.CustomSectionsTest do
   alias VutuvWeb.CV.Docx
   alias VutuvWeb.CV.Html
   alias VutuvWeb.CV.JsonResume
+  alias VutuvWeb.CV.JsonResumeTheme
   alias VutuvWeb.CV.Latex
   alias VutuvWeb.CV.Odt
   alias VutuvWeb.CV.Typst
@@ -128,6 +129,37 @@ defmodule Vutuv.Profiles.CustomSectionsTest do
 
       doc = ProfileDoc.build(user)
       assert [%{title: "Interests", entries: [%{title: "Chess club"}]}] = doc.custom_sections
+    end
+
+    test "concise listing modes keep each entry's plain-text description" do
+      user = insert_activated_user(first_name: "Erika", last_name: "Beispiel")
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+
+      insert_entry(section, %{
+        "title" => "Chess",
+        "organization" => "Club",
+        "description" => "Meets **weekly**"
+      })
+
+      for {mode, label} <- [
+            {"comma", "Chess, Club, Meets weekly"},
+            {"inline", "Chess, Club (Meets weekly)"},
+            {"bullets", "Chess, Club (Meets weekly)"}
+          ] do
+        {:ok, section} = CustomSections.update_section(section, %{"listing_mode" => mode})
+        cv = CV.build(user)
+        assert Html.render(cv) =~ label, "html #{mode}"
+        assert Latex.render(cv) =~ label, "latex #{mode}"
+        assert Typst.render(cv) =~ label, "typst #{mode}"
+
+        docx = Docx.render(cv) |> unzipped()
+        assert docx["word/document.xml"] =~ label, "docx #{mode}"
+
+        odt = Odt.render(cv) |> unzipped()
+        assert odt["content.xml"] =~ label, "odt #{mode}"
+
+        assert JsonResumeTheme.render(cv) =~ label, "jsonresume theme #{mode}"
+      end
     end
 
     test "the listing mode is persisted and honoured by the renderers" do

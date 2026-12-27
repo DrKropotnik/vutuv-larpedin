@@ -485,6 +485,42 @@ defmodule VutuvWeb.CVLiveTest do
       assert has_element?(view, "#cv-download-docx[href*='period=seasons']")
     end
 
+    test "the workplace-below-title toggle rides along in download links and Save persists it",
+         %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      refute has_element?(view, "#cv-workplace-below-title[checked]")
+      refute has_element?(view, "#cv-download-docx[href*='workplace_below_title']")
+
+      view |> element("#cv-workplace-below-title") |> render_click()
+
+      assert has_element?(view, "#cv-workplace-below-title[checked]")
+      assert has_element?(view, "#cv-download-docx[href*='workplace_below_title=1']")
+      assert has_element?(view, "#cv-download-html[href*='workplace_below_title=1']")
+
+      view |> element("#cv-save") |> render_click()
+      assert Repo.reload(owner).cv_workplace_below_title?
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      assert has_element?(view, "#cv-workplace-below-title[checked]")
+      refute has_element?(view, "#cv-download-docx[href*='workplace_below_title']")
+
+      view |> element("#cv-workplace-below-title") |> render_click()
+      refute has_element?(view, "#cv-workplace-below-title[checked]")
+      assert has_element?(view, "#cv-download-docx[href*='workplace_below_title=0']")
+    end
+
+    test "a ?workplace_below_title=1 visit starts with the option on", %{
+      conn: conn,
+      owner: owner
+    } do
+      {:ok, view, _html} =
+        live(conn, ~p"/#{owner}/cv?workplace_below_title=1")
+
+      assert has_element?(view, "#cv-workplace-below-title[checked]")
+      assert has_element?(view, "#cv-download-docx[href*='workplace_below_title=1']")
+    end
+
     test "the owner picks a date display per entry, and Save persists it", %{
       conn: conn,
       owner: owner

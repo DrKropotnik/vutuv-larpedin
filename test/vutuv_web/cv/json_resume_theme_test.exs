@@ -169,6 +169,58 @@ defmodule VutuvWeb.CV.JsonResumeThemeTest do
     assert html =~ "grid-column: 2"
   end
 
+  test "work entries put the organization below the title only when chosen" do
+    entry = %{
+      title: "Engineer",
+      organization: "Acme",
+      role: "Engineer, Acme",
+      period: "1840",
+      description: nil
+    }
+
+    joined =
+      Map.put(cv(), :sections, [
+        %{
+          key: "employment",
+          heading: "Experience",
+          source: :work_experiences,
+          entries: [entry]
+        }
+      ])
+
+    html = JsonResumeTheme.render(joined)
+    assert html =~ ~s(<span class="entry-title">Engineer, Acme</span>)
+    refute html =~ ~s(<div class="entry-org">Acme</div>)
+
+    below =
+      Map.put(joined, :sections, [
+        %{
+          key: "employment",
+          heading: "Experience",
+          source: :work_experiences,
+          entries: [
+            Map.merge(entry, %{role: "Engineer", workplace_below_title?: true})
+          ]
+        }
+      ])
+
+    html = JsonResumeTheme.render(below)
+    assert html =~ ~s(<span class="entry-title">Engineer</span>)
+    assert html =~ ~s(<div class="entry-org">Acme</div>)
+  end
+
+  test "the no-sections fallback honours the workplace-below-title layout" do
+    base = Map.put(cv(), :sections, [])
+
+    joined = JsonResumeTheme.render(base)
+    assert joined =~ ~s(<span class="entry-title">Engineer, Acme</span>)
+    refute joined =~ ~s(<div class="entry-org">Acme</div>)
+
+    below = JsonResumeTheme.render(Map.put(base, :workplace_below_title?, true))
+    assert below =~ ~s(<span class="entry-title">Engineer</span>)
+    assert below =~ ~s(<div class="entry-org">Acme</div>)
+  end
+
   test "the registry lists the bundled professional theme" do
     assert Enum.any?(JsonResumeTheme.themes(), &(&1.id == "professional"))
   end

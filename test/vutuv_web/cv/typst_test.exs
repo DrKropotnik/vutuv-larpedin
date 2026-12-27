@@ -64,7 +64,7 @@ defmodule VutuvWeb.CV.TypstTest do
       assert length(String.split(source, "#set par(justify: true)")) == 2
     end
 
-    test "uses bold role headings, a right-aligned grid date and a muted faculty" do
+    test "uses bold role headings, a right-aligned grid date and a plain faculty" do
       sections = [
         %{
           heading: "Education",
@@ -82,10 +82,10 @@ defmodule VutuvWeb.CV.TypstTest do
       source = Typst.render(cv(%{sections: sections}))
 
       assert source =~ "#grid(columns: (1fr, auto), column-gutter: 16pt,"
-      assert source =~ ~S|#text(weight: "bold")[BSc, Informatik]|
+      assert source =~ ~S|#heading(level: 2)[BSc, Informatik]|
       assert source =~ "#text(size: 10pt)[2014 – 2018]"
-      assert source =~ ~S|fill: rgb("#64748b")|
-      assert source =~ "Faculty 0"
+      refute source =~ ~S|rgb("#64748b")|
+      assert source =~ "\nFaculty 0]"
     end
 
     test "escapes user text and keeps link targets in Typst string literals" do
@@ -124,6 +124,46 @@ defmodule VutuvWeb.CV.TypstTest do
                ~S|#link("https://example.com/erika?a=1&b=2")[https:\/\/example.com\/erika?a\=1&b\=2]|
 
       refute source =~ "\\cvsection"
+    end
+
+    test "puts the organization below the title when workplace-below-title is set" do
+      sections = [
+        %{
+          heading: "Experience",
+          entries: [
+            %{
+              role: "Engineer",
+              organization: "Acme",
+              workplace_below_title?: true,
+              period: nil,
+              description: nil
+            }
+          ]
+        }
+      ]
+
+      source = Typst.render(cv(%{sections: sections}))
+
+      assert source =~ "#heading(level: 2)[Engineer]\nAcme]"
+      refute source =~ "Engineer, Acme"
+    end
+
+    test "concise listing modes keep the plain item description" do
+      entry = %{
+        title: "Chess",
+        organization: "Club",
+        description: "Meets **weekly**"
+      }
+
+      for {mode, label} <- [
+            {"comma", "Chess, Club, Meets weekly"},
+            {"inline", "Chess, Club (Meets weekly)"},
+            {"bullets", "Chess, Club (Meets weekly)"}
+          ] do
+        sections = [%{heading: "Interests", listing_mode: mode, entries: [entry]}]
+        source = Typst.render(cv(%{sections: sections}))
+        assert source =~ label, mode
+      end
     end
 
     test "renders description paragraphs and lists with escaped content" do

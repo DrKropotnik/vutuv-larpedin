@@ -70,6 +70,16 @@ defmodule VutuvWeb.CVLive do
       period_from_params(params) || period_from_session(session) || persisted_period(user) ||
         :months
 
+    persisted_workplace_below_title? = Map.get(user, :cv_workplace_below_title?) == true
+
+    workplace_below_title? =
+      [
+        workplace_below_title_from_params(params),
+        workplace_below_title_from_session(session),
+        persisted_workplace_below_title?
+      ]
+      |> Enum.find(&is_boolean/1)
+
     pdf_engines = Vutuv.CvPdf.supported_engines()
     pdf_engine = resolve_pdf_engine(params, session, user, pdf_engines)
 
@@ -78,6 +88,7 @@ defmodule VutuvWeb.CVLive do
         viewer: current_user,
         photo: true,
         period: period_mode,
+        workplace_below_title: workplace_below_title?,
         locale: socket.assigns.locale
       )
 
@@ -129,6 +140,8 @@ defmodule VutuvWeb.CVLive do
       |> assign(:touched, MapSet.new())
       |> assign(:style, style_from_params(params) || style_from_session(session) || :classic)
       |> assign(:period, period_mode)
+      |> assign(:workplace_below_title?, workplace_below_title?)
+      |> assign(:persisted_workplace_below_title?, persisted_workplace_below_title?)
       |> assign(:selected_contacts, selected_contacts)
       |> assign(:entry_periods, %{})
       |> assign(:section_order, Enum.map(cv.sections, & &1.key))
@@ -176,6 +189,17 @@ defmodule VutuvWeb.CVLive do
       nil -> {:noreply, socket}
       period -> {:noreply, put_period(socket, period)}
     end
+  end
+
+  # The work-entry layout choice: organization on the line below the title
+  # instead of comma-joined. Staged like the date mode and persisted on Save;
+  # the preview re-lays-out at once.
+  def handle_event("toggle_workplace_below_title", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:workplace_below_title?, not socket.assigns.workplace_below_title?)
+     |> rebuild_cv()
+     |> put_query()}
   end
 
   # Per-entry date display override. Staged like every other builder choice
@@ -322,10 +346,14 @@ defmodule VutuvWeb.CVLive do
            contact_selections: socket.assigns.selected_contacts,
            entry_periods: socket.assigns.entry_periods,
            period_mode: socket.assigns.period,
+           workplace_below_title: socket.assigns.workplace_below_title?,
            section_order: socket.assigns.section_order,
            original_section_order: socket.assigns.original_section_order
          ) do
       {:ok, _user} ->
+        socket =
+          assign(socket, :persisted_workplace_below_title?, socket.assigns.workplace_below_title?)
+
         {:noreply, put_flash(socket, :info, gettext("Selection saved to your CV items."))}
 
       {:error, _changeset} ->
@@ -422,6 +450,7 @@ defmodule VutuvWeb.CVLive do
         photo: true,
         period: socket.assigns.period,
         entry_periods: socket.assigns.entry_periods,
+        workplace_below_title: socket.assigns.workplace_below_title?,
         locale: socket.assigns.locale
       )
       |> CV.apply_section_order(socket.assigns.section_order)
@@ -442,8 +471,23 @@ defmodule VutuvWeb.CVLive do
   defp put_query(socket) do
     style = socket.assigns.style
     period = socket.assigns.period
-    query = query_map(socket.assigns.hide, style, period, false)
-    html_query = query_map(html_hide(socket), style, period, socket.assigns.ignore_auto_hide?)
+
+    workplace_param =
+      workplace_below_title_param(
+        socket.assigns.workplace_below_title?,
+        socket.assigns.persisted_workplace_below_title?
+      )
+
+    query = query_map(socket.assigns.hide, style, period, false, workplace_param)
+
+    html_query =
+      query_map(
+        html_hide(socket),
+        style,
+        period,
+        socket.assigns.ignore_auto_hide?,
+        workplace_param
+      )
 
     tex_query = Map.merge(query, template_param(socket, :latex_template))
     html_template_query = Map.merge(html_query, template_param(socket, :html_template))
@@ -489,7 +533,7 @@ defmodule VutuvWeb.CVLive do
     end
   end
 
-  defp query_map(hide, style, period, ignore_auto_hide?) do
+  defp query_map(hide, style, period, ignore_auto_hide?, workplace_param) do
     %{
       "hide" =>
         if(MapSet.size(hide) == 0,
@@ -498,11 +542,19 @@ defmodule VutuvWeb.CVLive do
         ),
       "style" => if(style == :wikipedia, do: "wikipedia"),
       "period" => if(period == :seasons, do: "seasons"),
+      "workplace_below_title" => workplace_param,
       "ignore_auto_hide" => if(ignore_auto_hide?, do: "1")
     }
     |> Enum.reject(fn {_key, value} -> is_nil(value) end)
     |> Map.new()
   end
+
+  # Only carry the layout choice in download links when it differs from the
+  # member's persisted setting: the controller falls back to that setting, so
+  # an unchanged choice keeps the clean queryless URLs.
+  defp workplace_below_title_param(current, persisted) when current == persisted, do: nil
+  defp workplace_below_title_param(true, false), do: "1"
+  defp workplace_below_title_param(false, true), do: "0"
 
   defp style_from_params(%{"style" => style}), do: style_from_string(style)
   defp style_from_params(_params), do: nil
@@ -521,6 +573,18 @@ defmodule VutuvWeb.CVLive do
 
   defp truthy_flag(value) when value in ["1", "true", true], do: true
   defp truthy_flag(_value), do: false
+
+  defp workplace_below_title_from_params(%{"workplace_below_title" => value}),
+    do: boolean_flag(value)
+
+  defp workplace_below_title_from_params(_params), do: nil
+
+  defp workplace_below_title_from_session(session),
+    do: boolean_flag(session["workplace_below_title"])
+
+  defp boolean_flag(value) when value in ["1", "true", true], do: true
+  defp boolean_flag(value) when value in ["0", "false", false], do: false
+  defp boolean_flag(_value), do: nil
 
   defp style_from_string("wikipedia"), do: :wikipedia
   defp style_from_string("classic"), do: :classic
@@ -1143,7 +1207,13 @@ defmodule VutuvWeb.CVLive do
               <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {gettext("Dates")}
               </span>
-              <div class="mt-1.5 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+              <%!-- The same clean segmented control as the style / PDF-engine
+              pickers; the seasons explanation rides as a tooltip instead of a
+              paragraph that made this block look cluttered. --%>
+              <div
+                class="mt-1.5 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800"
+                title={gettext("Seasons write e.g. “Winter 2026” instead of a month range.")}
+              >
                 <button
                   type="button"
                   id="cv-period-months"
@@ -1165,9 +1235,27 @@ defmodule VutuvWeb.CVLive do
                   {gettext("Seasons")}
                 </button>
               </div>
-              <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                {gettext("Seasons write e.g. “Winter 2026” instead of a month range.")}
-              </p>
+            </div>
+            <div class="mb-4">
+              <label class="flex cursor-pointer items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
+                <input
+                  type="checkbox"
+                  id="cv-workplace-below-title"
+                  class={checkbox_class()}
+                  checked={@workplace_below_title?}
+                  phx-click="toggle_workplace_below_title"
+                />
+                <span>
+                  <span class="font-medium text-slate-700 dark:text-slate-300">
+                    {gettext("Workplace below title")}
+                  </span>
+                  <span class="block">
+                    {gettext(
+                      "Show each job's organization on the line below the title instead of after a comma."
+                    )}
+                  </span>
+                </span>
+              </label>
             </div>
             <div :if={@pdf_supported?} class="mb-4">
               <span class="text-xs font-medium text-slate-700 dark:text-slate-300">

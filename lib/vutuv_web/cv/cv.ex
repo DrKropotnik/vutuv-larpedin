@@ -123,6 +123,15 @@ defmodule VutuvWeb.CV do
     period_mode = Keyword.get(opts, :period) || persisted_period_mode(user) || :months
     entry_periods = Keyword.get(opts, :entry_periods, %{})
 
+    # The builder stages this choice before **Save**, so an explicit boolean
+    # opt wins over the persisted column; direct downloads pass nil or no opt
+    # and read the user.
+    workplace_below_title? =
+      case Keyword.get(opts, :workplace_below_title) do
+        value when is_boolean(value) -> value
+        _ -> Map.get(user, :cv_workplace_below_title?) == true
+      end
+
     # Phase 9: resolve the reader's translations once and overlay them onto
     # the preloaded sources *before* the map is composed, so every renderer
     # and the JSON Resume keep reading the same fields they always have.
@@ -162,6 +171,9 @@ defmodule VutuvWeb.CV do
       # header/footer brand themselves with it, and its pinned domain (when the
       # theme has one) is the address the document advertises.
       site_theme: theme.id,
+      # The member's work-entry layout choice: the organization on its own line
+      # below the title instead of joined to it with a comma.
+      workplace_below_title?: workplace_below_title?,
       profile_url: theme_origin(theme) <> "/" <> user.username,
       email: primary_email && primary_email.value,
       email_mode: primary_email && primary_email.mode,
@@ -186,7 +198,7 @@ defmodule VutuvWeb.CV do
       social_media: Enum.map(user.social_media_accounts, &social_media_entry/1),
       sections:
         order_sections(
-          sections(user, period_mode, entry_periods) ++ custom_sections,
+          sections(user, period_mode, entry_periods, workplace_below_title?) ++ custom_sections,
           user.cv_section_order
         ),
       skills:
@@ -374,13 +386,14 @@ defmodule VutuvWeb.CV do
     )
   end
 
-  defp sections(user, period_mode, entry_periods) do
+  defp sections(user, period_mode, entry_periods, workplace_below_title?) do
     work =
       for {kind, entries} <- WorkExperience.group_by_kind(user.work_experiences) do
         %{
           key: kind,
           heading: WorkExperienceHTML.kind_heading(kind, entries),
-          entries: Enum.map(entries, &work_entry(&1, period_mode, entry_periods)),
+          entries:
+            Enum.map(entries, &work_entry(&1, period_mode, entry_periods, workplace_below_title?)),
           # Which table the entries live in, so the builder's per-item sink
           # (Vutuv.CvSelection) can write each entry's `auto_hide?` back to the
           # right schema. Renderers ignore it.
@@ -423,14 +436,19 @@ defmodule VutuvWeb.CV do
     }
   end
 
-  defp work_entry(work, period_mode, entry_periods) do
+  defp work_entry(work, period_mode, entry_periods, workplace_below_title?) do
+    organization = presence(work.organization)
+
+    below? = workplace_below_title? and organization != nil
+
     %{
       id: work.id,
       period: period(work, period_mode, entry_periods),
       period_choice: entry_period_setting(work, entry_periods),
       title: work.title,
-      organization: work.organization,
-      role: role_line(work.title, work.organization),
+      organization: organization,
+      role: if(below?, do: presence(work.title), else: role_line(work.title, organization)),
+      workplace_below_title?: below?,
       description: description_with_qualification(work),
       auto_hide?: work.auto_hide?
     }

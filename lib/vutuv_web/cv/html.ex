@@ -29,6 +29,7 @@ defmodule VutuvWeb.CV.Html do
   alias Vutuv.Phone
   alias Vutuv.SiteThemes
   alias VutuvWeb.CV.LieExport
+  alias VutuvWeb.CV.MarkdownBlocks
   alias VutuvWeb.Markdown
 
   @styles [:classic, :wikipedia]
@@ -223,7 +224,7 @@ defmodule VutuvWeb.CV.Html do
   defp section_body(%{listing_mode: mode, entries: entries}) when mode in ["bullets"] do
     items =
       Enum.map_join(entries, "", fn entry ->
-        ~s(<li>#{esc(listing_label(entry))}</li>)
+        ~s(<li>#{esc(listing_label(entry, "bullets"))}</li>)
       end)
 
     ~s(<ul class="items">#{items}</ul>)
@@ -232,7 +233,7 @@ defmodule VutuvWeb.CV.Html do
   defp section_body(%{listing_mode: mode, entries: entries})
        when mode in ["inline", "comma"] do
     separator = if mode == "comma", do: ", ", else: " &middot; "
-    labels = Enum.map(entries, &esc(listing_label(&1)))
+    labels = Enum.map(entries, &esc(listing_label(&1, mode)))
     ~s(<p class="items">#{Enum.join(labels, separator)}</p>)
   end
 
@@ -240,10 +241,32 @@ defmodule VutuvWeb.CV.Html do
     Enum.map_join(entries, &entry/1)
   end
 
-  defp listing_label(entry) do
-    [entry.title, entry.organization]
-    |> Enum.filter(& &1)
-    |> Enum.join(", ")
+  # The concise label: title + organization, plus the description so a
+  # non-detailed section still carries the substance — comma mode follows it
+  # with a comma, inline/bullets set it off in parentheses.
+  defp listing_label(entry, mode) do
+    base =
+      [entry.title, entry.organization]
+      |> Enum.filter(& &1)
+      |> Enum.join(", ")
+
+    case plain_description(entry) do
+      nil ->
+        base
+
+      "" ->
+        base
+
+      description ->
+        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+    end
+  end
+
+  defp plain_description(entry) do
+    case Map.get(entry, :description) do
+      nil -> nil
+      description -> MarkdownBlocks.plain(description)
+    end
   end
 
   defp entry(entry) do
@@ -251,13 +274,13 @@ defmodule VutuvWeb.CV.Html do
 
     period = if entry.period, do: ~s(<span class="period">#{esc(entry.period)}</span>), else: ""
 
-    faculty =
-      case Map.get(entry, :faculty) do
-        value when is_binary(value) and value != "" ->
-          ~s(<div class="entry-faculty">#{esc(value)}</div>)
-
-        _ ->
-          ""
+    # The below-the-title line: the member's workplace choice (organization on
+    # its own line under the title) or, for education, the faculty/school —
+    # both set in the same font, size and colour as the degree text.
+    sub =
+      case sub_line(entry) do
+        nil -> ""
+        value -> ~s(<div class="entry-faculty">#{esc(value)}</div>)
       end
 
     description =
@@ -268,10 +291,21 @@ defmodule VutuvWeb.CV.Html do
     """
     <article class="entry">
     <div class="entry-head"><span class="role"><strong>#{role}</strong></span>#{period}</div>
-    #{faculty}
+    #{sub}
     #{description}
     </article>
     """
+  end
+
+  # The plain line below the role: the below-title workplace when that layout
+  # is chosen, else the education faculty/school.
+  defp sub_line(entry) do
+    value =
+      if Map.get(entry, :workplace_below_title?),
+        do: Map.get(entry, :organization),
+        else: Map.get(entry, :faculty)
+
+    if is_binary(value) and value != "", do: value, else: nil
   end
 
   # A description's or the headline's Markdown through the profile's
@@ -868,7 +902,7 @@ defmodule VutuvWeb.CV.Html do
     .entry { margin: 0 0 14px; break-inside: avoid; }
     .entry-head { display: flex; justify-content: space-between; gap: 16px; }
     .role { font-size: 14px; }
-    .entry-faculty { color: #64748b; font-size: 13px; margin-top: 2px; font-style: normal;
+    .entry-faculty { color: inherit; font-size: 14px; margin-top: 2px; font-style: normal;
                      font-weight: normal; }
     .period { color: #64748b; font-size: 13px; white-space: nowrap; }
     .desc { margin: 4px 0 0; color: #334155; overflow-wrap: anywhere; }
@@ -1050,7 +1084,7 @@ defmodule VutuvWeb.CV.Html do
     /* Entries and Markdown bodies (shared markup with the classic style). */
     .entry { margin: 0 0 1em; break-inside: avoid; }
     .entry-head { display: flex; justify-content: space-between; gap: 1em; }
-    .entry-faculty { color: #54595d; font-size: 0.875em; margin-top: 2px; font-style: normal;
+    .entry-faculty { color: inherit; font-size: 1em; margin-top: 2px; font-style: normal;
                      font-weight: normal; }
     .role { font-size: 14px; }
     .period { color: #54595d; font-size: 13px; white-space: nowrap; }

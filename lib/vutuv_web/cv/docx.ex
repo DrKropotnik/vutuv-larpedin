@@ -225,27 +225,63 @@ defmodule VutuvWeb.CV.Docx do
   end
 
   defp concise_section("bullets", entries) do
-    Enum.map(entries, &paragraph("• " <> listing_label(&1), after: 40))
+    Enum.map(entries, &paragraph("• " <> listing_label(&1, "bullets"), after: 40))
   end
 
   defp concise_section(mode, entries) do
     separator = if mode == "comma", do: ", ", else: " | "
-    paragraph(Enum.map_join(entries, separator, &listing_label/1))
+    paragraph(Enum.map_join(entries, separator, &listing_label(&1, mode)))
   end
 
-  defp listing_label(entry) do
-    [entry.title, entry.organization]
-    |> Enum.filter(& &1)
-    |> Enum.join(", ")
+  # The concise label: title + organization, plus the description so a
+  # non-detailed section still carries the substance — comma mode follows it
+  # with a comma, inline/bullets set it off in parentheses.
+  defp listing_label(entry, mode) do
+    base =
+      [entry.title, entry.organization]
+      |> Enum.filter(& &1)
+      |> Enum.join(", ")
+
+    case plain_description(entry) do
+      nil ->
+        base
+
+      "" ->
+        base
+
+      description ->
+        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+    end
+  end
+
+  defp plain_description(entry) do
+    case Map.get(entry, :description) do
+      nil -> nil
+      description -> MarkdownBlocks.plain(description)
+    end
   end
 
   defp entry(entry) do
+    # The below-the-title line: the member's workplace choice (organization on
+    # its own line under the title) or, for education, the faculty/school —
+    # both plain paragraphs in the same style as the degree text.
+    sub = sub_line(entry)
+
     [
       paragraph(entry.role, bold: true, after: 20),
-      Map.get(entry, :faculty) && paragraph(entry.faculty, muted: true),
+      sub && paragraph(sub),
       entry.period && paragraph(entry.period, muted: true),
       entry.description && description_paragraphs(entry.description)
     ]
+  end
+
+  defp sub_line(entry) do
+    value =
+      if Map.get(entry, :workplace_below_title?),
+        do: Map.get(entry, :organization),
+        else: Map.get(entry, :faculty)
+
+    if is_binary(value) and value != "", do: value, else: nil
   end
 
   defp description_paragraphs(markdown) do

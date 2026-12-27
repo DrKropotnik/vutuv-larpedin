@@ -11,7 +11,7 @@ defmodule VutuvWeb.CV.JsonResume do
   accounts become `basics.profiles`, and the address becomes
   `basics.location`. An education faculty has no schema field of its own, so
   it is prefixed to `institution` as `"Faculty, School"`; the bundled HTML
-  theme reads the separate value from the built CV map for its muted second
+  theme reads the separate value from the built CV map for its plain second
   line. Keys with no value are dropped, as the schema expects. (The schema has
   no birthdate field, so that personal detail rides only on the human-readable
   formats, not here.)

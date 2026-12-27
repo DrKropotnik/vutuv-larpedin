@@ -12,10 +12,14 @@ defmodule VutuvWeb.CV.Latex do
 
   Section headings are real `\\section` headings styled with `titlesec` (normal
   case, a fine rule underneath, no numbered prefix), so `hyperref` registers
-  them as PDF outline entries automatically instead of treating the PDF as one
-  flat page. Global paragraph setting is ragged-right; only the masthead /
-  contact lines are set justified, and those carry the explicit hyphen
-  penalties. URLs and entry descriptions are never justified.
+  them as level-1 PDF outline entries; every entry adds a level-2
+  `\\pdfbookmark` under its section, so the outline nests section → entry
+  instead of treating the PDF as one flat page. Global paragraph setting is
+  ragged-right. The sections that avoid hyphen-breaking are the justified ones:
+  the masthead / contact lines and each entry's title line carry
+  `\\hyphenpenalty=10000` plus `\\justifying`. URLs and entry descriptions are
+  never justified. Each entry is wrapped in `{\\samepage …}` so it stays on one
+  page (the `\\nopagebreak`s alone cannot guard the itemize topsep glue).
 
   Encoding: every special character is turned into an explicit LaTeX command
   (`\\"{a}`, `\\ss{}`, `\\textendash{}`, `\\textperiodcentered{}`, ...), so
@@ -63,7 +67,6 @@ defmodule VutuvWeb.CV.Latex do
     \\usepackage{ragged2e}
     \\usepackage{titlesec}
     \\usepackage[hidelinks]{hyperref}
-    \\definecolor{cvmuted}{HTML}{64748B}
     \\pagestyle{empty}
     \\setlength{\\parindent}{0pt}
     \\setlength{\\parskip}{0pt}
@@ -82,7 +85,7 @@ defmodule VutuvWeb.CV.Latex do
     \\begin{document}
 
     #{masthead(cv)}
-    #{Enum.map_join(cv.sections, "\n", &section/1)}
+    #{Enum.map_join(Enum.with_index(cv.sections, 1), "\n", fn {section, i} -> section(section, i) end)}
     #{skills(cv.skills)}
     #{qualifications(cv.qualifications)}
     #{languages(cv.languages)}
@@ -153,7 +156,7 @@ defmodule VutuvWeb.CV.Latex do
 
     if parts == [],
       do: nil,
-      else: "{\\small #{Enum.join(parts, " #{@dot} ")}}"
+      else: "{\\centering\\small #{Enum.join(parts, " #{@dot} ")}\\par}"
   end
 
   defp contact_values(cv, list_key, value_key) do
@@ -170,8 +173,11 @@ defmodule VutuvWeb.CV.Latex do
 
   defp address(cv) do
     case address_entries(cv) do
-      [] -> nil
-      entries -> "{\\small #{Enum.map_join(entries, " #{@dot} ", &esc(Enum.join(&1, ", ")))}}"
+      [] ->
+        nil
+
+      entries ->
+        "{\\centering\\small #{Enum.map_join(entries, " #{@dot} ", &esc(Enum.join(&1, ", ")))}\\par}"
     end
   end
 
@@ -194,7 +200,7 @@ defmodule VutuvWeb.CV.Latex do
 
   defp birthdate(cv) do
     if cv.birthdate,
-      do: "{\\small #{esc(gettext("Date of birth"))}: #{esc(cv.birthdate)}}",
+      do: "{\\centering\\small #{esc(gettext("Date of birth"))}: #{esc(cv.birthdate)}\\par}",
       else: nil
   end
 
@@ -206,37 +212,72 @@ defmodule VutuvWeb.CV.Latex do
     "\\section{#{esc(title)}}#{guarded}"
   end
 
-  defp section(%{heading: heading, listing_mode: mode} = section)
+  defp section(%{heading: heading, listing_mode: mode} = section, _index)
        when mode in ["bullets", "inline", "comma"] do
     cvsection(heading, concise_section(mode, section))
   end
 
-  defp section(%{heading: heading, entries: entries}) do
-    body = Enum.map_join(entries, "\n\\medskip\n\n", &entry/1)
+  # Each entry is numbered within its section so its PDF outline bookmark gets a
+  # unique destination key (`cvsec.<section>.entry.<entry>`).
+  defp section(%{heading: heading, entries: entries}, index) do
+    body =
+      entries
+      |> Enum.with_index(1)
+      |> Enum.map_join("\n\\medskip\n\n", fn {entry, j} ->
+        entry(entry, "cvsec.#{index}.entry.#{j}")
+      end)
+
     cvsection(heading, body)
   end
 
   defp concise_section("bullets", %{entries: entries}) do
-    "\\begin{itemize}\n#{Enum.map_join(entries, "\n", fn entry -> "\\item " <> esc(listing_label(entry)) end)}\n\\end{itemize}"
+    "\\begin{itemize}\n\\nopagebreak\n#{Enum.map_join(entries, "\n", fn entry -> "\\item " <> esc(listing_label(entry, "bullets")) end)}\n\\end{itemize}"
   end
 
   defp concise_section(mode, %{entries: entries}) do
     separator = if mode == "comma", do: ", ", else: " #{@dot} "
-    Enum.map_join(entries, separator, &esc(listing_label(&1)))
+    Enum.map_join(entries, separator, &esc(listing_label(&1, mode)))
   end
 
-  defp listing_label(entry) do
-    [entry.title, entry.organization]
-    |> Enum.filter(& &1)
-    |> Enum.join(", ")
+  # The concise label: title + organization, and — so a non-detailed section
+  # still carries the substance — the description. Comma mode follows it with a
+  # comma; the inline and bullets modes set it off in parentheses.
+  defp listing_label(entry, mode) do
+    base =
+      [entry.title, entry.organization]
+      |> Enum.filter(& &1)
+      |> Enum.join(", ")
+
+    case plain_description(entry) do
+      nil ->
+        base
+
+      "" ->
+        base
+
+      description ->
+        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+    end
+  end
+
+  # The entry description as plain text for the concise modes (nil when absent
+  # or empty after Markdown flattening).
+  defp plain_description(entry) do
+    case Map.get(entry, :description) do
+      nil -> nil
+      description -> MarkdownBlocks.plain(description)
+    end
   end
 
   # Date on the right; `\nobreak\hfill\mbox{...}` keeps the date together and
   # lets it drop to the right of the next line when it cannot share one with
-  # the title — the professional theme's flex-wrap. Each entry is also a
-  # level-2 PDF outline bookmark under its section, and `\nopagebreak` keeps
-  # every parent (section, entry, list block) together with its first child.
-  defp entry(entry) do
+  # the title — the professional theme's flex-wrap. The title line is justified
+  # and hyphenation-free (the sections that avoid hyphen-breaking are the
+  # justified ones). Each entry is a level-2 PDF outline bookmark under its
+  # section, wrapped in `{\samepage …}` so the whole entry stays on one page —
+  # the `\nopagebreak`s alone cannot guard the itemize topsep glue, `\samepage`
+  # raises the list/item penalties to boot.
+  defp entry(entry, bookmark_key) do
     role = esc(entry.role)
 
     dates =
@@ -251,23 +292,37 @@ defmodule VutuvWeb.CV.Latex do
         ""
       end
 
-    faculty =
-      case Map.get(entry, :faculty) do
-        value when is_binary(value) and value != "" ->
-          "\n\\nopagebreak\n{\\small\\color{cvmuted} #{esc(value)}}\\par"
-
-        _ ->
-          ""
+    # The member's work-entry layout choice: the organization on its own line
+    # below the title (the same below-the-title pattern as the education
+    # faculty/school line) instead of comma-joined into the role.
+    workplace =
+      if Map.get(entry, :workplace_below_title?) do
+        sub_line(entry.organization)
+      else
+        ""
       end
+
+    faculty = sub_line(Map.get(entry, :faculty))
 
     description =
       if entry.description,
         do: "\n\\nopagebreak\n#{description_blocks(entry.description)}",
         else: ""
 
-    lead = "\\textbf{#{role}}#{dates}\\par"
-    "#{lead}#{faculty}#{description}\n"
+    lead =
+      "{\\hyphenpenalty=10000\\exhyphenpenalty=10000 \\justifying " <>
+        "\\textbf{#{role}}#{dates}\\par}"
+
+    bookmark = "\\pdfbookmark[2]{#{bookmark(entry.role)}}{#{bookmark_key}}\n"
+    "{\\samepage\n#{bookmark}#{lead}#{workplace}#{faculty}#{description}}\n"
   end
+
+  # A plain full-width line below the role (faculty/school or a below-title
+  # workplace), set in the same font, size and colour as the degree text.
+  defp sub_line(value) when is_binary(value) and value != "",
+    do: "\n\\nopagebreak\n#{esc(value)}\\par"
+
+  defp sub_line(_value), do: ""
 
   # The description Markdown as LaTeX blocks: paragraphs keep their line
   # breaks (`\\`), lists become itemize/enumerate. The extracted plain text
@@ -555,6 +610,28 @@ defmodule VutuvWeb.CV.Latex do
   end
 
   defp esc(text), do: escape(text)
+
+  # The PDF outline string stays human-readable: TeX syntax is escaped, while
+  # accented letters and typographic punctuation stay as UTF-8 (hyperref writes
+  # them into the PDF as UTF-16).
+  @bookmark_escapes %{
+    "\\" => "\\textbackslash{}",
+    "{" => "\\{",
+    "}" => "\\}",
+    "$" => "\\$",
+    "&" => "\\&",
+    "#" => "\\#",
+    "^" => "\\textasciicircum{}",
+    "_" => "\\_",
+    "%" => "\\%",
+    "~" => "\\textasciitilde{}"
+  }
+
+  defp bookmark(text) do
+    text
+    |> String.graphemes()
+    |> Enum.map_join(&Map.get(@bookmark_escapes, &1, &1))
+  end
 
   # Inside \\url{} most characters are safe verbatim; the ones that are not
   # (braces end the group, a backslash starts a command, spaces vanish) are

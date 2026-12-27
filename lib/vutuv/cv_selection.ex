@@ -27,6 +27,7 @@ defmodule Vutuv.CvSelection do
   import Ecto.Changeset, only: [change: 2]
 
   alias Vutuv.Accounts.Email
+  alias Vutuv.Accounts.User
   alias Vutuv.Profiles.Address
   alias Vutuv.Profiles.CustomSectionEntry
   alias Vutuv.Profiles.Education
@@ -161,6 +162,8 @@ defmodule Vutuv.CvSelection do
            :ok <- persist_contact_selections(user, Keyword.get(opts, :contact_selections)),
            :ok <- persist_period_mode(user, Keyword.get(opts, :period_mode)),
            :ok <-
+             persist_workplace_below_title(user, Keyword.get(opts, :workplace_below_title)),
+           :ok <-
              persist_section_order(
                user,
                cv,
@@ -262,6 +265,17 @@ defmodule Vutuv.CvSelection do
       value -> update_user(user, %{cv_period_mode: value})
     end
   end
+
+  # The work-entry layout choice. Only an explicit boolean is written, so a
+  # stale builder page cannot flip it back by omission.
+  defp persist_workplace_below_title(user, value) when is_boolean(value) do
+    case Repo.get!(User, user.id) do
+      %{cv_workplace_below_title?: ^value} -> :ok
+      fresh -> update_user(fresh, %{cv_workplace_below_title?: value})
+    end
+  end
+
+  defp persist_workplace_below_title(_user, _value), do: :ok
 
   defp persist_entry_periods(cv, periods) when is_map(periods) do
     if map_size(periods) == 0 do

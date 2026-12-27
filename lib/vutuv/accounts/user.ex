@@ -231,6 +231,11 @@ defmodule Vutuv.Accounts.User do
     # months default. Per-entry `cv_period_mode` values override it. Written
     # only through Vutuv.CvSelection's explicit builder save.
     field(:cv_period_mode, :string)
+    # Show a work entry's organization below its title instead of joining it
+    # with a comma. The education faculty/school line already uses the same
+    # per-entry below-the-title pattern. Written only through
+    # Vutuv.CvSelection's explicit builder save.
+    field(:cv_workplace_below_title?, :boolean, default: false)
     # Phase 5b: the member's persisted default CV PDF engine (`latex` or
     # `typst`), resolved through Vutuv.Prefs; nil inherits the installation
     # default. Never cast from the CV builder itself — the downloads carry an

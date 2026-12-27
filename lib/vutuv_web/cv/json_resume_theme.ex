@@ -218,24 +218,26 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
   # hand-built maps with no sections fall back to the JSON Resume doc's work
   # (plus volunteer, as before), education, and certificates shape.
   defp cv_sections(cv, doc) do
+    below? = Map.get(cv, :workplace_below_title?) == true
+
     case cv |> Map.get(:sections, []) |> List.wrap() do
       [] ->
-        section("Experience", work_block(doc)) <>
+        section("Experience", work_block(doc, below?)) <>
           section(gettext("Education"), flat_education_section(doc))
 
       sections ->
-        Enum.map_join(sections, &category_section/1)
+        Enum.map_join(sections, &category_section(&1, below?))
     end
   end
 
-  defp category_section(section) do
+  defp category_section(section, below?) do
     body =
       case Map.get(section, :listing_mode, "detailed") do
         mode when mode in ["bullets", "inline", "comma"] ->
           concise_section(mode, section.entries)
 
         _ ->
-          Enum.map_join(section.entries, &category_entry(section[:source], &1))
+          Enum.map_join(section.entries, &category_entry(section[:source], &1, below?))
       end
 
     section(section.heading, body)
@@ -243,7 +245,9 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
 
   defp concise_section("bullets", entries) do
     ~s(<ul class="tags">) <>
-      Enum.map_join(entries, "", fn entry -> "<li>#{esc(listing_label(entry))}</li>" end) <>
+      Enum.map_join(entries, "", fn entry ->
+        "<li>#{esc(listing_label(entry, "bullets"))}</li>"
+      end) <>
       "</ul>"
   end
 
@@ -251,33 +255,89 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
     separator = if mode == "comma", do: ", ", else: " · "
 
     ~s(<p class="entry-summary">) <>
-      Enum.map_join(entries, separator, &esc(listing_label(&1))) <> "</p>"
+      Enum.map_join(entries, separator, &esc(listing_label(&1, mode))) <> "</p>"
   end
 
-  defp listing_label(entry) do
-    [entry.title, entry.organization]
-    |> Enum.filter(& &1)
-    |> Enum.join(", ")
+  # The concise label: title + organization, plus the description so a
+  # non-detailed section still carries the substance — comma mode follows it
+  # with a comma, inline/bullets set it off in parentheses.
+  defp listing_label(entry, mode) do
+    base =
+      [entry.title, entry.organization]
+      |> Enum.filter(& &1)
+      |> Enum.join(", ")
+
+    case plain_description(entry) do
+      nil ->
+        base
+
+      "" ->
+        base
+
+      description ->
+        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+    end
   end
 
-  defp category_entry(:educations, entry), do: education_entry_block(entry)
+  defp plain_description(entry) do
+    case Map.get(entry, :description) do
+      nil -> nil
+      description -> MarkdownBlocks.plain(description)
+    end
+  end
 
-  defp category_entry(_source, entry) do
+  defp category_entry(:educations, entry, _below?), do: education_entry_block(entry)
+
+  defp category_entry(_source, entry, _below?) do
+    # The built work entry already carries the chosen layout: `role` is the
+    # title alone with `workplace_below_title?` on the entry when the
+    # organization belongs on its own line below, or `Title, Organization`
+    # when comma-joined.
+    below? = Map.get(entry, :workplace_below_title?) == true
+
+    position =
+      case Map.get(entry, :role) do
+        role when is_binary(role) ->
+          role
+
+        _ ->
+          if below?,
+            do: entry.title,
+            else:
+              [entry.title, Map.get(entry, :organization)] |> Enum.filter(& &1) |> Enum.join(", ")
+      end
+
+    name = if below?, do: Map.get(entry, :organization), else: nil
+
     entry_block(
       %{
-        "position" => entry.title,
-        "name" => Map.get(entry, :organization),
+        "position" => position,
+        "name" => name,
         "period" => entry.period
       },
       entry.description
     )
   end
 
-  defp work_block(doc) do
+  defp work_block(doc, below?) do
     doc
     |> Map.get("work", [])
     |> Kernel.++(Map.get(doc, "volunteer", []))
-    |> Enum.map_join(&entry_block(&1, &1["summary"]))
+    |> Enum.map_join(fn entry ->
+      entry =
+        if below? do
+          Map.put(entry, "name", entry["name"] || entry["organization"])
+        else
+          position =
+            [entry["position"], entry["name"] || entry["organization"]]
+            |> Enum.filter(& &1)
+            |> Enum.join(", ")
+
+          entry |> Map.put("position", position) |> Map.delete("name")
+        end
+
+      entry_block(entry, entry["summary"])
+    end)
   end
 
   defp flat_education_section(doc) do
@@ -491,11 +551,12 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
       grid-template-columns: minmax(0, 1fr) max-content; gap: 2px 12px;
       align-items: baseline; }
     .jr-professional .entry-title { grid-column: 1; font-weight: 700; }
-    .jr-professional .entry-org { margin-top: 2px; color: #333; font-style: italic; }
+    .jr-professional .entry-org { margin-top: 2px; color: #1a1a1a;
+      font-size: 16px; font-style: normal; font-weight: normal; }
     .jr-professional .entry-dates { grid-column: 2; grid-row: 1;
       justify-self: end; font-size: 13.5px; color: #555; white-space: nowrap; }
-    .jr-professional .entry-faculty { margin-top: 2px; color: #555;
-      font-size: 13.5px; font-style: normal; font-weight: normal; }
+    .jr-professional .entry-faculty { margin-top: 2px; color: #1a1a1a;
+      font-size: 16px; font-style: normal; font-weight: normal; }
     .jr-professional .entry-summary { margin: 2px 0 0; color: #222; }
     .jr-professional ul { margin: 0; padding-left: 18px; }
     .jr-professional .tags li, .jr-professional .profiles li { margin-bottom: 2px; }

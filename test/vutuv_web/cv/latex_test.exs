@@ -89,18 +89,34 @@ defmodule VutuvWeb.CV.LatexTest do
                ~S(\titleformat{\section}{\Large\bfseries}{}{0pt}{}[\vspace{1pt}\titlerule])
 
       assert tex =~ ~S(\titlespacing*{\section}{0pt}{10pt}{6pt})
-      assert tex =~ "\\section{Experience}\n\\nopagebreak\n\\textbf{Engineer}"
+      assert tex =~ "\\section{Experience}"
+    end
 
-      # hyperref owns the PDF outline; no manual counters or bookmarks.
+    test "registers each entry as a level-2 PDF outline bookmark under its section" do
+      tex = Latex.render(cv())
+
+      # hyperref owns the section (level-1) outline entry; every entry adds a
+      # level-2 \pdfbookmark with a unique per-section destination key, so the
+      # PDF outline nests section → entry instead of being one flat page.
+      assert tex =~ ~S(\pdfbookmark[2]{Engineer}{cvsec.1.entry.1})
       refute tex =~ "\\cvsection"
       refute tex =~ "\\cventry"
       refute tex =~ "\\newcounter"
-      refute tex =~ "\\pdfbookmark"
+    end
+
+    test "wraps each entry in samepage so it never splits across a page" do
+      tex = Latex.render(cv())
+
+      # The \nopagebreaks alone cannot guard the itemize topsep glue; {\samepage}
+      # raises the list/item penalties to boot.
+      assert tex =~ "{\\samepage\n\\pdfbookmark[2]{Engineer}"
+    end
+
+    test "sets the entry title line justified and hyphenation-free" do
+      tex = Latex.render(cv())
 
       assert tex =~
-               "\\textbf{Engineer}\\nobreak\\hfill\\mbox{\\small 2020 \\textendash{} 2021}\\par"
-
-      assert tex =~ "\\section{Experience}"
+               ~S({\hyphenpenalty=10000\exhyphenpenalty=10000 \justifying \textbf{Engineer}\nobreak\hfill\mbox{\small 2020 \textendash{} 2021}\par})
     end
 
     test "section headings keep escaped text and are never uppercased" do
@@ -113,7 +129,7 @@ defmodule VutuvWeb.CV.LatexTest do
       assert tex =~ ~S(\titleformat{\section}{\Large\bfseries})
     end
 
-    test "is ragged-right globally and justifies only the masthead header block" do
+    test "is ragged-right globally, justifying the masthead and entry title lines" do
       tex = Latex.render(cv())
 
       assert tex =~ ~S(\usepackage{ragged2e})
@@ -124,11 +140,20 @@ defmodule VutuvWeb.CV.LatexTest do
 
       assert tex =~ ~S(\begin{cvheader})
       assert tex =~ ~S(\end{cvheader})
-      # Contact/header lines carry the penalties; URLs and entry descriptions
-      # stay ragged-right and never enter the justifying environment.
+      # The sections that avoid hyphen-breaking are the justified ones: the
+      # masthead carries the 1000 penalties, the entry title line the 10000
+      # ones. URLs and entry descriptions stay ragged-right.
       assert tex =~ ~S(\hyphenpenalty=1000)
       assert tex =~ ~S(\exhyphenpenalty=1000)
+      assert tex =~ ~S(\hyphenpenalty=10000\exhyphenpenalty=10000 \justifying \textbf{Engineer})
       refute tex =~ "\\justifying\n\\url"
+    end
+
+    test "centres the contact and address masthead lines" do
+      tex = Latex.render(cv(%{email: "erika@example.com", address_lines: ["Berlin"]}))
+
+      assert tex =~ "{\\centering\\small \\href{mailto:erika@example.com}"
+      assert tex =~ ~S({\centering\small Berlin\par})
     end
 
     test "renders clickable mailto and tel contact links" do
@@ -158,13 +183,14 @@ defmodule VutuvWeb.CV.LatexTest do
 
       tex = Latex.render(cv(%{sections: sections}))
 
-      assert tex =~
-               "\\textbf{Engineer}\\par\n\\nopagebreak\n\\begin{itemize}"
-
+      # The whole entry (title + list) is one {\samepage} block, so the title
+      # can never be left behind on the previous page.
+      assert tex =~ "{\\samepage"
+      assert tex =~ "\\begin{itemize}"
       assert tex =~ "\\item Built things"
     end
 
-    test "renders a faculty as a muted line kept with the entry lead" do
+    test "renders a faculty as a plain line in the degree text style" do
       sections = [
         %{
           heading: "Education",
@@ -181,16 +207,56 @@ defmodule VutuvWeb.CV.LatexTest do
 
       tex = Latex.render(cv(%{sections: sections}))
 
-      assert tex =~
-               "\\textbf{BSc, Informatik}" <>
-                 "\\nobreak\\hfill\\mbox{\\small 2014 \\textendash{} 2018}\\par\n\\nopagebreak\n" <>
-                 "{\\small\\color{cvmuted} Faculty 0}\\par"
+      # Same font, size and colour as the degree text — no \small, no muted
+      # colour — on its own line under the title.
+      assert tex =~ "\\nopagebreak\nFaculty 0\\par"
+      refute tex =~ "cvmuted"
+    end
+
+    test "puts the organization below the title when workplace-below-title is set" do
+      sections = [
+        %{
+          heading: "Experience",
+          entries: [
+            %{
+              role: "Engineer",
+              organization: "Acme",
+              workplace_below_title?: true,
+              period: nil,
+              description: nil
+            }
+          ]
+        }
+      ]
+
+      tex = Latex.render(cv(%{sections: sections}))
+
+      assert tex =~ "\\textbf{Engineer}"
+      assert tex =~ "\\nopagebreak\nAcme\\par"
+    end
+
+    test "concise modes keep the plain item description" do
+      entry = %{
+        title: "Chess",
+        organization: "Club",
+        description: "Meets **weekly**"
+      }
+
+      for {mode, label} <- [
+            {"comma", "Chess, Club, Meets weekly"},
+            {"inline", "Chess, Club (Meets weekly)"},
+            {"bullets", "Chess, Club (Meets weekly)"}
+          ] do
+        sections = [%{heading: "Interests", listing_mode: mode, entries: [entry]}]
+        tex = Latex.render(cv(%{sections: sections}))
+        assert tex =~ label, mode
+      end
     end
 
     test "shows the city line from the CV data" do
       tex = Latex.render(cv(%{address_lines: ["Berlin"]}))
 
-      assert tex =~ ~S({\small Berlin})
+      assert tex =~ ~S({\centering\small Berlin\par})
       refute tex =~ "Muster"
     end
 

@@ -58,6 +58,12 @@ defmodule VutuvWeb.CVController do
         else: session
 
     session =
+      case parse_workplace_below_title(params) do
+        nil -> session
+        value -> Map.put(session, "workplace_below_title", if(value, do: "1", else: "0"))
+      end
+
+    session =
       if ignore_auto_hide?(params),
         do: Map.put(session, "ignore_auto_hide", "1"),
         else: session
@@ -81,6 +87,7 @@ defmodule VutuvWeb.CVController do
         viewer: viewer,
         photo: format == "html",
         period: parse_period(params),
+        workplace_below_title: parse_workplace_below_title(params),
         locale: conn.assigns[:locale]
       )
 
@@ -211,6 +218,18 @@ defmodule VutuvWeb.CVController do
   # ultimately months); the machine formats' ISO dates are unaffected either way.
   defp parse_period(%{"period" => "seasons"}), do: :seasons
   defp parse_period(_params), do: nil
+
+  # The optional `?workplace_below_title=1|0` layout override from the builder;
+  # nil keeps the member's persisted setting.
+  defp parse_workplace_below_title(%{"workplace_below_title" => value})
+       when value in ["1", "true", true],
+       do: true
+
+  defp parse_workplace_below_title(%{"workplace_below_title" => value})
+       when value in ["0", "false", false],
+       do: false
+
+  defp parse_workplace_below_title(_params), do: nil
 
   # A member template selected for the export (`?template=<id>`), resolved to
   # the body of the matching format among the member's own or an

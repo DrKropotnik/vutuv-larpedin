@@ -2,16 +2,21 @@ defmodule VutuvWeb.CV.Typst do
   @moduledoc """
   The CV as Typst source — the second first-class server-side PDF engine
   (phase 5b, next to Tectonic/LaTeX). The renderer mirrors the LaTeX layout:
-  a centred masthead, real Typst headings (which the compiler turns into tagged
-  PDF outline entries), a thin rule under each heading, right-aligned dates,
-  Markdown description blocks rendered as paragraphs and lists, and the same
-  muted faculty line.
+  a centred masthead, real Typst headings, a thin rule under each section
+  heading, right-aligned dates, Markdown description blocks rendered as
+  paragraphs and lists, and a faculty/workplace line set in the same font,
+  size and colour as the degree text. The typeface is *New Computer Modern*
+  (the OpenType derivative of Computer Modern the Typst docs recommend for the
+  LaTeX look), at the LaTeX 11pt measure.
 
   Typst's default tagged PDF output is one reason the engine is offered as a
-  peer of LaTeX: headings become the document outline natively without a
-  manual counter or `pdfbookmark` call. Paragraph text is ragged-right
-  everywhere except the masthead/contact block, which is justified and
-  hyphenated; URLs and entry descriptions never use local justification.
+  peer of LaTeX: each section heading is a level-1 heading and each entry title
+  a level-2 heading (restyled to read as the bold role line), so both become
+  PDF outline entries — section → entry — natively, without a manual counter or
+  `pdfbookmark` call. Each entry is wrapped in `#block(breakable: false)` so it
+  never splits across a page. Paragraph text is ragged-right everywhere except
+  the masthead/contact block, which is centred, justified and hyphenated; URLs
+  and entry descriptions never use local justification.
 
   Every user value is escaped for Typst markup (`\\\#{...}`, `\\*`, ...), while
   links pass their target as a Typst string literal so characters such as
@@ -32,14 +37,23 @@ defmodule VutuvWeb.CV.Typst do
     """
     // #{comment_safe(title(cv))}
     #set page(paper: "a4", margin: 22mm)
-    #set text(font: "Libertinus Serif", size: 11pt, lang: #{typst_string(locale())})
-    #set par(justify: false, leading: 0.65em, spacing: 0.65em)
+    #set text(font: "New Computer Modern", size: 11pt, lang: #{typst_string(locale())})
+    #show raw: set text(font: "New Computer Modern Mono")
+    #set par(justify: false, leading: 0.55em, spacing: 0.55em)
     #set heading(numbering: none)
-    #show heading.where(level: 1): it => block(above: 10pt, below: 6pt, width: 100%)[
+    #show heading.where(level: 1): it => block(above: 10pt, below: 4pt, width: 100%)[
       #set text(size: 14.4pt, weight: "bold")
       #it.body
       #v(1pt)
       #line(length: 100%, stroke: 0.4pt)
+    ]
+
+    // Every entry title is a level-2 heading restyled to look exactly like the
+    // bold role line; Typst's tagged-PDF outline turns these into the
+    // per-entry sub-bookmarks under each section (the LaTeX `\\pdfbookmark[2]`).
+    #show heading.where(level: 2): it => block(above: 0pt, below: 0pt)[
+      #set text(weight: "bold")
+      #it.body
     ]
 
     #{masthead(cv)}
@@ -101,7 +115,7 @@ defmodule VutuvWeb.CV.Typst do
 
     if parts == [],
       do: nil,
-      else: "#text(size: 10pt)[#{Enum.join(parts, @dot)}]"
+      else: "#align(center)[#text(size: 10pt)[#{Enum.join(parts, @dot)}]]"
   end
 
   defp contact_values(cv, list_key, value_key) do
@@ -118,8 +132,11 @@ defmodule VutuvWeb.CV.Typst do
 
   defp address(cv) do
     case address_entries(cv) do
-      [] -> nil
-      entries -> "#text(size: 10pt)[#{esc(Enum.map_join(entries, @dot, &Enum.join(&1, ", ")))}]"
+      [] ->
+        nil
+
+      entries ->
+        "#align(center)[#text(size: 10pt)[#{esc(Enum.map_join(entries, @dot, &Enum.join(&1, ", ")))}]]"
     end
   end
 
@@ -142,7 +159,8 @@ defmodule VutuvWeb.CV.Typst do
 
   defp birthdate(cv) do
     if cv.birthdate,
-      do: "#text(size: 10pt)[#{esc(gettext("Date of birth"))}: #{esc(cv.birthdate)}]",
+      do:
+        "#align(center)[#text(size: 10pt)[#{esc(gettext("Date of birth"))}: #{esc(cv.birthdate)}]]",
       else: nil
   end
 
@@ -157,22 +175,48 @@ defmodule VutuvWeb.CV.Typst do
   end
 
   defp concise_section("bullets", %{entries: entries}) do
-    "#list(#{Enum.map_join(entries, ", ", fn entry -> "[#{esc(listing_label(entry))}]" end)})"
+    "#list(#{Enum.map_join(entries, ", ", fn entry -> "[#{esc(listing_label(entry, "bullets"))}]" end)})"
   end
 
   defp concise_section(mode, %{entries: entries}) do
     separator = if mode == "comma", do: ", ", else: @dot
-    Enum.map_join(entries, separator, &esc(listing_label(&1)))
+    Enum.map_join(entries, separator, &esc(listing_label(&1, mode)))
   end
 
-  defp listing_label(entry) do
-    [entry.title, entry.organization]
-    |> Enum.filter(& &1)
-    |> Enum.join(", ")
+  # The concise label: title + organization, plus the description so a
+  # non-detailed section still carries the substance — comma mode follows it
+  # with a comma, inline/bullets set it off in parentheses.
+  defp listing_label(entry, mode) do
+    base =
+      [entry.title, entry.organization]
+      |> Enum.filter(& &1)
+      |> Enum.join(", ")
+
+    case plain_description(entry) do
+      nil ->
+        base
+
+      "" ->
+        base
+
+      description ->
+        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+    end
   end
 
+  defp plain_description(entry) do
+    case Map.get(entry, :description) do
+      nil -> nil
+      description -> MarkdownBlocks.plain(description)
+    end
+  end
+
+  # The entry title is a level-2 heading (restyled by the show rule above to
+  # read as the bold role line) so Typst's PDF outline lists it as a
+  # sub-bookmark under the section. The whole entry is wrapped in
+  # `#block(breakable: false)` so it never splits across a page break.
   defp entry(entry) do
-    role = "#text(weight: \"bold\")[#{esc(entry.role)}]"
+    role = "#heading(level: 2)[#{esc(entry.role)}]"
 
     dates =
       if entry.period do
@@ -189,21 +233,29 @@ defmodule VutuvWeb.CV.Typst do
         role
       end
 
-    faculty =
-      case Map.get(entry, :faculty) do
-        value when is_binary(value) and value != "" ->
-          "\n#text(size: 10pt, fill: rgb(\"#64748b\"), style: \"normal\")[#{esc(value)}]"
-
-        _ ->
-          ""
-      end
+    sub = sub_line(entry)
 
     description =
       if entry.description,
         do: "\n\n#{description_blocks(entry.description)}",
         else: ""
 
-    "#{lead}#{faculty}#{description}"
+    "#block(breakable: false)[#{lead}#{sub}#{description}]"
+  end
+
+  # The plain full-width line below the role: the member's below-title
+  # workplace when that layout is chosen, else the education faculty/school —
+  # set in the same font, size and colour as the degree text.
+  defp sub_line(entry) do
+    value =
+      if Map.get(entry, :workplace_below_title?),
+        do: Map.get(entry, :organization),
+        else: Map.get(entry, :faculty)
+
+    case value do
+      value when is_binary(value) and value != "" -> "\n#{esc(value)}"
+      _ -> ""
+    end
   end
 
   defp description_blocks(markdown) do

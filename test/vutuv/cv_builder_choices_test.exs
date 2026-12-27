@@ -126,6 +126,76 @@ defmodule Vutuv.CvBuilderChoicesTest do
     end
   end
 
+  describe "workplace below title" do
+    test "defaults to the comma-joined role line and can be staged per build" do
+      user = insert(:user)
+      work(user, "Developer", "employment", 1, 2020, nil, nil)
+
+      default = CV.build(user)
+      [entry] = hd(default.sections).entries
+      assert default.workplace_below_title? == false
+      assert entry.role == "Developer, Developer Org"
+      refute entry.workplace_below_title?
+
+      below = CV.build(user, workplace_below_title: true)
+      [entry] = hd(below.sections).entries
+      assert below.workplace_below_title? == true
+      assert entry.role == "Developer"
+      assert entry.organization == "Developer Org"
+      assert entry.workplace_below_title?
+    end
+
+    test "reads the persisted setting and an explicit opt overrides it" do
+      user = insert(:user)
+      work(user, "Developer", "employment", 1, 2020, nil, nil)
+      user = set_user!(user, %{cv_workplace_below_title?: true})
+
+      [entry] = hd(CV.build(user).sections).entries
+      assert entry.role == "Developer"
+      assert entry.workplace_below_title?
+
+      [entry] = hd(CV.build(user, workplace_below_title: false).sections).entries
+      assert entry.role == "Developer, Developer Org"
+      refute entry.workplace_below_title?
+    end
+
+    test "an entry without an organization keeps the title-only line" do
+      user = insert(:user)
+
+      insert(:work_experience,
+        user: user,
+        title: "Independent Consultant",
+        organization: nil,
+        kind: "employment",
+        start_year: 2020
+      )
+
+      [entry] = hd(CV.build(user, workplace_below_title: true).sections).entries
+      assert entry.role == "Independent Consultant"
+      refute entry.workplace_below_title?
+    end
+  end
+
+  describe "education entries" do
+    test "multiple degrees in one field stay a single line above the faculty line" do
+      user = insert(:user)
+
+      insert(:education,
+        user: user,
+        degree: "B.Sc., M.Sc.",
+        field_of_study: "Computer Science",
+        school: "Universität Bremen",
+        faculty: "Faculty of Mathematics"
+      )
+
+      cv = CV.build(user)
+      [section] = cv.sections
+      assert [entry] = section.entries
+      assert entry.role == "B.Sc., M.Sc., Computer Science"
+      assert entry.faculty == "Faculty of Mathematics, Universität Bremen"
+    end
+  end
+
   describe "season dates" do
     test "period: :seasons writes meteorological seasons instead of month ranges" do
       user = insert(:user)
@@ -349,6 +419,25 @@ defmodule Vutuv.CvBuilderChoicesTest do
                CvSelection.persist(user, cv, MapSet.new(), period_mode: :seasons)
 
       assert Repo.get!(User, user.id).cv_period_mode == "seasons"
+    end
+
+    test "saves the workplace-below-title choice only when explicitly given" do
+      user = insert(:user)
+      work(user, "Developer", "employment", 1, 2020, nil, nil)
+      cv = CV.build(user)
+
+      assert {:ok, _user} =
+               CvSelection.persist(user, cv, MapSet.new(), workplace_below_title: true)
+
+      assert Repo.get!(User, user.id).cv_workplace_below_title? == true
+
+      assert {:ok, _user} = CvSelection.persist(user, cv, MapSet.new())
+      assert Repo.get!(User, user.id).cv_workplace_below_title? == true
+
+      assert {:ok, _user} =
+               CvSelection.persist(user, cv, MapSet.new(), workplace_below_title: false)
+
+      assert Repo.get!(User, user.id).cv_workplace_below_title? == false
     end
   end
 end

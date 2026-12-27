@@ -677,14 +677,69 @@ defmodule VutuvWeb.CVControllerTest do
       assert body =~
                ~S(\textbf{BSc, Informatik}\nobreak\hfill\mbox{\small 2014 \textendash{} 2018}\par)
 
-      assert body =~
-               "\\nopagebreak\n{\\small\\color{cvmuted} Faculty 0, Universit\\\"{a}t Bremen}\\par"
+      assert body =~ "\\nopagebreak\nFaculty 0, Universit\\\"{a}t Bremen\\par"
 
       # The description's Markdown list becomes a real itemize; inline
       # markers are stripped, the link's URL survives as text (issue #920).
       assert body =~ "\\begin{itemize}"
       assert body =~ "\\item Led the platform (https://acme.example/docs) team"
       refute body =~ "**Led**"
+    end
+
+    test "a saved workplace-below-title setting reflows every format and the query overrides it",
+         %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+
+      user =
+        user
+        |> Changeset.change(%{cv_workplace_below_title?: true})
+        |> Repo.update!()
+
+      html = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
+      assert html =~ ~s(<span class="role"><strong>Senior Developer</strong></span>)
+      assert html =~ ~s(<div class="entry-faculty">ACME GmbH</div>)
+      refute html =~ "Senior Developer, ACME GmbH"
+
+      tex = conn |> recycle() |> get(~p"/#{user}/cv/download/tex") |> response(200)
+      assert tex =~ ~S(\textbf{Senior Developer}\nobreak)
+      assert tex =~ "\\nopagebreak\nACME GmbH\\par"
+      refute tex =~ "Senior Developer, ACME GmbH"
+
+      typst = conn |> recycle() |> get(~p"/#{user}/cv/download/typst") |> response(200)
+      assert typst =~ "#heading(level: 2)[Senior Developer]"
+      assert typst =~ "\nACME GmbH\n"
+      refute typst =~ "Senior Developer, ACME GmbH"
+
+      for format <- ~w(docx odt) do
+        body =
+          conn
+          |> recycle()
+          |> get(~p"/#{user}/cv/download/#{format}")
+          |> response(200)
+
+        xml = document_text(format, body)
+        assert xml =~ "Senior Developer", format
+        assert xml =~ "ACME GmbH", format
+        refute xml =~ "Senior Developer, ACME GmbH", format
+      end
+
+      theme =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/jsonresume")
+        |> html_response(200)
+
+      assert theme =~ ~s(<span class="entry-title">Senior Developer</span>)
+      assert theme =~ ~s(<div class="entry-org">ACME GmbH</div>)
+
+      comma =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/html?workplace_below_title=0")
+        |> html_response(200)
+
+      assert comma =~ "Senior Developer, ACME GmbH"
+      refute comma =~ ~s(<div class="entry-faculty">ACME GmbH</div>)
     end
 
     test "Word and OpenDocument make the contact details clickable", %{conn: conn} do
