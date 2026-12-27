@@ -152,7 +152,7 @@ defmodule VutuvWeb.LandingPageTest do
       assert html =~ "Jedes Mitglied entscheidet selbst"
       assert html =~ "in beide Richtungen"
       assert html =~ "Ist vutuv Open Source?"
-      assert html =~ "MIT-Lizenz"
+      assert html =~ "GNU Affero General Public License v3.0 or later"
       assert html =~ "Gibt es eine API?"
       assert html =~ "REST-API"
       assert html =~ ".md oder .json"

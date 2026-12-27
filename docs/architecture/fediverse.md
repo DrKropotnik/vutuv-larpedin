@@ -2805,7 +2805,7 @@ split the way it is.
 The configured default claims only what is true of the software wherever it
 runs, so an operator who never edits it still says nothing false:
 
-- **open source** — MIT, verified against `LICENSE` and the repository metadata,
+- **open source** — AGPL-3.0-or-later, verified against `LICENSE` and the repository metadata,
   not merely "the code is public";
 - **no tracking, no third-party cookies** — verified against production: exactly
   one cookie is set (`_vutuv_key`, first-party, HttpOnly, SameSite=Lax) and no

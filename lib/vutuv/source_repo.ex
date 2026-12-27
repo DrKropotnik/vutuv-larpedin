@@ -5,7 +5,8 @@ defmodule Vutuv.SourceRepo do
   A per-installation value even though the default is the same everywhere
   (`:source_url`, `SOURCE_URL`): an installation running modified code should
   point at *its* source, because that is what the link claims to be. vutuv is
-  MIT, so this is honesty about what is running, not a licence obligation.
+  licensed under AGPL-3.0-or-later, so pointing at the source of what is running
+  is both honest and a licence obligation.
 
   It has one home because it had thirteen: the footer, both API discovery
   documents, the media kit, the two error pages, the developer docs and a flash

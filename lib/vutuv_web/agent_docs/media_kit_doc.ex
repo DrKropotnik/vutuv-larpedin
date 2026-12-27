@@ -57,8 +57,9 @@ defmodule VutuvWeb.AgentDocs.MediaKitDoc do
           "ActivityPub, so a new vutuv profile reaches the whole Fediverse on its first " <>
           "day: more than #{@fediverse_accounts} accounts on over #{@fediverse_servers} " <>
           "servers, Mastodon among them, can follow it without joining vutuv " <>
-          "(#{@fediverse_asof}). The software is MIT-licensed and anyone can run their " <>
-          "own installation, on the internet or inside a company network.",
+          "(#{@fediverse_asof}). The software is licensed under the GNU Affero General " <>
+          "Public License v3.0 or later, and anyone can run their own installation, on " <>
+          "the internet or inside a company network.",
       long:
         "Think LinkedIn, but without the premium accounts and without the gated " <>
           "community. vutuv is a professional network for your working life. Members keep " <>
@@ -77,8 +78,9 @@ defmodule VutuvWeb.AgentDocs.MediaKitDoc do
           "#{@fediverse_accounts} accounts on over #{@fediverse_servers} servers can " <>
           "follow it without joining vutuv, about #{@fediverse_active} of them active in " <>
           "the past month (#{@fediverse_asof}). The software is written in Elixir " <>
-          "on the Phoenix framework, is MIT-licensed " <>
-          "and self-hostable, and runs on modest hardware: a company or an association can " <>
+          "on the Phoenix framework, is licensed under the GNU Affero General Public " <>
+          "License v3.0 or later and self-hostable, and runs on modest hardware: a company " <>
+          "or an association can " <>
           "put an installation inside its own network without any part of it phoning home. " <>
           this_installation()
     }
@@ -95,7 +97,7 @@ defmodule VutuvWeb.AgentDocs.MediaKitDoc do
   @doc "The key facts, as `{label, value}` pairs in the order they are shown."
   def facts do
     [
-      {"License", "MIT"},
+      {"License", "AGPL-3.0-or-later"},
       {"Protocol", "ActivityPub (Mastodon-compatible)"},
       {"Stack", "Elixir, Phoenix, PostgreSQL"},
       {"Self-hostable", "Yes, on the internet or on an intranet"},
