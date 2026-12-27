@@ -28,9 +28,9 @@ defmodule Vutuv.Outbound.Encrypt do
   alias Vutuv.Outbound.Wkd
   alias Vutuv.Settings
 
-  # Headers that described the inner body; the encrypted wrapper brings its
-  # own MIME-Version and Content-Type.
-  @dropped_headers ~w(content-type content-transfer-encoding mime-version)
+  # MIME headers describe the encrypted entity itself; they move inside the
+  # ciphertext (RFC 3156 §4 encrypts "body and headers") and the wrapper brings
+  # its own MIME-Version and multipart/encrypted Content-Type.
 
   @doc """
   `{:encrypted, mime}` when the flag is on, every recipient has a supported
@@ -53,8 +53,9 @@ defmodule Vutuv.Outbound.Encrypt do
     wkd = opts[:wkd] || (&Wkd.key_for/1)
 
     with {:ok, rsa_keys} <- recipient_keys(email, wkd),
-         {:ok, armored} <- Crypto.encrypt_body(body_of(rendered_mime), rsa_keys) do
-      {:encrypted, wrap_multipart_encrypted(headers_of(rendered_mime), armored)}
+         {:ok, armored} <-
+           Crypto.encrypt_body(inner_entity(rendered_mime), rsa_keys) do
+      {:encrypted, wrap_multipart_encrypted(outer_headers(rendered_mime), armored)}
     else
       {:error, :no_wkd_key} ->
         # The common case — a recipient who simply publishes no key — is not
@@ -106,9 +107,37 @@ defmodule Vutuv.Outbound.Encrypt do
 
   # ── the MIME surgery ──
 
-  defp body_of(rendered), do: rendered |> split_mime() |> elem(1)
+  # RFC 3156 §4: before encryption the data is written in MIME canonical
+  # format — the MIME entity's own content headers plus its body — while the
+  # RFC 5322 addressing headers stay on the multipart/encrypted wrapper.
+  defp inner_entity(rendered) do
+    {header_block, body} = split_mime(rendered)
+    entries = header_entries(header_block)
 
-  defp headers_of(rendered), do: rendered |> split_mime() |> elem(0)
+    content_headers =
+      for {name, text} <- entries, content_header?(name), do: text
+
+    content_headers =
+      if Enum.any?(entries, fn {name, _} -> name == "content-type" end) do
+        content_headers
+      else
+        [~s(Content-Type: text/plain; charset="utf-8") | content_headers]
+      end
+
+    Enum.join(content_headers, "\r\n") <> "\r\n\r\n" <> body
+  end
+
+  defp outer_headers(rendered) do
+    rendered
+    |> split_mime()
+    |> elem(0)
+    |> header_entries()
+    |> Enum.reject(fn {name, _} -> name == "mime-version" or content_header?(name) end)
+    |> Enum.map(&elem(&1, 1))
+    |> Enum.join("\r\n")
+  end
+
+  defp content_header?(name), do: String.starts_with?(name, "content-")
 
   # Swoosh renders RFC 5322 with CRLF; a lone LF is accepted for robustness.
   defp split_mime(rendered) do
@@ -124,71 +153,79 @@ defmodule Vutuv.Outbound.Encrypt do
     end
   end
 
+  # A folded header stays one logical entry: continuation lines belong to the
+  # header above them and travel with it (either into the wrapper or inside
+  # the encrypted entity).
+  defp header_entries(header_block) do
+    header_block
+    |> String.split(["\r\n", "\n"])
+    |> Enum.reduce([], fn line, acc ->
+      cond do
+        continuation?(line) and acc != [] ->
+          [last | rest] = acc
+          [last <> "\r\n" <> line | rest]
+
+        true ->
+          [line | acc]
+      end
+    end)
+    |> Enum.reverse()
+    |> Enum.map(fn entry ->
+      name = entry |> String.split(":", parts: 2) |> List.first() |> String.downcase()
+      {name, entry}
+    end)
+  end
+
+  defp continuation?(line) do
+    String.starts_with?(line, " ") or String.starts_with?(line, "\t")
+  end
+
   defp wrap_multipart_encrypted(header_block, armored) do
     boundary = encryption_boundary()
 
     headers =
       header_block
-      |> clean_headers()
       |> Kernel.<>("\r\nMIME-Version: 1.0\r\n" <> content_type(boundary))
 
     headers <> "\r\n\r\n" <> multipart_body(boundary, armored)
   end
 
+  # The Content-Type boundary parameter is the bare token; the delimiter lines
+  # in the body are that token prefixed with "--" (RFC 2046 §5.1.1).
   defp encryption_boundary do
-    "--_vutuv-encrypted-#{Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)}"
+    "_vutuv-encrypted-#{Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)}"
   end
 
   defp content_type(boundary) do
     ~s(Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="#{boundary}")
   end
 
-  # The RFC 3156 shape: the control part naming the protocol, then the
-  # armored message as an octet-stream part.
+  # The RFC 3156 shape: a human-readable preamble, the control part naming the
+  # protocol, then the armored message as a named octet-stream part. The
+  # preamble and the octet-stream's name/disposition help mail clients
+  # recognise the encrypted part instead of reporting "no valid message body".
   defp multipart_body(boundary, armored) do
+    delimiter = "--" <> boundary
+
     [
-      boundary,
+      "This is an OpenPGP/MIME encrypted message (RFC 2440 and 3156).\r\n",
+      delimiter,
       "\r\n",
       "Content-Type: application/pgp-encrypted\r\n",
       "\r\n",
       "Version: 1\r\n",
       "\r\n",
-      boundary,
+      delimiter,
       "\r\n",
-      "Content-Type: application/octet-stream\r\n",
+      ~s(Content-Type: application/octet-stream; name="encrypted.asc"\r\n),
+      ~s(Content-Disposition: inline; filename="encrypted.asc"\r\n),
       "Content-Transfer-Encoding: 7bit\r\n",
       "\r\n",
-      armored,
+      String.trim_trailing(armored, "\r\n"),
       "\r\n",
-      boundary,
+      delimiter,
       "--\r\n"
     ]
     |> Enum.join()
-  end
-
-  # Keeps every header the original carried — From, To, Subject, Date, the
-  # message id, the robot headers — and drops only the ones that described
-  # the body being encrypted. Folded continuation lines follow their header.
-  defp clean_headers(header_block) do
-    header_block
-    |> String.split(["\r\n", "\n"])
-    |> Enum.reduce({[], nil}, fn line, {kept, dropping?} ->
-      continuation? = String.starts_with?(line, " ") or String.starts_with?(line, "\t")
-
-      dropping? =
-        cond do
-          continuation? ->
-            dropping?
-
-          true ->
-            name = line |> String.split(":", parts: 2) |> List.first() |> String.downcase()
-            name in @dropped_headers
-        end
-
-      if dropping?, do: {kept, dropping?}, else: {[line | kept], dropping?}
-    end)
-    |> elem(0)
-    |> Enum.reverse()
-    |> Enum.join("\r\n")
   end
 end

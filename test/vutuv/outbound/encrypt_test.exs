@@ -130,7 +130,7 @@ defmodule Vutuv.Outbound.EncryptTest do
       assert headers =~ "MIME-Version: 1.0"
 
       assert headers =~
-               ~s(Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="--_vutuv-encrypted-)
+               ~s(Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="_vutuv-encrypted-)
     end
 
     test "the body is the control part plus the armored message" do
@@ -138,8 +138,16 @@ defmodule Vutuv.Outbound.EncryptTest do
 
       [_headers, body] = String.split(mime, "\r\n\r\n", parts: 2)
 
+      assert body =~ "This is an OpenPGP/MIME encrypted message (RFC 2440 and 3156).\r\n"
+      assert body =~ "\r\n--_vutuv-encrypted-"
+      assert body =~ "--_vutuv-encrypted-"
       assert body =~ "Content-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n"
-      assert body =~ "Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: 7bit"
+
+      assert body =~
+               ~s(Content-Type: application/octet-stream; name="encrypted.asc"\r\n) <>
+                 ~s(Content-Disposition: inline; filename="encrypted.asc"\r\n) <>
+                 "Content-Transfer-Encoding: 7bit"
+
       assert body =~ "-----BEGIN PGP MESSAGE-----"
       assert body =~ "-----END PGP MESSAGE-----"
 
@@ -147,10 +155,74 @@ defmodule Vutuv.Outbound.EncryptTest do
       refute body =~ @inner_body
     end
 
-    test "the ciphertext decrypts back to the original body" do
+    test "the boundary parameter matches the delimiter lines and parses as two MIME parts" do
+      assert {:encrypted, mime} = Encrypt.maybe_encrypt(email(), rendered(), wkd: keyed_wkd())
+
+      assert [
+               "Content-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=\"" <>
+                 boundary
+             ] =
+               mime
+               |> String.split("\r\n")
+               |> Enum.filter(&String.starts_with?(&1, "Content-Type: multipart/"))
+
+      [boundary, _] = String.split(boundary, "\"", parts: 2)
+      refute String.starts_with?(boundary, "--")
+
+      # A MIME parser must see the multipart/encrypted container and exactly
+      # its two parts: protocol control + application/octet-stream ciphertext.
+      assert {"multipart", "encrypted", _headers, _params,
+              [
+                {"application", "pgp-encrypted", _control_headers, _control_params,
+                 "Version: 1\r\n"},
+                {"application", "octet-stream", _ciphertext_headers, _ciphertext_params,
+                 ciphertext}
+              ]} = :mimemail.decode(mime)
+
+      assert ciphertext =~ "-----BEGIN PGP MESSAGE-----"
+      assert ciphertext =~ "-----END PGP MESSAGE-----"
+    end
+
+    test "the ciphertext decrypts back to the original MIME entity (content headers and body)" do
       encrypted = Encrypt.maybe_encrypt(email(), rendered(), wkd: keyed_wkd())
 
-      assert decrypted_inner_body(encrypted) == @inner_body
+      assert decrypted_inner_body(encrypted) ==
+               "Content-Type: text/plain; charset=utf-8\r\n" <>
+                 "Content-Transfer-Encoding: 7bit\r\n\r\n" <> @inner_body
+    end
+
+    test "a multipart/alternative entity travels intact inside the ciphertext" do
+      alternative =
+        "From: vutuv <no-reply@vutuv.de>\r\n" <>
+          "To: Recipient <wkd-test@example.org>\r\n" <>
+          "Subject: A subject\r\n" <>
+          "MIME-Version: 1.0\r\n" <>
+          "Content-Type: multipart/alternative;\r\n" <>
+          "\tboundary=\"abc\"\r\n" <>
+          "\r\n" <>
+          "--abc\r\n" <>
+          "Content-Type: text/plain; charset=utf-8\r\n" <>
+          "\r\n" <>
+          "plain text\r\n" <>
+          "--abc--\r\n"
+
+      assert {:encrypted, mime} = Encrypt.maybe_encrypt(email(), alternative, wkd: keyed_wkd())
+
+      [headers, _body] = String.split(mime, "\r\n\r\n", parts: 2)
+      refute headers =~ "multipart/alternative"
+      assert headers =~ ~s(Content-Type: multipart/encrypted;)
+
+      inner = decrypted_inner_body({:encrypted, mime})
+
+      assert inner ==
+               "Content-Type: multipart/alternative;\r\n" <>
+                 "\tboundary=\"abc\"\r\n" <>
+                 "\r\n" <>
+                 "--abc\r\n" <>
+                 "Content-Type: text/plain; charset=utf-8\r\n" <>
+                 "\r\n" <>
+                 "plain text\r\n" <>
+                 "--abc--\r\n"
     end
 
     test "ECDH/Curve25519Legacy recipient keys encrypt too" do

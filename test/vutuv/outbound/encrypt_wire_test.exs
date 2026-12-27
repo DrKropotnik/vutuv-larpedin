@@ -128,13 +128,19 @@ defmodule Vutuv.Outbound.EncryptWireTest do
     data
   end
 
-  # The body Swoosh rendered for the message, i.e. everything after the
-  # header/body blank line — what the encryption must have wrapped.
-  defp rendered_inner_body(email, config) do
-    [_headers, body] =
+  # The MIME content headers and body Swoosh rendered for the message — the
+  # entity that must travel inside the ciphertext.
+  defp rendered_inner_entity(email, config) do
+    [headers, body] =
       email |> Swoosh.Adapters.SMTP.Helpers.body(config) |> String.split("\r\n\r\n", parts: 2)
 
-    body
+    content_headers =
+      headers
+      |> String.split("\r\n")
+      |> Enum.filter(&(&1 =~ ~r/^content-/i or &1 =~ ~r/^[ \t]/))
+      |> Enum.join("\r\n")
+
+    content_headers <> "\r\n\r\n" <> body
   end
 
   test "the wire carries PGP/MIME ciphertext when every recipient publishes a key" do
@@ -155,16 +161,24 @@ defmodule Vutuv.Outbound.EncryptWireTest do
 
     # …the message is RFC 3156 multipart/encrypted…
     assert session.body =~
-             ~s(Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="--_vutuv-encrypted-)
+             ~s(Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="_vutuv-encrypted-)
 
+    assert session.body =~ "This is an OpenPGP/MIME encrypted message (RFC 2440 and 3156)."
+    assert session.body =~ "\r\n--_vutuv-encrypted-"
     assert session.body =~ "Content-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n"
+
+    assert session.body =~
+             ~s(Content-Type: application/octet-stream; name="encrypted.asc"\r\n) <>
+               ~s(Content-Disposition: inline; filename="encrypted.asc"\r\n)
+
     assert session.body =~ "-----BEGIN PGP MESSAGE-----"
 
     # …and the clear-text body is gone from the wire.
     refute session.body =~ @inner_body
 
-    # The ciphertext wraps exactly the body Swoosh rendered — decryptable.
-    assert decrypted_inner_body(session.body) == rendered_inner_body(email, config)
+    # The ciphertext wraps exactly the MIME entity Swoosh rendered — headers
+    # and body, as RFC 3156 §4 requires — and is decryptable.
+    assert decrypted_inner_body(session.body) == rendered_inner_entity(email, config)
   end
 
   test "the wire carries the rendered original when a recipient publishes no key" do
