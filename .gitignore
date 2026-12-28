@@ -83,6 +83,11 @@ log.csv
 # Production stores the pair under $APP_ROOT/shared/pdf_signing instead.
 /shared/pdf_signing/
 
+# Local persistent dev mailbox archive (Vutuv.Notifications.DevMailbox):
+# raw wire-level copies of every email a development instance sent. Never
+# commit these — they carry login PINs and member addresses.
+/shared/dev_mailbox/
+
 # Local planning docs (not for version control)
 #
 /docs/plans/

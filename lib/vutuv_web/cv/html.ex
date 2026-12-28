@@ -276,7 +276,7 @@ defmodule VutuvWeb.CV.Html do
 
     # The below-the-title line: the member's workplace choice (organization on
     # its own line under the title) or, for education, the faculty/school —
-    # both set in the same font, size and colour as the degree text.
+    # both bold like the role.
     sub =
       case sub_line(entry) do
         nil -> ""
@@ -297,7 +297,7 @@ defmodule VutuvWeb.CV.Html do
     """
   end
 
-  # The plain line below the role: the below-title workplace when that layout
+  # The bold sub-line below the role: the below-title workplace when that layout
   # is chosen, else the education faculty/school.
   defp sub_line(entry) do
     value =
@@ -903,7 +903,7 @@ defmodule VutuvWeb.CV.Html do
     .entry-head { display: flex; justify-content: space-between; gap: 16px; }
     .role { font-size: 14px; }
     .entry-faculty { color: inherit; font-size: 14px; margin-top: 2px; font-style: normal;
-                     font-weight: normal; }
+                     font-weight: 700; }
     .period { color: #64748b; font-size: 13px; white-space: nowrap; }
     .desc { margin: 4px 0 0; color: #334155; overflow-wrap: anywhere; }
     .desc p, .desc ul, .desc ol, .desc blockquote, .desc pre { margin: 6px 0 0; }
@@ -1085,7 +1085,7 @@ defmodule VutuvWeb.CV.Html do
     .entry { margin: 0 0 1em; break-inside: avoid; }
     .entry-head { display: flex; justify-content: space-between; gap: 1em; }
     .entry-faculty { color: inherit; font-size: 1em; margin-top: 2px; font-style: normal;
-                     font-weight: normal; }
+                     font-weight: 700; }
     .role { font-size: 14px; }
     .period { color: #54595d; font-size: 13px; white-space: nowrap; }
     .desc { margin: 0.35em 0 0; overflow-wrap: anywhere; }

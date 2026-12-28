@@ -384,9 +384,11 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
   # timespan (which stays in its own right-hand grid column, so a long title
   # wraps beneath itself instead of shoving the date around), while the
   # organization, faculty and summary each get their OWN full-width line below
-  # — exactly the reference theme's SubTitle/Summary stacking. Keeping the
-  # organization out of the title/dates grid is what stops a long institution
-  # name from wrapping far earlier than the page measure allows.
+  # — the organization and faculty lines bold like the title, matching every
+  # other CV surface (batch-5), on top of the reference theme's
+  # SubTitle/Summary stacking. Keeping the organization out of the
+  # title/dates grid is what stops a long institution name from wrapping far
+  # earlier than the page measure allows.
   defp entry_block(entry, summary) do
     title = entry["position"]
     organization = entry["name"]
@@ -552,11 +554,11 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
       align-items: baseline; }
     .jr-professional .entry-title { grid-column: 1; font-weight: 700; }
     .jr-professional .entry-org { margin-top: 2px; color: #1a1a1a;
-      font-size: 16px; font-style: normal; font-weight: normal; }
+      font-size: 16px; font-style: normal; font-weight: 700; }
     .jr-professional .entry-dates { grid-column: 2; grid-row: 1;
       justify-self: end; font-size: 13.5px; color: #555; white-space: nowrap; }
     .jr-professional .entry-faculty { margin-top: 2px; color: #1a1a1a;
-      font-size: 16px; font-style: normal; font-weight: normal; }
+      font-size: 16px; font-style: normal; font-weight: 700; }
     .jr-professional .entry-summary { margin: 2px 0 0; color: #222; }
     .jr-professional ul { margin: 0; padding-left: 18px; }
     .jr-professional .tags li, .jr-professional .profiles li { margin-bottom: 2px; }

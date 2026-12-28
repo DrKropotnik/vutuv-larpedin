@@ -75,7 +75,44 @@ defmodule VutuvWeb.CV.TypstTest do
       assert length(String.split(source, "#set par(justify: true)")) == 2
     end
 
-    test "uses bold role headings, a right-aligned grid date and a plain faculty" do
+    test "sizes the entry headings at body size and keeps the rule tight" do
+      source = Typst.render(cv())
+
+      # Batch-5 finding B: the level-2 heading show rule must reset the size
+      # to the body size (Typst's default 1.2em made every role ~13.2pt),
+      # and the rule's own block spacing must be zeroed so the gap under a
+      # section heading matches the LaTeX engine instead of adding a stray
+      # blank line.
+      assert source =~ "#show heading.where(level: 2): it => block(above: 0pt, below: 0pt)["
+      assert source =~ ~S|  #set text(size: 11pt, weight: "bold")|
+      assert source =~ "#show line: set block(above: 0pt, below: 0pt)"
+      assert source =~ "block(above: 10pt, below: 6pt, width: 100%)"
+      assert source =~ "#v(6pt)"
+    end
+
+    test "renders the raw-code mono font that exists on the build box" do
+      source = Typst.render(cv())
+
+      # Batch-5 finding B: "New Computer Modern Mono" is not installed —
+      # the show rule silently fell back with a warning.
+      assert source =~ ~S|#show raw: set text(font: "DejaVu Sans Mono")|
+      refute source =~ "New Computer Modern Mono"
+    end
+
+    test "keeps the contact and address masthead lines at body size" do
+      source =
+        Typst.render(
+          cv(%{email: "erika@example.com", address_lines: ["Musterstraße 1", "10115 Berlin"]})
+        )
+
+      # Batch-5 finding C (git archaeology): the contact/address lines were
+      # body size before the fork shrank them; the 10pt wrapper is gone.
+      assert source =~ ~S|#align(center)[#link("mailto:erika@example.com")[erika\@example.com]]|
+      assert source =~ ~S|#align(center)[Musterstraße 1, 10115 Berlin]|
+      refute source =~ ~S|#align(center)[#text(size: 10pt)[#link]|
+    end
+
+    test "uses bold role headings, a right-aligned grid date and a bold faculty" do
       sections = [
         %{
           heading: "Education",
@@ -96,7 +133,8 @@ defmodule VutuvWeb.CV.TypstTest do
       assert source =~ ~S|#heading(level: 2)[BSc, Informatik]|
       assert source =~ "#text(size: 10pt)[2014 – 2018]"
       refute source =~ ~S|rgb("#64748b")|
-      assert source =~ "\nFaculty 0]"
+      # Batch-5: the faculty line is bold like the role title, not plain.
+      assert source =~ ~s|\n#text(weight: "bold")[Faculty 0]|
     end
 
     test "escapes user text and keeps link targets in Typst string literals" do
@@ -155,7 +193,7 @@ defmodule VutuvWeb.CV.TypstTest do
 
       source = Typst.render(cv(%{sections: sections}))
 
-      assert source =~ "#heading(level: 2)[Engineer]\nAcme]"
+      assert source =~ ~s|#heading(level: 2)[Engineer]\n#text(weight: "bold")[Acme]|
       refute source =~ "Engineer, Acme"
     end
 

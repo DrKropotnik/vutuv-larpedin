@@ -77,9 +77,15 @@ defmodule VutuvWeb.CVController do
     end
   end
 
-  defp put_ignore_auto_hide_session(session, params) do
-    if ignore_auto_hide?(params), do: Map.put(session, "ignore_auto_hide", "1"), else: session
-  end
+  # Only an explicit `?ignore_auto_hide=1` rides into the session: the member's
+  # persisted preference is read from their row when the builder mounts, so the
+  # session carries the per-visit override alone (this is also why the
+  # `ignore_auto_hide?/2` persisted fallback must not be used here).
+  defp put_ignore_auto_hide_session(session, %{"ignore_auto_hide" => value})
+       when value in ["1", "true", true],
+       do: Map.put(session, "ignore_auto_hide", "1")
+
+  defp put_ignore_auto_hide_session(session, _params), do: session
 
   defp put_sign_session(session, params) do
     case parse_sign_param(params) do
@@ -110,8 +116,10 @@ defmodule VutuvWeb.CVController do
 
     # The ignore-auto-hide toggle belongs to the HTML view only: the file
     # formats keep honoring every item's persisted `auto_hide?` flag.
-    hide = effective_hide(cv, user, params, format == "html" and ignore_auto_hide?(params))
-    style = parse_style(params)
+    hide =
+      effective_hide(cv, user, params, format == "html" and ignore_auto_hide?(params, user))
+
+    style = parse_style(params, user)
     cv = CV.apply_hide(cv, hide)
 
     cond do
@@ -140,7 +148,7 @@ defmodule VutuvWeb.CVController do
 
         case Vutuv.CvPdf.render(source, engine) do
           {:ok, pdf} ->
-            pdf = Vutuv.PdfSign.maybe_sign(pdf, sign: parse_sign(params))
+            pdf = Vutuv.PdfSign.maybe_sign(pdf, sign: parse_sign(params, user))
 
             send_download(conn, {:binary, pdf},
               filename: filename(user, hide, "pdf"),
@@ -204,13 +212,25 @@ defmodule VutuvWeb.CVController do
     end
   end
 
-  defp ignore_auto_hide?(%{"ignore_auto_hide" => value}) when value in ["1", "true", true],
-    do: true
+  # The HTML view's opt-out. An explicit `?ignore_auto_hide=1|0` wins; no
+  # param falls back to the member's persisted preference (batch 5), shipped
+  # default off.
+  defp ignore_auto_hide?(%{"ignore_auto_hide" => value}, _user)
+       when value in ["1", "true", true],
+       do: true
 
-  defp ignore_auto_hide?(_params), do: false
+  defp ignore_auto_hide?(%{"ignore_auto_hide" => _value}, _user), do: false
 
-  defp parse_style(%{"style" => "wikipedia"}), do: :wikipedia
-  defp parse_style(_params), do: :classic
+  defp ignore_auto_hide?(_params, user), do: user != nil and user.cv_ignore_auto_hide? == true
+
+  # The print style. `?style=wikipedia|classic` wins; no param falls back to
+  # the member's persisted choice (batch 5), shipped default classic.
+  defp parse_style(%{"style" => "wikipedia"}, _user), do: :wikipedia
+  defp parse_style(%{"style" => "classic"}, _user), do: :classic
+
+  defp parse_style(_params, user) do
+    if user != nil and user.cv_style == "wikipedia", do: :wikipedia, else: :classic
+  end
 
   # The PDF engine request (`?engine=latex|typst`). Unknown values are ignored
   # so the persisted default applies.
@@ -250,9 +270,14 @@ defmodule VutuvWeb.CVController do
 
   defp parse_workplace_below_title(_params), do: nil
 
-  # Export-time signing opt-out (`?sign=0`) for a single CV PDF download.
-  defp parse_sign(%{"sign" => value}) when value in ["0", "false", false], do: false
-  defp parse_sign(_params), do: true
+  # The export-time signing choice for a CV PDF download: `?sign=0|1` overrides
+  # for this download; no param falls back to the member's persisted preference
+  # (batch 5, shipped default "sign"). The installation's `pdf_signing` flag
+  # still gates everything downstream in Vutuv.PdfSign.
+  defp parse_sign(%{"sign" => value}, _user) when value in ["0", "false", false], do: false
+  defp parse_sign(%{"sign" => _value}, _user), do: true
+
+  defp parse_sign(_params, user), do: user == nil or user.cv_sign_pdf? != false
 
   defp parse_sign_param(%{"sign" => value}) when value in ["0", "false", false], do: "0"
   defp parse_sign_param(%{"sign" => value}) when value in ["1", "true", true], do: "1"
@@ -260,17 +285,36 @@ defmodule VutuvWeb.CVController do
 
   # A member template selected for the export (`?template=<id>`), resolved to
   # the body of the matching format among the member's own or an
-  # installation-wide template. No selection (or a foreign/unknown id) falls
-  # back to the built-in renderer.
+  # installation-wide template. An explicit empty `?template=` means "the
+  # built-in renderer for this export" and skips the fallback; no param at all
+  # falls back to the member's persisted selection (batch 5), and a
+  # foreign/unknown id falls back to the built-in renderer.
   defp template_body(user, params, format) do
-    with id when is_binary(id) <- params["template"],
-         %Vutuv.CvTemplate{format: ^format, body: body} <-
-           Vutuv.CvTemplates.get_usable(user.id, id) do
-      body
-    else
+    case params do
+      %{"template" => id} when is_binary(id) and id != "" ->
+        resolve_template(user, id, format)
+
+      %{"template" => ""} ->
+        nil
+
+      _ ->
+        resolve_template(user, persisted_template_id(user, format), format)
+    end
+  end
+
+  defp resolve_template(_user, nil, _format), do: nil
+
+  defp resolve_template(user, id, format) do
+    case Vutuv.CvTemplates.get_usable(user.id, id) do
+      %Vutuv.CvTemplate{format: ^format, body: body} -> body
       _ -> nil
     end
   end
+
+  # The member's persisted template selection for a format (batch 5).
+  defp persisted_template_id(user, "latex"), do: user && user.cv_latex_template
+  defp persisted_template_id(user, "html"), do: user && user.cv_html_template
+  defp persisted_template_id(_user, _format), do: nil
 
   # An anonymized CV (name hidden) drops the username from the filename too.
   defp filename(user, hide, format) do
@@ -299,21 +343,24 @@ defmodule VutuvWeb.CVController do
   defp render_format("json", cv, _style, _params, _user), do: CV.JsonResume.render(cv)
 
   # The themed JSON Resume HTML (phase 5c): `?theme=<id>` picks a bundled
-  # theme or one of the member's own `jsonresume_theme` templates; the
-  # member-requested "professional" is the default.
+  # theme or one of the member's own `jsonresume_theme` templates; an explicit
+  # empty `?theme=` forces the default. No param falls back to the member's
+  # persisted theme selection (batch 5); the member-requested "professional"
+  # remains the default throughout.
   defp render_format("jsonresume", cv, _style, params, user) do
-    case params["theme"] do
-      nil ->
+    theme_id =
+      case params do
+        %{"theme" => id} when is_binary(id) and id != "" -> id
+        %{"theme" => ""} -> nil
+        _ -> user && user.cv_jsonresume_theme
+      end
+
+    case theme_id && Vutuv.CvTemplates.get_usable(user.id, theme_id) do
+      %Vutuv.CvTemplate{format: "jsonresume_theme"} = template ->
+        CV.JsonResumeTheme.render(cv, template)
+
+      _ ->
         CV.JsonResumeTheme.render(cv)
-
-      theme_id ->
-        case Vutuv.CvTemplates.get_usable(user.id, theme_id) do
-          %Vutuv.CvTemplate{format: "jsonresume_theme"} = template ->
-            CV.JsonResumeTheme.render(cv, template)
-
-          _ ->
-            CV.JsonResumeTheme.render(cv)
-        end
     end
   end
 end

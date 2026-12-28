@@ -1,0 +1,51 @@
+<%!-- One archived dev email. The HTML body renders inside a sandboxed iframe
+(srcdoc, no allow-* flags): it is a wire-level copy of a message this instance
+sent, and a development inbox should show it as received without letting its
+markup touch the admin page around it. --%>
+<div class="py-6">
+  <header class="mb-6">
+    <.link
+      href={~p"/sent_emails"}
+      class="text-sm font-medium text-slate-600 hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-300"
+    >
+      ← {gettext("Dev email inbox")}
+    </.link>
+    <h1 class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+      {@message["subject"]}
+    </h1>
+  </header>
+
+  <.card>
+    <dl class="grid gap-1 text-sm sm:grid-cols-[6rem_1fr]">
+      <dt class="font-medium text-slate-700 dark:text-slate-300">{gettext("From")}</dt>
+      <dd class="text-slate-600 dark:text-slate-400">{recipient_list([@message["from"]])}</dd>
+      <dt class="font-medium text-slate-700 dark:text-slate-300">{gettext("To")}</dt>
+      <dd class="text-slate-600 dark:text-slate-400">{recipient_list(@message["to"])}</dd>
+      <dt class="font-medium text-slate-700 dark:text-slate-300">{gettext("Date")}</dt>
+      <dd class="text-slate-600 dark:text-slate-400">{format_time(@message)}</dd>
+    </dl>
+
+    <div class="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+      <%= if @message["html_body"] do %>
+        <iframe
+          srcdoc={@message["html_body"]}
+          sandbox=""
+          title={gettext("Email HTML body")}
+          class="h-[32rem] w-full rounded-lg border border-slate-200 bg-white dark:border-slate-700"
+        >
+        </iframe>
+      <% end %>
+
+      <%= if @message["text_body"] do %>
+        <pre class="mt-4 overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800 dark:bg-slate-800 dark:text-slate-200">{@message["text_body"]}</pre>
+      <% end %>
+    </div>
+
+    <details class="mt-4">
+      <summary class="cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-300">
+        {gettext("Headers")}
+      </summary>
+      <pre class="mt-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">{for {name, value} <- @message["headers"] |> Enum.sort(), do: "#{name}: #{value}"}</pre>
+    </details>
+  </.card>
+</div>

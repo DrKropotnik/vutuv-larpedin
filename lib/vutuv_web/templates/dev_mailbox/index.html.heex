@@ -1,0 +1,44 @@
+<%!-- The development mailbox (batch 5): the persistent archive behind
+/sent_emails, newest first. Dev-only route, admin-gated, gitignored storage —
+this page never exists outside a development instance. --%>
+<div class="py-6">
+  <header class="mb-6">
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+      {gettext("Dev email inbox")}
+    </h1>
+    <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+      {gettext(
+        "Every email this instance attempted to send, newest first. The archive lives in shared/dev_mailbox/ and survives restarts."
+      )}
+    </p>
+  </header>
+
+  <.card>
+    <%= if @messages == [] do %>
+      <p class="card__empty">{gettext("No emails captured yet.")}</p>
+    <% else %>
+      <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+        <%= for message <- @messages do %>
+          <li class="py-3 first:pt-0 last:pb-0">
+            <.link
+              href={~p"/sent_emails/#{message["id"]}"}
+              class="block rounded-lg px-2 py-1.5 -mx-2 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+            >
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <span class="font-medium text-slate-900 dark:text-slate-100">
+                  {message["subject"]}
+                </span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">
+                  {format_time(message)}
+                </span>
+              </div>
+              <div class="mt-0.5 truncate text-sm text-slate-600 dark:text-slate-400">
+                {gettext("To:")} {recipient_list(message["to"])}
+              </div>
+            </.link>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </.card>
+</div>

@@ -4,8 +4,8 @@ defmodule VutuvWeb.CV.Typst do
   (phase 5b, next to Tectonic/LaTeX). The renderer mirrors the LaTeX layout:
   a centred masthead, real Typst headings, a thin rule under each section
   heading, right-aligned dates, Markdown description blocks rendered as
-  paragraphs and lists, and a faculty/workplace line set in the same font,
-  size and colour as the degree text. The typeface is *New Computer Modern*
+  paragraphs and lists, and a bold faculty/workplace line matching the entry
+  title. The typeface is *New Computer Modern*
   (the OpenType derivative of Computer Modern the Typst docs recommend for the
   LaTeX look), at the LaTeX 11pt measure.
 
@@ -42,21 +42,27 @@ defmodule VutuvWeb.CV.Typst do
     )
     #set page(paper: "a4", margin: 22mm)
     #set text(font: "New Computer Modern", size: 11pt, lang: #{typst_string(locale())})
-    #show raw: set text(font: "New Computer Modern Mono")
+    #show raw: set text(font: "DejaVu Sans Mono")
     #set par(justify: false, leading: 0.55em, spacing: 0.55em)
     #set heading(numbering: none)
-    #show heading.where(level: 1): it => block(above: 10pt, below: 4pt, width: 100%)[
+    // The rule under a section heading is a plain line; without this the
+    // heading's own block spacing stacks above *and* below it and the gap
+    // under the rule reads as a stray blank line (batch-5 measurement:
+    // heading → first entry was ~10pt wider than the LaTeX engine's).
+    #show line: set block(above: 0pt, below: 0pt)
+    #show heading.where(level: 1): it => block(above: 10pt, below: 6pt, width: 100%)[
       #set text(size: 14.4pt, weight: "bold")
       #it.body
-      #v(1pt)
+      #v(6pt)
       #line(length: 100%, stroke: 0.4pt)
     ]
 
     // Every entry title is a level-2 heading restyled to look exactly like the
-    // bold role line; Typst's tagged-PDF outline turns these into the
-    // per-entry sub-bookmarks under each section (the LaTeX `\\pdfbookmark[2]`).
+    // bold role line at body size; Typst's tagged-PDF outline turns these into
+    // the per-entry sub-bookmarks under each section (the LaTeX
+    // `\\pdfbookmark[2]`).
     #show heading.where(level: 2): it => block(above: 0pt, below: 0pt)[
-      #set text(weight: "bold")
+      #set text(size: 11pt, weight: "bold")
       #it.body
     ]
 
@@ -122,7 +128,7 @@ defmodule VutuvWeb.CV.Typst do
 
     if parts == [],
       do: nil,
-      else: "#align(center)[#text(size: 10pt)[#{Enum.join(parts, @dot)}]]"
+      else: "#align(center)[#{Enum.join(parts, @dot)}]"
   end
 
   defp contact_values(cv, list_key, value_key) do
@@ -143,7 +149,7 @@ defmodule VutuvWeb.CV.Typst do
         nil
 
       entries ->
-        "#align(center)[#text(size: 10pt)[#{esc(Enum.map_join(entries, @dot, &Enum.join(&1, ", ")))}]]"
+        "#align(center)[#{esc(Enum.map_join(entries, @dot, &Enum.join(&1, ", ")))}]"
     end
   end
 
@@ -250,9 +256,9 @@ defmodule VutuvWeb.CV.Typst do
     "#block(breakable: false)[#{lead}#{sub}#{description}]"
   end
 
-  # The plain full-width line below the role: the member's below-title
+  # The bold full-width line below the role: the member's below-title
   # workplace when that layout is chosen, else the education faculty/school —
-  # set in the same font, size and colour as the degree text.
+  # matching the bold entry title.
   defp sub_line(entry) do
     value =
       if Map.get(entry, :workplace_below_title?),
@@ -260,8 +266,11 @@ defmodule VutuvWeb.CV.Typst do
         else: Map.get(entry, :faculty)
 
     case value do
-      value when is_binary(value) and value != "" -> "\n#{esc(value)}"
-      _ -> ""
+      value when is_binary(value) and value != "" ->
+        "\n#text(weight: \"bold\")[#{esc(value)}]"
+
+      _ ->
+        ""
     end
   end
 

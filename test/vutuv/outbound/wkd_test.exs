@@ -152,7 +152,7 @@ defmodule Vutuv.Outbound.WkdTest do
       opts =
         stub_directory(test_pid, fn conn ->
           case conn.request_path do
-            "/pks/lookup" -> ok(conn, armor)
+            "/vks/v1/by-email/joe%40example.org" -> ok(conn, armor)
             _ -> not_found(conn)
           end
         end)
@@ -161,10 +161,35 @@ defmodule Vutuv.Outbound.WkdTest do
       # off before the caller sees it.
       assert Wkd.key_for("joe@example.org", opts) == {:ok, key}
 
-      assert_receive {:requested, "keys.openpgp.org", "/pks/lookup", query}, 2_000
-      assert query =~ "op=vindex"
-      assert query =~ "search=joe%40example.org"
-      assert query =~ "options=mr"
+      # Hagrid's native VKS by-email endpoint (batch-5 finding H: the old
+      # HKP `op=vindex` fallback is not supported by keys.openpgp.org and
+      # answered 400 "Invalid request"). No query string at all.
+      assert_receive {:requested, "keys.openpgp.org", "/vks/v1/by-email/joe%40example.org", ""},
+                     2_000
+    end
+
+    test "the keyserver's refusals read as :no_key, never an error" do
+      # 400 is what keys.openpgp.org answers the unsupported HKP vindex with;
+      # 429 is the VKS rate limit (one email lookup per minute). Both — and
+      # any 5xx — must fail open to "no key" (the cache is off in tests, so
+      # every iteration re-fetches).
+      for {status, body} <- [{400, "Invalid request"}, {429, "Too Many Requests"}, {503, ""}] do
+        Application.put_env(:vutuv, Wkd, public_keyserver: "https://keys.openpgp.org")
+
+        # `retry: false` keeps the test on the miss semantics: Req's default
+        # backoff for 429/5xx would otherwise add ~7s per refusal without
+        # changing the :no_key outcome this asserts.
+        opts =
+          stub_directory(self(), fn conn ->
+            case conn.request_path do
+              "/vks/v1/by-email/" <> _ -> Plug.Conn.send_resp(conn, status, body)
+              _ -> not_found(conn)
+            end
+          end)
+          |> Keyword.update!(:req_options, &Keyword.put(&1, :retry, false))
+
+        assert Wkd.key_for("refusals@example.org", opts) == :no_key, "status #{status}"
+      end
     end
 
     test "with the keyserver disabled, a directory miss stays a miss" do

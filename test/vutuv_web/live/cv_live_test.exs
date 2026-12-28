@@ -79,6 +79,28 @@ defmodule VutuvWeb.CVLiveTest do
       assert length(options) == 1
     end
 
+    test "the PDF download leads the panel when an engine is available", %{
+      conn: conn,
+      owner: owner
+    } do
+      # Force the capability probe on (the test box need not have tectonic):
+      # the per-engine verdict is the documented test seam.
+      :persistent_term.put({Vutuv.CvPdf, :supported, :latex}, true)
+
+      try do
+        {:ok, _view, html} = live(conn, ~p"/#{owner}/cv")
+
+        # PDF is rendered, and it is the FIRST download button — ahead of
+        # Word, the historical first entry.
+        assert html =~ ~s(id="cv-download-pdf")
+        pdf_at = html |> String.split(~s(id="cv-download-pdf")) |> hd() |> String.length()
+        docx_at = html |> String.split(~s(id="cv-download-docx")) |> hd() |> String.length()
+        assert pdf_at < docx_at
+      after
+        :persistent_term.erase({Vutuv.CvPdf, :supported, :latex})
+      end
+    end
+
     test "the entry hint shows the description without Markdown markers", %{
       conn: conn,
       owner: owner
@@ -539,21 +561,132 @@ defmodule VutuvWeb.CVLiveTest do
 
       {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
 
+      # The batch-5 restyle: a compact segmented control per entry, with the
+      # "Default" segment pressed while the entry inherits the global choice.
       assert has_element?(view, "#cv-entry-period-#{entry.id}")
+      assert has_element?(view, "#cv-entry-period-#{entry.id}-default[aria-pressed='true']")
+      assert has_element?(view, "#cv-entry-period-#{entry.id}-seasons[aria-pressed='false']")
 
-      render_change(view, "entry_period", %{
-        "id" => entry.id,
-        "entry_period" => "seasons"
-      })
+      view |> element("#cv-entry-period-#{entry.id}-seasons") |> render_click()
 
+      assert has_element?(view, "#cv-entry-period-#{entry.id}-seasons[aria-pressed='true']")
+      assert has_element?(view, "#cv-entry-period-#{entry.id}-default[aria-pressed='false']")
       assert render(view) =~ "Spring 2018 - Summer 2020"
 
       view |> element("#cv-save") |> render_click()
 
       assert Repo.reload(entry).cv_period_mode == "seasons"
 
-      {:ok, _view, _html} = live(conn, ~p"/#{owner}/cv")
+      # After a reload the stored choice is what the control shows as pressed.
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
       assert Repo.reload(entry).cv_period_mode == "seasons"
+      assert has_element?(view, "#cv-entry-period-#{entry.id}-seasons[aria-pressed='true']")
+
+      # …and the "Default" segment clears the override again: the entry
+      # falls back to the global choice (months → numeric ranges).
+      view |> element("#cv-entry-period-#{entry.id}-default") |> render_click()
+      assert render(view) =~ "3/2018 - 8/2020"
+
+      view |> element("#cv-save") |> render_click()
+      assert Repo.reload(entry).cv_period_mode == nil
+    end
+
+    test "the print style is persisted on Save and reused on the next visit", %{
+      conn: conn,
+      owner: owner
+    } do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      # While the choice differs from the persisted one it rides in the link…
+      view |> element("#cv-style-wikipedia") |> render_click()
+      assert has_element?(view, "#cv-download-html[href*='style=wikipedia']")
+
+      view |> element("#cv-save") |> render_click()
+      assert Repo.reload(owner).cv_style == "wikipedia"
+
+      # …once saved it is the baseline, so the link drops the override param
+      # and the next visit starts on the saved style.
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      assert has_element?(view, "#cv-style-wikipedia[aria-pressed='true']")
+      refute has_element?(view, "#cv-download-html[href*='style=wikipedia']")
+
+      # Switching back to classic is again a difference, so it rides along.
+      view |> element("#cv-style-classic") |> render_click()
+      assert has_element?(view, "#cv-download-html[href*='style=classic']")
+    end
+
+    test "the ignore-auto-hide choice is persisted on Save", %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      view |> element("#cv-ignore-auto-hide") |> render_click()
+      assert has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
+
+      view |> element("#cv-save") |> render_click()
+      assert Repo.reload(owner).cv_ignore_auto_hide?
+
+      # Saved: the toggle stays on and the link no longer needs the param.
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      assert has_element?(view, "#cv-ignore-auto-hide[checked]")
+      refute has_element?(view, "#cv-download-html[href*='ignore_auto_hide=1']")
+    end
+
+    test "the signing choice is persisted on Save while the installation signs", %{
+      conn: conn,
+      owner: owner
+    } do
+      :persistent_term.put({Vutuv.CvPdf, :supported, :latex}, true)
+      {:ok, _} = Vutuv.Settings.put("pdf_signing", true)
+
+      try do
+        {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+        # Default is "sign"; opting out differs from the persisted default,
+        # so it rides in the PDF link as ?sign=0.
+        assert has_element?(view, "#cv-sign-pdf[checked]")
+        refute has_element?(view, "#cv-download-pdf[href*='sign=']")
+
+        view |> element("#cv-sign-pdf") |> render_click()
+        refute has_element?(view, "#cv-sign-pdf[checked]")
+        assert has_element?(view, "#cv-download-pdf[href*='sign=0']")
+
+        view |> element("#cv-save") |> render_click()
+        refute Repo.reload(owner).cv_sign_pdf?
+
+        # Saved: the toggle stays off and the link needs no param.
+        {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+        refute has_element?(view, "#cv-sign-pdf[checked]")
+        refute has_element?(view, "#cv-download-pdf[href*='sign=']")
+      after
+        :persistent_term.erase({Vutuv.CvPdf, :supported, :latex})
+        {:ok, _} = Vutuv.Settings.put("pdf_signing", false)
+      end
+    end
+
+    test "the LaTeX template selection is persisted on Save and reused", %{
+      conn: conn,
+      owner: owner
+    } do
+      {:ok, template} =
+        Vutuv.CvTemplates.create(owner.id, %{name: "Mine", format: "latex", body: "x"})
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      # The select rides in a form now (a phx-change input outside a form
+      # throws in the browser); the handler reads `id` (the select's name)
+      # and `format` (the form's phx-value).
+      view
+      |> element("#cv-latex-template-form")
+      |> render_change(%{"id" => template.id, "format" => "latex"})
+
+      assert has_element?(view, "#cv-download-tex[href*='template=#{template.id}']")
+
+      view |> element("#cv-save") |> render_click()
+      assert Repo.reload(owner).cv_latex_template == template.id
+
+      # Saved: the selector starts on it and the link needs no param.
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      assert has_element?(view, ~s|#cv-latex-template option[selected][value="#{template.id}"]|)
+      refute has_element?(view, "#cv-download-tex[href*='template=']")
     end
 
     test "the owner picks which contacts each CV kind exports, and Save persists them", %{

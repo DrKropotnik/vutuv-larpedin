@@ -199,8 +199,10 @@ if smtp_relay = System.get_env("SMTP_RELAY") do
 else
   config :vutuv, Vutuv.Mailer, adapter: Swoosh.Adapters.Local
 
-  # Show a link to the Swoosh local mailbox (/sent_emails, forwarded only in dev)
-  # on the login pages so PINs are one click away while developing.
+  # Show a link to the dev mailbox (/sent_emails, routed only in dev) on the
+  # login pages so PINs are one click away while developing. The mailbox is
+  # the persistent archive (Vutuv.Notifications.DevMailbox), not Swoosh's
+  # in-memory preview, so captured mail survives a restart.
   config :vutuv, :dev_mailbox, true
 end
 

@@ -199,13 +199,16 @@ defmodule VutuvWeb.Router do
   end
 
   if Mix.env() == :dev do
-    # The local Swoosh mailbox preview holds every outgoing dev email, including
-    # login PINs, so it is admin-only like /admin. Kept before the /:slug
-    # routes so "sent_emails" is never swallowed by a profile catch-all.
+    # The persistent dev mailbox (batch 5) reads the archive under
+    # shared/dev_mailbox/ instead of Swoosh's in-memory preview store, so
+    # every captured email — including login PINs — survives a server
+    # restart. Admin-only like /admin, and kept before the /:slug routes so
+    # "sent_emails" is never swallowed by a profile catch-all.
     scope "/" do
       pipe_through([:browser, :admin])
 
-      forward("/sent_emails", Plug.Swoosh.MailboxPreview)
+      get("/sent_emails", VutuvWeb.DevMailboxController, :index)
+      get("/sent_emails/:id", VutuvWeb.DevMailboxController, :show)
     end
   end
 

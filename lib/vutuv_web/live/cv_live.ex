@@ -65,7 +65,7 @@ defmodule VutuvWeb.CVLive do
     pdf_engines = Vutuv.CvPdf.supported_engines()
     pdf_engine = resolve_pdf_engine(params, session, user, pdf_engines)
     pdf_signing_enabled? = Settings.pdf_signing?()
-    sign_pdf? = initial_sign(params, session, pdf_signing_enabled?)
+    sign_pdf? = initial_sign(params, session, pdf_signing_enabled?, user)
 
     cv =
       CV.build(user,
@@ -107,7 +107,13 @@ defmodule VutuvWeb.CVLive do
       |> assign(:allowed_keys, allowed_keys)
       |> assign(:auto_hide, auto_hide)
       |> assign(:touched, MapSet.new())
-      |> assign(:style, style_from_params(params) || style_from_session(session) || :classic)
+      |> assign(
+        :style,
+        # `persisted_style/1` always answers (classic for nobody/untouched),
+        # so nothing may follow it in the chain — the type checker flags a
+        # dead `|| :classic` tail.
+        style_from_params(params) || style_from_session(session) || persisted_style(user)
+      )
       |> assign(:period, period_mode)
       |> assign(:workplace_below_title?, workplace_below_title?)
       |> assign(:persisted_workplace_below_title?, persisted_workplace_below_title?)
@@ -117,14 +123,18 @@ defmodule VutuvWeb.CVLive do
       |> assign(:original_section_order, Enum.map(cv.sections, & &1.key))
       |> assign(
         :ignore_auto_hide?,
-        ignore_auto_hide_from_params(params) || ignore_auto_hide_from_session(session) || false
+        ignore_auto_hide_from_params(params) || ignore_auto_hide_from_session(session) ||
+          persisted_ignore_auto_hide?(user)
       )
       |> assign(:pdf_supported?, pdf_engines != [])
       |> assign(:pdf_engines, pdf_engines)
       |> assign(:pdf_engine, pdf_engine)
       |> assign(:pdf_signing_enabled?, pdf_signing_enabled?)
       |> assign(:sign_pdf?, sign_pdf?)
-      |> assign_template_selections(current_user)
+      |> assign(:persisted_style, persisted_style(user))
+      |> assign(:persisted_ignore_auto_hide?, persisted_ignore_auto_hide?(user))
+      |> assign(:persisted_sign?, persisted_sign(user))
+      |> assign_template_selections(current_user, user)
       |> put_hide(hide)
 
     {:ok, socket}
@@ -187,8 +197,10 @@ defmodule VutuvWeb.CVLive do
   end
 
   # Per-entry date display override. Staged like every other builder choice
-  # and persisted on Save; the preview rebuilds at once.
-  def handle_event("entry_period", %{"id" => id, "entry_period" => value}, socket) do
+  # and persisted on Save; the preview rebuilds at once. The control is the
+  # compact segmented picker (batch-5 restyle), so the value arrives as
+  # `phx-value-period` — "" (the "Default" segment) clears the override.
+  def handle_event("entry_period", %{"id" => id, "period" => value}, socket) do
     value = if value in ["months", "seasons"], do: value, else: nil
 
     keys =
@@ -278,10 +290,14 @@ defmodule VutuvWeb.CVLive do
   def handle_event("template", %{"format" => format, "id" => id}, socket)
       when format in ["latex", "html"] do
     key = String.to_atom("#{format}_template")
+    # The offer list lives under the plural key; validating against the
+    # singular selection (nil or a string) crashed on every real id — a
+    # latent bug the form-wrapped selector could never reach before.
+    templates_key = String.to_atom("#{format}_templates")
     id = if id == "", do: nil, else: id
 
     valid? =
-      id == nil or Enum.any?(socket.assigns[key], &(&1.id == id))
+      id == nil or Enum.any?(socket.assigns[templates_key], &(&1.id == id))
 
     if valid? do
       {:noreply, socket |> assign(key, id) |> put_query()}
@@ -332,11 +348,44 @@ defmodule VutuvWeb.CVLive do
            period_mode: socket.assigns.period,
            workplace_below_title: socket.assigns.workplace_below_title?,
            section_order: socket.assigns.section_order,
-           original_section_order: socket.assigns.original_section_order
+           original_section_order: socket.assigns.original_section_order,
+           style: socket.assigns.style,
+           templates: %{
+             latex_template: socket.assigns.latex_template,
+             html_template: socket.assigns.html_template,
+             jsonresume_theme: socket.assigns.jsonresume_theme
+           },
+           ignore_auto_hide: socket.assigns.ignore_auto_hide?,
+           # The signing choice is only persisted while the installation can
+           # actually sign: `sign_pdf?` resolves to false when the flag is
+           # off, and storing that would opt the member out of a feature they
+           # never saw switched off.
+           sign_pdf:
+             if(socket.assigns.pdf_signing_enabled?,
+               do: socket.assigns.sign_pdf?,
+               else: nil
+             )
          ) do
       {:ok, _user} ->
         socket =
-          assign(socket, :persisted_workplace_below_title?, socket.assigns.workplace_below_title?)
+          socket
+          |> assign(:persisted_workplace_below_title?, socket.assigns.workplace_below_title?)
+          # The saved choices are now the persisted baseline, so the download
+          # links drop the override params that merely repeated them.
+          |> assign(:persisted_style, socket.assigns.style)
+          |> assign(
+            :persisted_ignore_auto_hide?,
+            socket.assigns.ignore_auto_hide?
+          )
+          |> assign(:persisted_sign?, socket.assigns.sign_pdf?)
+          |> assign(
+            :persisted_template_selections,
+            %{
+              latex_template: socket.assigns.latex_template,
+              html_template: socket.assigns.html_template,
+              jsonresume_theme: socket.assigns.jsonresume_theme
+            }
+          )
 
         {:noreply, put_flash(socket, :info, gettext("Selection saved to your CV items."))}
 
@@ -345,19 +394,46 @@ defmodule VutuvWeb.CVLive do
     end
   end
 
-  defp assign_template_selections(socket, current_user) do
+  # The template/theme selectors (phases 5a/5c) plus the member's persisted
+  # selections (batch 5): the saved choice starts the builder on it, kept only
+  # while the id still names a template on offer (it may have been deleted
+  # since). `persisted_template_selections` is the baseline the download links
+  # diff against — a choice that merely repeats it needs no `?template=` param.
+  defp assign_template_selections(socket, current_user, subject) do
     user_id = if current_user, do: current_user.id
 
+    # Bound first, piped after: inside a pipeline `socket` still names the
+    # original argument, so reading `socket.assigns.<key>` from a later step
+    # would look in the pre-mount assigns.
+    latex_templates = Vutuv.CvTemplates.list_available(user_id, "latex")
+    html_templates = Vutuv.CvTemplates.list_available(user_id, "html")
+    jsonresume_themes = JsonResumeTheme.themes_for(user_id)
+
+    latex_template = persisted_template_id(subject, :cv_latex_template, latex_templates)
+    html_template = persisted_template_id(subject, :cv_html_template, html_templates)
+    jsonresume_theme = persisted_template_id(subject, :cv_jsonresume_theme, jsonresume_themes)
+
     socket
-    |> assign(
-      :latex_templates,
-      Vutuv.CvTemplates.list_available(user_id, "latex")
-    )
-    |> assign(:html_templates, Vutuv.CvTemplates.list_available(user_id, "html"))
-    |> assign(:jsonresume_themes, JsonResumeTheme.themes_for(user_id))
-    |> assign(:latex_template, nil)
-    |> assign(:html_template, nil)
-    |> assign(:jsonresume_theme, nil)
+    |> assign(:latex_templates, latex_templates)
+    |> assign(:html_templates, html_templates)
+    |> assign(:jsonresume_themes, jsonresume_themes)
+    |> assign(:latex_template, latex_template)
+    |> assign(:html_template, html_template)
+    |> assign(:jsonresume_theme, jsonresume_theme)
+    |> assign(:persisted_template_selections, %{
+      latex_template: latex_template,
+      html_template: html_template,
+      jsonresume_theme: jsonresume_theme
+    })
+  end
+
+  # The member's persisted template/theme id, kept only when it still names a
+  # template on offer.
+  defp persisted_template_id(subject, column, available) do
+    case subject && Map.get(subject, column) do
+      id when is_binary(id) -> if Enum.any?(available, &(&1.id == id)), do: id, else: nil
+      _ -> nil
+    end
   end
 
   @doc """
@@ -445,9 +521,21 @@ defmodule VutuvWeb.CVLive do
   defp put_pdf_engine(socket, engine),
     do: socket |> assign(:pdf_engine, engine) |> put_query()
 
+  # The signing override rides in the PDF query only when the current choice
+  # differs from the member's persisted one (`?sign=0` / `?sign=1`); an
+  # unchanged choice keeps the clean URL and the controller falls back to the
+  # persisted preference. Nothing rides along while the installation cannot
+  # sign at all.
   defp put_sign_query(query, socket) do
-    if socket.assigns.pdf_signing_enabled? and not socket.assigns.sign_pdf? do
-      Map.put(query, "sign", "0")
+    if socket.assigns.pdf_signing_enabled? do
+      current = socket.assigns.sign_pdf?
+      persisted = socket.assigns.persisted_sign?
+
+      cond do
+        not current and persisted -> Map.put(query, "sign", "0")
+        current and not persisted -> Map.put(query, "sign", "1")
+        true -> query
+      end
     else
       query
     end
@@ -470,16 +558,22 @@ defmodule VutuvWeb.CVLive do
         socket.assigns.persisted_workplace_below_title?
       )
 
-    query = query_map(socket.assigns.hide, style, period, false, workplace_param)
+    # Style and ignore-auto-hide ride in the query only when they differ from
+    # the member's persisted choices (the controller falls back to those), the
+    # same discipline as the workplace layout above. The persisted baselines
+    # are assigns (not the user struct) so an explicit Save refreshes them.
+    style_param =
+      if style == socket.assigns.persisted_style, do: nil, else: Atom.to_string(style)
+
+    ignore_param =
+      if socket.assigns.ignore_auto_hide? == socket.assigns.persisted_ignore_auto_hide?,
+        do: nil,
+        else: if(socket.assigns.ignore_auto_hide?, do: "1", else: "0")
+
+    query = query_map(socket.assigns.hide, style_param, period, nil, workplace_param)
 
     html_query =
-      query_map(
-        html_hide(socket),
-        style,
-        period,
-        socket.assigns.ignore_auto_hide?,
-        workplace_param
-      )
+      query_map(html_hide(socket), style_param, period, ignore_param, workplace_param)
 
     tex_query = Map.merge(query, template_param(socket, :latex_template))
     html_template_query = Map.merge(html_query, template_param(socket, :html_template))
@@ -511,12 +605,20 @@ defmodule VutuvWeb.CVLive do
     )
   end
 
-  # The `?template=` / `?theme=` param a selector carries, empty when the
-  # built-in renderer is selected.
+  # The `?template=` / `?theme=` param a selector carries: the selection when
+  # it differs from the member's persisted one, an explicit empty value when
+  # the built-in renderer is chosen over a persisted template (the controller
+  # reads `?template=` with no value as "built-in for this export"), and
+  # nothing when the two agree — the controller falls back to the persisted
+  # choice, so an unchanged selection keeps the clean URLs.
   defp template_param(socket, key, param \\ "template") do
-    case Map.get(socket.assigns, key) do
-      nil -> %{}
-      id -> %{param => id}
+    persisted = Map.get(socket.assigns.persisted_template_selections, key)
+    current = Map.get(socket.assigns, key)
+
+    cond do
+      current != nil and current != persisted -> %{param => current}
+      current == nil and persisted != nil -> %{param => ""}
+      true -> %{}
     end
   end
 
@@ -529,17 +631,19 @@ defmodule VutuvWeb.CVLive do
     end
   end
 
-  defp query_map(hide, style, period, ignore_auto_hide?, workplace_param) do
+  # `style_param` / `ignore_param` arrive pre-resolved (nil = the choice
+  # matches the member's persisted one and needs no override param).
+  defp query_map(hide, style_param, period, ignore_param, workplace_param) do
     %{
       "hide" =>
         if(MapSet.size(hide) == 0,
           do: nil,
           else: hide |> Enum.sort() |> Enum.join(",")
         ),
-      "style" => if(style == :wikipedia, do: "wikipedia"),
+      "style" => style_param,
       "period" => if(period == :seasons, do: "seasons"),
       "workplace_below_title" => workplace_param,
-      "ignore_auto_hide" => if(ignore_auto_hide?, do: "1")
+      "ignore_auto_hide" => ignore_param
     }
     |> Enum.reject(fn {_key, value} -> is_nil(value) end)
     |> Map.new()
@@ -610,15 +714,30 @@ defmodule VutuvWeb.CVLive do
     {value, persisted?}
   end
 
-  defp initial_sign(params, session, signing_enabled?) do
+  # Request param > session (the controller passes `?sign=`) > the member's
+  # persisted preference (batch 5, shipped default "sign") > the installation
+  # gate: with the flag off nothing is signed, whatever the choice.
+  defp initial_sign(params, session, signing_enabled?, user) do
     explicit_sign =
       case sign_from_params(params) do
         nil -> sign_from_session(session)
         value -> value
       end
 
-    signing_enabled? and explicit_sign != false
+    choice = if is_nil(explicit_sign), do: persisted_sign(user), else: explicit_sign
+    signing_enabled? and choice
   end
+
+  # The persisted baselines the download-query diff compares against (nil
+  # subject reads as the shipped defaults).
+  defp persisted_style(%{cv_style: "wikipedia"}), do: :wikipedia
+  defp persisted_style(_user), do: :classic
+
+  defp persisted_ignore_auto_hide?(%{cv_ignore_auto_hide?: true}), do: true
+  defp persisted_ignore_auto_hide?(_user), do: false
+
+  defp persisted_sign(%{cv_sign_pdf?: false}), do: false
+  defp persisted_sign(_user), do: true
 
   defp subject_owner?(current_user, user) do
     is_struct(current_user, User) and is_struct(user, User) and current_user.id == user.id
@@ -847,9 +966,14 @@ defmodule VutuvWeb.CVLive do
     {"JSON Resume (HTML)", "jsonresume"}
   ]
 
+  @pdf_format {"PDF (.pdf)", "pdf"}
+
+  # PDF first when the host can compile it (batch-5 instruction): the
+  # print-ready format leads the download panel; without an engine the list
+  # is unchanged.
   defp download_formats(pdf_supported?) do
     if pdf_supported? do
-      @formats ++ [{"PDF (.pdf)", "pdf"}]
+      [@pdf_format | @formats]
     else
       @formats
     end
@@ -1064,25 +1188,52 @@ defmodule VutuvWeb.CVLive do
                   </span>
                 </label>
 
-                <select
+                <%!-- Per-entry date display (batch-5 restyle): the same
+                compact segmented control as the global Dates picker, so the
+                row reads like the rest of the builder instead of carrying a
+                bare <select>. "Default" clears the override and inherits the
+                global choice. --%>
+                <div
                   :if={@owner?}
                   id={"cv-entry-period-#{entry.id}"}
-                  name="entry_period"
-                  phx-value-id={entry.id}
-                  phx-change="entry_period"
-                  aria-label={gettext("Date display for %{title}", title: entry.title)}
-                  class="shrink-0 rounded border border-slate-300 bg-white px-1.5 py-1 text-xs dark:border-slate-600 dark:bg-slate-800"
+                  class="shrink-0 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800"
+                  title={gettext("Seasons write e.g. “Winter 2026” instead of a month range.")}
                 >
-                  <option value="" selected={is_nil(entry[:period_choice])}>
-                    {gettext("Default dates")}
-                  </option>
-                  <option value="months" selected={entry[:period_choice] == "months"}>
+                  <button
+                    type="button"
+                    id={"cv-entry-period-#{entry.id}-default"}
+                    phx-click="entry_period"
+                    phx-value-id={entry.id}
+                    phx-value-period=""
+                    aria-pressed={to_string(is_nil(entry[:period_choice]))}
+                    aria-label={gettext("Default dates for %{title}", title: entry.title)}
+                    class={style_button_class(is_nil(entry[:period_choice]))}
+                  >
+                    {gettext("Default")}
+                  </button>
+                  <button
+                    type="button"
+                    id={"cv-entry-period-#{entry.id}-months"}
+                    phx-click="entry_period"
+                    phx-value-id={entry.id}
+                    phx-value-period="months"
+                    aria-pressed={to_string(entry[:period_choice] == "months")}
+                    class={style_button_class(entry[:period_choice] == "months")}
+                  >
                     {gettext("Months")}
-                  </option>
-                  <option value="seasons" selected={entry[:period_choice] == "seasons"}>
+                  </button>
+                  <button
+                    type="button"
+                    id={"cv-entry-period-#{entry.id}-seasons"}
+                    phx-click="entry_period"
+                    phx-value-id={entry.id}
+                    phx-value-period="seasons"
+                    aria-pressed={to_string(entry[:period_choice] == "seasons")}
+                    class={style_button_class(entry[:period_choice] == "seasons")}
+                  >
                     {gettext("Seasons")}
-                  </option>
-                </select>
+                  </button>
+                </div>
               </div>
             </div>
           </.card>
@@ -1389,63 +1540,73 @@ defmodule VutuvWeb.CVLive do
             <%!-- The template / theme selectors (phases 5a/5c). Each only
             offers the member's own templates plus the installation-wide ones;
             the built-in renderer is the empty choice. --%>
+            <%!-- Each selector rides in its own form: a `phx-change` input
+            outside a form throws in the browser ("form events require the
+            input to be inside a form") and could never stage a choice — the
+            reason these selectors silently did nothing. The select carries the
+            `name` its handler reads; the format rides on the form as a
+            `phx-value` (LiveView reads phx-value-* from the form on change). --%>
             <div :if={@latex_templates != []} class="mt-3">
-              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                {gettext("LaTeX template")}
-                <select
-                  id="cv-latex-template"
-                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
-                  phx-change="template"
-                  phx-value-format="latex"
-                >
-                  <option value="">{gettext("Built-in")}</option>
-                  <option
-                    :for={template <- @latex_templates}
-                    value={template.id}
-                    selected={template.id == @latex_template}
+              <form id="cv-latex-template-form" phx-change="template" phx-value-format="latex">
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {gettext("LaTeX template")}
+                  <select
+                    id="cv-latex-template"
+                    name="id"
+                    class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
                   >
-                    {template.name}
-                  </option>
-                </select>
-              </label>
+                    <option value="">{gettext("Built-in")}</option>
+                    <option
+                      :for={template <- @latex_templates}
+                      value={template.id}
+                      selected={template.id == @latex_template}
+                    >
+                      {template.name}
+                    </option>
+                  </select>
+                </label>
+              </form>
             </div>
             <div :if={@html_templates != []} class="mt-3">
-              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                {gettext("HTML template")}
-                <select
-                  id="cv-html-template"
-                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
-                  phx-change="template"
-                  phx-value-format="html"
-                >
-                  <option value="">{gettext("Built-in")}</option>
-                  <option
-                    :for={template <- @html_templates}
-                    value={template.id}
-                    selected={template.id == @html_template}
+              <form id="cv-html-template-form" phx-change="template" phx-value-format="html">
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {gettext("HTML template")}
+                  <select
+                    id="cv-html-template"
+                    name="id"
+                    class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
                   >
-                    {template.name}
-                  </option>
-                </select>
-              </label>
+                    <option value="">{gettext("Built-in")}</option>
+                    <option
+                      :for={template <- @html_templates}
+                      value={template.id}
+                      selected={template.id == @html_template}
+                    >
+                      {template.name}
+                    </option>
+                  </select>
+                </label>
+              </form>
             </div>
             <div class="mt-3">
-              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                {gettext("JSON Resume theme")}
-                <select
-                  id="cv-jsonresume-theme"
-                  class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
-                  phx-change="jsonresume_theme"
-                >
-                  <option
-                    :for={theme <- @jsonresume_themes}
-                    value={theme.id}
-                    selected={theme.id == (@jsonresume_theme || "professional")}
+              <form id="cv-jsonresume-theme-form" phx-change="jsonresume_theme">
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {gettext("JSON Resume theme")}
+                  <select
+                    id="cv-jsonresume-theme"
+                    name="theme"
+                    class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
                   >
-                    {theme.name}
-                  </option>
-                </select>
-              </label>
+                    <option
+                      :for={theme <- @jsonresume_themes}
+                      value={theme.id}
+                      selected={theme.id == (@jsonresume_theme || "professional")}
+                    >
+                      {theme.name}
+                    </option>
+                  </select>
+                </label>
+              </form>
             </div>
             <div class="mt-3 grid gap-2">
               <%= for {label, format} <- download_formats(@pdf_supported?) do %>

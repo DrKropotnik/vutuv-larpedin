@@ -64,7 +64,7 @@ defmodule VutuvWeb.CV.HtmlTest do
     refute html =~ ~s(href="/erika")
   end
 
-  test "the combined faculty/institution line keeps the normal text style" do
+  test "the combined faculty/institution line is bold like the role" do
     cv =
       update_in(cv("Text"), [:sections, Access.at(0), :entries, Access.at(0)], & &1)
       |> put_in([:sections, Access.at(0), :entries, Access.at(0), :faculty], "Faculty, School")
@@ -73,6 +73,9 @@ defmodule VutuvWeb.CV.HtmlTest do
       html = Html.render(cv, style: style)
       assert html =~ ~s(<div class="entry-faculty">Faculty, School</div>)
       assert html =~ "font-style: normal"
+      # Batch-5: bold like the entry title, in both styles.
+      assert html =~ ".entry-faculty"
+      assert html =~ ~r/\.entry-faculty \{[^}]*font-weight: 700/
     end
   end
 

@@ -29,7 +29,6 @@ defmodule Vutuv.Notifications.Emailer do
 
   require Logger
 
-  alias Swoosh.Adapters.Local.Storage.Memory
   alias Vutuv.Accounts
   alias Vutuv.Accounts.User
   alias Vutuv.Ads
@@ -39,6 +38,7 @@ defmodule Vutuv.Notifications.Emailer do
   alias Vutuv.Mailto
   alias Vutuv.Moderation
   alias Vutuv.Notifications.Bounces
+  alias Vutuv.Notifications.DevMailbox
   alias Vutuv.Operator
   alias Vutuv.Organizations.Organization
   alias Vutuv.Prefs
@@ -129,31 +129,20 @@ defmodule Vutuv.Notifications.Emailer do
     end
   end
 
-  # The dev mailbox at `/sent_emails` (`Plug.Swoosh.MailboxPreview`) only ever
-  # shows what the Swoosh **Local** adapter stores, so a development instance
-  # delivering through a real SMTP relay saw an empty page — and a delivery the
-  # relay refused looked exactly like one that succeeded, because the adapter's
-  # `{:error, _}` travelled back to callers that ignore it. Two fixes, in the
-  # one place every message passes through:
-  #
-  #   * while the dev mailbox is on and the configured adapter does not fill
-  #     the store itself, keep a copy of every attempt here — **before**
-  #     delivery, so a send the relay rejects is still visible;
-  #   * report the outcome once, as a warning, instead of letting it vanish.
+  # The dev mailbox at `/sent_emails` (batch 5: `Vutuv.Notifications.DevMailbox`)
+  # keeps a persistent copy of every attempt, so a development instance
+  # delivering through a real SMTP relay sees those messages too — and a
+  # delivery the relay refused still shows, because the copy is written
+  # **before** delivery. The archive survives restarts (the old in-memory
+  # `Plug.Swoosh.MailboxPreview` did not) and captures every adapter, since
+  # its store is the only reader now. `DevMailbox.capture/1` never raises: a
+  # dev mailbox must not take a send down with it.
   defp capture_in_dev_mailbox(email) do
-    if UI.dev_mailbox?() and capture_adapter?() do
-      Memory.push(email)
+    if UI.dev_mailbox?() do
+      DevMailbox.capture(email)
     end
 
     email
-  end
-
-  # The Local and Test adapters already store into the preview's mailbox — a
-  # second copy there would show every message twice.
-  defp capture_adapter? do
-    adapter = Application.get_env(:vutuv, Vutuv.Mailer, [])[:adapter]
-
-    adapter not in [Swoosh.Adapters.Local, Swoosh.Adapters.Test]
   end
 
   defp deliver_and_report(email) do

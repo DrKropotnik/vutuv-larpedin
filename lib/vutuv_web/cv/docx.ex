@@ -264,12 +264,12 @@ defmodule VutuvWeb.CV.Docx do
   defp entry(entry) do
     # The below-the-title line: the member's workplace choice (organization on
     # its own line under the title) or, for education, the faculty/school —
-    # both plain paragraphs in the same style as the degree text.
+    # both bold like the role title.
     sub = sub_line(entry)
 
     [
       paragraph(entry.role, bold: true, after: 20),
-      sub && paragraph(sub),
+      sub && paragraph(sub, bold: true),
       entry.period && paragraph(entry.period, muted: true),
       entry.description && description_paragraphs(entry.description)
     ]

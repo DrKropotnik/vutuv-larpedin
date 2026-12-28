@@ -65,6 +65,7 @@ defmodule VutuvWeb.CV.Latex do
     \\usepackage[margin=22mm]{geometry}
     \\usepackage{xcolor}
     \\usepackage{ragged2e}
+    \\setlength{\\JustifyingParindent}{0pt}
     \\usepackage{titlesec}
     \\usepackage[hidelinks]{hyperref}
     \\hypersetup{
@@ -147,6 +148,8 @@ defmodule VutuvWeb.CV.Latex do
   # The centred masthead: the name, the headline (plain text, Markdown
   # flattened), then one line for email/phone/profile link, one for the
   # address and one for the date of birth — each only when it has content.
+  # Contact and address lines stay at body size; headline and birthdate keep
+  # the smaller size.
   defp masthead(cv) do
     lines =
       [
@@ -185,7 +188,7 @@ defmodule VutuvWeb.CV.Latex do
 
     if parts == [],
       do: nil,
-      else: "{\\centering\\small #{Enum.join(parts, " #{@dot} ")}\\par}"
+      else: "{\\centering #{Enum.join(parts, " #{@dot} ")}\\par}"
   end
 
   defp contact_values(cv, list_key, value_key) do
@@ -206,7 +209,7 @@ defmodule VutuvWeb.CV.Latex do
         nil
 
       entries ->
-        "{\\centering\\small #{Enum.map_join(entries, " #{@dot} ", &esc(Enum.join(&1, ", ")))}\\par}"
+        "{\\centering #{Enum.map_join(entries, " #{@dot} ", &esc(Enum.join(&1, ", ")))}\\par}"
     end
   end
 
@@ -346,10 +349,10 @@ defmodule VutuvWeb.CV.Latex do
     "{\\samepage\n#{bookmark}#{lead}#{workplace}#{faculty}#{description}}\n"
   end
 
-  # A plain full-width line below the role (faculty/school or a below-title
-  # workplace), set in the same font, size and colour as the degree text.
+  # A bold full-width line below the role (faculty/school or a below-title
+  # workplace), matching the bold entry title.
   defp sub_line(value) when is_binary(value) and value != "",
-    do: "\n\\nopagebreak\n#{esc(value)}\\par"
+    do: "\n\\nopagebreak\n\\textbf{#{esc(value)}}\\par"
 
   defp sub_line(_value), do: ""
 

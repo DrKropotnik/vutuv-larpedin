@@ -821,6 +821,40 @@ a watcher-only setup, `BOUNCE_WEBHOOK_TOKEN` is not needed and can be left unset
 The full design, DSN taxonomy and a new-server runbook:
 [`production-email-and-bounces.md`](production-email-and-bounces.md).
 
+## Outbound mail encryption (OpenPGP / WKD)
+
+With the `wkd_email_encryption` installation flag on (the default), every
+outbound message is encrypted to the recipient's OpenPGP public key when one
+can be found, and sent in the clear when it cannot (encryption fails open — a
+missing key never blocks a login PIN or a notification). Keys are looked up
+through the [Web Key Directory](https://wiki.gnupg.org/WKD) scheme: for
+`local@domain`, vutuv tries the **advanced** method
+(`https://openpgpkey.<domain>/.well-known/openpgpkey/<domain>/hu/<hash>`)
+first, then the **direct** method on the recipient's own domain.
+
+**Hosted WKD ("WKD as a Service").** A domain that does not run its own WKD
+server can delegate to keys.openpgp.org with a single DNS record — CNAME
+`openpgpkey.<domain>` → `wkd.keys.openpgp.org`. keys.openpgp.org then serves
+WKD for that domain, and vutuv's advanced-method lookup finds keys with **no
+configuration change** on our side. Whether a delegation is live can be checked
+at `https://wkd.keys.openpgp.org/status/?domain=openpgpkey.<domain>`.
+
+**Public-keyserver fallback (VKS).** When neither WKD method answers, vutuv can
+fall back to a public keyserver (configuration `:public_keyserver`, default
+`https://keys.openpgp.org`, `nil`/`false` to disable). This sends the recipient
+address to a third party, so it is opt-out by configuration and documented
+alongside the flag. The fallback uses keys.openpgp.org's native **VKS
+(Verifying Key Server)** API — `GET /vks/v1/by-email/<address>`, answering with
+the address's ASCII-armored key (200) or "no key" (404). It is an exact match
+on owner-verified submissions and is rate-limited (one lookup per email per
+minute, burst 50); vutuv's 24 h negative cache fits that budget, and a 429/5xx
+reads as "no key" (fail open). Note: the older HKP `op=vindex` interface is
+**not** supported by keys.openpgp.org and must not be used.
+
+Recipients publish their own key by submitting it to keys.openpgp.org (which
+verifies ownership by email) or by serving WKD from their domain; vutuv never
+uploads keys on a member's behalf.
+
 ## Backups
 
 Two things hold all state:

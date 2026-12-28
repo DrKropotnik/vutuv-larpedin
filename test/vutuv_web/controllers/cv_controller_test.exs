@@ -466,6 +466,47 @@ defmodule VutuvWeb.CVControllerTest do
       refute wikipedia =~ "alpha-tag"
       assert wikipedia =~ "Erika Beispiel"
     end
+
+    test "a saved style is applied to downloads without ?style, and ?style overrides it", %{
+      conn: conn
+    } do
+      {conn, user} = login_with_profile(conn)
+      Repo.update!(Changeset.change(user, cv_style: "wikipedia"))
+
+      # No ?style → the persisted wikipedia style.
+      body = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
+      assert body =~ ~s(<body class="cv-style-wikipedia">)
+
+      # An explicit ?style=classic wins for this download.
+      classic =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/html?#{[style: "classic"]}")
+        |> html_response(200)
+
+      assert classic =~ ~s(<body class="cv-style-classic">)
+    end
+
+    test "a saved ignore_auto_hide is applied to HTML downloads, and ?ignore_auto_hide=0 overrides",
+         %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+      werkstudent = Repo.get_by(WorkExperience, title: "Werkstudent", user_id: user.id)
+      Repo.update!(Changeset.change(werkstudent, auto_hide?: true))
+      Repo.update!(Changeset.change(user, cv_ignore_auto_hide?: true))
+
+      # No param → the persisted preference brings the auto-hidden entry back.
+      body = conn |> get(~p"/#{user}/cv/download/html") |> html_response(200)
+      assert body =~ "Werkstudent"
+
+      # An explicit ?ignore_auto_hide=0 wins for this download.
+      hidden =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/html?#{[ignore_auto_hide: "0"]}")
+        |> html_response(200)
+
+      refute hidden =~ "Werkstudent"
+    end
   end
 
   describe "the downloads" do
@@ -677,7 +718,8 @@ defmodule VutuvWeb.CVControllerTest do
       assert body =~
                ~S(\textbf{BSc, Informatik}\nobreak\hfill\mbox{\small 2014 \textendash{} 2018}\par)
 
-      assert body =~ "\\nopagebreak\nFaculty 0, Universit\\\"{a}t Bremen\\par"
+      # Batch-5: the faculty sub-line is bold like the role title.
+      assert body =~ "\\nopagebreak\n\\textbf{Faculty 0, Universit\\\"{a}t Bremen}\\par"
 
       # The description's Markdown list becomes a real itemize; inline
       # markers are stripped, the link's URL survives as text (issue #920).
@@ -702,12 +744,13 @@ defmodule VutuvWeb.CVControllerTest do
 
       tex = conn |> recycle() |> get(~p"/#{user}/cv/download/tex") |> response(200)
       assert tex =~ ~S(\textbf{Senior Developer}\nobreak)
-      assert tex =~ "\\nopagebreak\nACME GmbH\\par"
+      # Batch-5: the below-title workplace is bold like the role title.
+      assert tex =~ "\\nopagebreak\n\\textbf{ACME GmbH}\\par"
       refute tex =~ "Senior Developer, ACME GmbH"
 
       typst = conn |> recycle() |> get(~p"/#{user}/cv/download/typst") |> response(200)
       assert typst =~ "#heading(level: 2)[Senior Developer]"
-      assert typst =~ "\nACME GmbH\n"
+      assert typst =~ ~s|\n#text(weight: "bold")[ACME GmbH]|
       refute typst =~ "Senior Developer, ACME GmbH"
 
       for format <- ~w(docx odt) do

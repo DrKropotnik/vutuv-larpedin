@@ -241,6 +241,19 @@ defmodule Vutuv.Accounts.User do
     # default. Never cast from the CV builder itself — the downloads carry an
     # explicit `?engine=` when the member picks one for that export.
     field(:cv_pdf_engine, :string)
+    # Batch 5: the builder's export choices that used to live for the socket's
+    # life only. `cv_style` is "classic"/"wikipedia" (nil = classic); the
+    # template columns hold a CvTemplate id (nil = the built-in renderer / the
+    # default professional theme); `cv_ignore_auto_hide?` and `cv_sign_pdf?`
+    # are the HTML-view and PDF-signing toggles. All written only through
+    # Vutuv.CvSelection's explicit builder save; every per-export query
+    # parameter still overrides them.
+    field(:cv_style, :string)
+    field(:cv_latex_template, :string)
+    field(:cv_html_template, :string)
+    field(:cv_jsonresume_theme, :string)
+    field(:cv_ignore_auto_hide?, :boolean, default: false)
+    field(:cv_sign_pdf?, :boolean, default: true)
     field(:noindex?, :boolean, default: false)
     # The AI counterpart to noindex?: true = AI agents and LLMs may not use
     # this member's content. Independent axes (VutuvWeb.ContentPolicy). The

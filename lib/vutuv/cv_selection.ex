@@ -171,6 +171,10 @@ defmodule Vutuv.CvSelection do
                Keyword.get(opts, :original_section_order)
              ),
            :ok <- persist_entry_periods(cv, Keyword.get(opts, :entry_periods)),
+           :ok <- persist_style(user, Keyword.get(opts, :style)),
+           :ok <- persist_templates(user, Keyword.get(opts, :templates)),
+           :ok <- persist_ignore_auto_hide(user, Keyword.get(opts, :ignore_auto_hide)),
+           :ok <- persist_sign_pdf(user, Keyword.get(opts, :sign_pdf)),
            :ok <- persist_entries(cv, hide) do
         user
       else
@@ -294,6 +298,55 @@ defmodule Vutuv.CvSelection do
   end
 
   defp persist_entry_periods(_cv, _periods), do: :ok
+
+  # Batch 5: the builder's export choices that used to live for the socket's
+  # life only. Each is written on an explicit save and only when the value is
+  # one this surface offers — a stale builder page can never reset a choice by
+  # omission (the same discipline as the period/workplace options above).
+  defp persist_style(user, style) when style in [:classic, :wikipedia, "classic", "wikipedia"] do
+    value = to_string(style)
+    if user.cv_style == value, do: :ok, else: update_user(user, %{cv_style: value})
+  end
+
+  defp persist_style(_user, _style), do: :ok
+
+  # The three template/theme selections, as `{opt key, users column}`. A key
+  # that is absent leaves the stored choice alone; a nil value is the explicit
+  # "built-in renderer" choice and is stored as nil.
+  @template_columns [
+    {:latex_template, :cv_latex_template},
+    {:html_template, :cv_html_template},
+    {:jsonresume_theme, :cv_jsonresume_theme}
+  ]
+
+  defp persist_templates(user, templates) when is_map(templates) do
+    attrs =
+      for {opt_key, column} <- @template_columns,
+          Map.has_key?(templates, opt_key),
+          value = Map.fetch!(templates, opt_key),
+          is_nil(value) or is_binary(value),
+          Map.get(user, column) != value,
+          into: %{},
+          do: {column, value}
+
+    update_user(user, attrs)
+  end
+
+  defp persist_templates(_user, _templates), do: :ok
+
+  defp persist_ignore_auto_hide(user, value) when is_boolean(value) do
+    if user.cv_ignore_auto_hide? == value,
+      do: :ok,
+      else: update_user(user, %{cv_ignore_auto_hide?: value})
+  end
+
+  defp persist_ignore_auto_hide(_user, _value), do: :ok
+
+  defp persist_sign_pdf(user, value) when is_boolean(value) do
+    if user.cv_sign_pdf? == value, do: :ok, else: update_user(user, %{cv_sign_pdf?: value})
+  end
+
+  defp persist_sign_pdf(_user, _value), do: :ok
 
   defp normalize_period_mode(value) when value in ["months", "seasons", :months, :seasons],
     do: to_string(value)

@@ -166,11 +166,27 @@ defmodule VutuvWeb.CV.LatexTest do
       refute tex =~ "\\justifying\n\\url"
     end
 
-    test "centres the contact and address masthead lines" do
+    test "centres the contact and address masthead lines at body size" do
       tex = Latex.render(cv(%{email: "erika@example.com", address_lines: ["Berlin"]}))
 
-      assert tex =~ "{\\centering\\small \\href{mailto:erika@example.com}"
-      assert tex =~ ~S({\centering\small Berlin\par})
+      # Batch-5 (git archaeology 7e9e6547..239fb64b): the email/phone/address
+      # lines were body size before the fork's 4776bb79 shrank them — they
+      # stay body size, no \small (the headline keeps its smaller size).
+      assert tex =~ "{\\centering \\href{mailto:erika@example.com}"
+      assert tex =~ ~S({\centering Berlin\par})
+      refute tex =~ ~S({\centering\small \href)
+      refute tex =~ ~S({\centering\small Berlin)
+    end
+
+    test "zeroes the ragged2e justified indent so later entries are not indented" do
+      tex = Latex.render(cv())
+
+      # ragged2e captures \JustifyingParindent at package-load time, before
+      # the template's \setlength{\parindent}{0pt}; every \justifying then
+      # re-applied the class default (~16.94pt) to the entry role lines —
+      # the "entries after the first are indented" bug (batch-5 finding A).
+      assert tex =~ ~S(\usepackage{ragged2e})
+      assert tex =~ ~S(\setlength{\JustifyingParindent}{0pt})
     end
 
     test "renders clickable mailto and tel contact links" do
@@ -207,7 +223,7 @@ defmodule VutuvWeb.CV.LatexTest do
       assert tex =~ "\\item Built things"
     end
 
-    test "renders a faculty as a plain line in the degree text style" do
+    test "renders the faculty as a bold line matching the entry title" do
       sections = [
         %{
           heading: "Education",
@@ -224,9 +240,9 @@ defmodule VutuvWeb.CV.LatexTest do
 
       tex = Latex.render(cv(%{sections: sections}))
 
-      # Same font, size and colour as the degree text — no \small, no muted
-      # colour — on its own line under the title.
-      assert tex =~ "\\nopagebreak\nFaculty 0\\par"
+      # Bold like the role title (batch-5 instruction), on its own line
+      # under it — no muted colour.
+      assert tex =~ "\\nopagebreak\n\\textbf{Faculty 0}\\par"
       refute tex =~ "cvmuted"
     end
 
@@ -249,7 +265,7 @@ defmodule VutuvWeb.CV.LatexTest do
       tex = Latex.render(cv(%{sections: sections}))
 
       assert tex =~ "\\textbf{Engineer}"
-      assert tex =~ "\\nopagebreak\nAcme\\par"
+      assert tex =~ "\\nopagebreak\n\\textbf{Acme}\\par"
     end
 
     test "concise modes keep the plain item description" do
@@ -273,7 +289,7 @@ defmodule VutuvWeb.CV.LatexTest do
     test "shows the city line from the CV data" do
       tex = Latex.render(cv(%{address_lines: ["Berlin"]}))
 
-      assert tex =~ ~S({\centering\small Berlin\par})
+      assert tex =~ ~S({\centering Berlin\par})
       refute tex =~ "Muster"
     end
 

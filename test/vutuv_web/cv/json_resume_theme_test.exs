@@ -224,4 +224,13 @@ defmodule VutuvWeb.CV.JsonResumeThemeTest do
   test "the registry lists the bundled professional theme" do
     assert Enum.any?(JsonResumeTheme.themes(), &(&1.id == "professional"))
   end
+
+  test "the organization and faculty sub-lines are bold like the title" do
+    html = JsonResumeTheme.render(cv())
+
+    # Batch-5: bold sub-lines on every CV surface — the professional theme's
+    # org/faculty lines carry font-weight: 700 in the theme CSS.
+    assert html =~ ~r/\.entry-org \{[^}]*font-weight: 700/
+    assert html =~ ~r/\.entry-faculty \{[^}]*font-weight: 700/
+  end
 end

@@ -212,12 +212,12 @@ defmodule VutuvWeb.CV.Odt do
 
     # The below-the-title line: the member's workplace choice (organization on
     # its own line under the title) or, for education, the faculty/school —
-    # both plain paragraphs in the same style as the degree text.
+    # both bold like the role title.
     sub = sub_line(entry)
 
     [
       role_p,
-      sub && p(sub),
+      sub && bold_p(sub),
       entry.period && p(entry.period, "CVMuted"),
       entry.description && description_paragraphs(entry.description)
     ]
@@ -295,6 +295,10 @@ defmodule VutuvWeb.CV.Odt do
 
   defp heading(text) do
     ~s(<text:h text:style-name="CVHeading" text:outline-level="1">#{esc(text)}</text:h>)
+  end
+
+  defp bold_p(text) do
+    ~s(<text:p><text:span text:style-name="CVBold">#{esc(text)}</text:span></text:p>)
   end
 
   defp p(text, style \\ nil) do

@@ -145,12 +145,20 @@ defmodule Vutuv.Outbound.Wkd do
     end
   end
 
-  # keys.openpgp.org's hkp interface: a verified-index lookup answers with
-  # the address's ASCII-armored public key(s); WKD's contract is binary, so
-  # the armor comes off here and the caller never sees it.
+  # Hagrid's native VKS (Verifying Key Server) interface — keys.openpgp.org
+  # does **not** support HKP `op=vindex` (it answers 400 "Invalid request";
+  # the API docs state it outright), so the old fallback never worked.
+  # VKS answers `GET /vks/v1/by-email/<address>` with the address's
+  # ASCII-armored public key(s) (200) or 404 "No key found for email address";
+  # WKD's contract is binary, so the armor comes off here and the caller never
+  # sees it. Exact match only, owner opt-in required, rate-limited (one lookup
+  # per email per minute, burst 50) — the 24 h negative cache above fits that
+  # budget; 429/5xx read as :miss (fail open) through req_get/2.
   defp fetch_public_keyserver(base, local, domain, opts) do
-    address = URI.encode_www_form("#{local}@#{domain}")
-    url = "#{base}/pks/lookup?op=vindex&search=#{address}&options=mr"
+    # Both halves are percent-encoded so a stray `/` or `?` in a stored
+    # address can never extend the path; Hagrid decodes the path parameter.
+    address = URI.encode_www_form(local) <> "%40" <> URI.encode(domain)
+    url = "#{base}/vks/v1/by-email/#{address}"
 
     case fetch(url, opts) do
       {:ok, armored} ->
