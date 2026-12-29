@@ -1,8 +1,9 @@
 defmodule Vutuv.Profiles.CustomSectionEntry do
   @moduledoc """
-  One entry inside a member-defined section (phase 4e): a title and optional
+  One entry inside a member-defined section (phase 4e): optional title,
   organization, description (Markdown) and date range — the same shape a CV
-  entry has everywhere else.
+  entry has everywhere else. Title may be blank (for example a plain list of
+  organizations), but an entry needs at least a title or an organization.
   """
 
   use VutuvWeb, :model
@@ -36,12 +37,23 @@ defmodule Vutuv.Profiles.CustomSectionEntry do
     entry
     |> cast(params, @cast_fields)
     |> ChangesetHelpers.trim_fields([:title, :organization])
-    |> validate_required([:title])
     |> validate_length(:title, max: 255)
     |> validate_length(:organization, max: 255)
     |> validate_length(:description, max: 10_000)
     |> ChangesetHelpers.validate_period()
+    |> require_title_or_organization()
   end
+
+  defp require_title_or_organization(changeset) do
+    if present?(get_field(changeset, :title)) or
+         present?(get_field(changeset, :organization)) do
+      changeset
+    else
+      add_error(changeset, :title, "Enter a title or an organization")
+    end
+  end
+
+  defp present?(value), do: is_binary(value) and String.trim(value) != ""
 
   defimpl Phoenix.Param do
     def to_param(%{id: id}), do: id

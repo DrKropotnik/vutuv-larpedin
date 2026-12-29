@@ -135,6 +135,36 @@ defmodule VutuvWeb.MirrorController do
     |> Enum.join(", ")
   end
 
+  def force_link(conn, %{"id" => id} = params) do
+    with_owned_config(conn, id, fn config ->
+      with {:ok, candidate} <- Jason.decode(params["candidate"] || ""),
+           {:ok, _record} <-
+             Sync.force_link(
+               config,
+               Map.put(candidate, "subject_id", params["subject_id"])
+             ) do
+        conn
+        |> put_flash(:info, gettext("Linked to your existing entry and marked it diverged."))
+        |> redirect(to: ~p"/settings/mirrors")
+      else
+        _ ->
+          conn
+          |> put_flash(:error, gettext("That entry could not be linked."))
+          |> redirect(to: ~p"/settings/mirrors")
+      end
+    end)
+  end
+
+  def mark_diverged(conn, %{"record_id" => record_id}) do
+    with_owned_record(conn, record_id, fn record ->
+      {:ok, _record} = Mirror.mark_diverged(record)
+
+      conn
+      |> put_flash(:info, gettext("Marked as diverged."))
+      |> redirect(to: ~p"/settings/mirrors")
+    end)
+  end
+
   def update_token(conn, %{"id" => id, "mirror" => %{"token" => token}}) do
     user = conn.assigns[:user]
 

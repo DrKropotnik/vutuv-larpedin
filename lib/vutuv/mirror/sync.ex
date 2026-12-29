@@ -91,7 +91,7 @@ defmodule Vutuv.Mirror.Sync do
          {:ok, base} <- api_base(config),
          {:ok, profile} <- fetch_profile(base, config.remote_slug, token),
          {:ok, identity} <- sync_identity(config, profile),
-         {:ok, section_summary} <- sync_sections(config, base, token) do
+         {:ok, section_summary} <- sync_sections(config, base, token, profile) do
       summary = Map.merge(identity, section_summary)
       Mirror.mark_synced(config, summary)
       {:ok, summary}
@@ -138,16 +138,17 @@ defmodule Vutuv.Mirror.Sync do
          {:ok, profile} <- fetch_profile(base, config.remote_slug, token) do
       headline = headline_candidate(config, profile)
 
-      sections = Enum.map(wanted_sections(config), &preview_section(config, base, token, &1))
+      sections =
+        Enum.map(wanted_sections(config), &preview_section(config, base, token, profile, &1))
 
       {:ok, %{headline: headline, sections: sections}}
     end
   end
 
-  defp preview_section(config, base, token, section) do
+  defp preview_section(config, base, token, profile, section) do
     {schema, from_entry} = Map.fetch!(sections_map(), section)
 
-    case fetch_section(base, config.remote_slug, section, token) do
+    case fetch_section(base, config.remote_slug, section, token, profile) do
       {:ok, entries} ->
         {section, classify_section(config, section, schema, from_entry, entries)}
 
@@ -283,12 +284,27 @@ defmodule Vutuv.Mirror.Sync do
     schema = section_schema(section)
     attrs = candidate["attrs"] || %{}
 
-    case schema |> build_struct(config.user_id) |> schema.changeset(attrs) |> Repo.insert() do
+    changeset =
+      schema
+      |> build_struct(config.user_id)
+      |> schema.changeset(attrs)
+
+    case Repo.insert(changeset, mode: :savepoint) do
       {:ok, row} ->
-        insert_record(config, section, row, candidate["remote_id"], attrs)
+        finish_add(config, section, row, candidate["remote_id"], attrs, tally)
+
+      {:error, _} ->
+        bump(tally, :skipped, section)
+    end
+  end
+
+  defp finish_add(config, section, row, remote_id, attrs, tally) do
+    case insert_record(config, section, row, remote_id, attrs) do
+      :ok ->
         bump(tally, :created, section)
 
       {:error, _} ->
+        Repo.delete(row, mode: :savepoint)
         bump(tally, :skipped, section)
     end
   end
@@ -301,8 +317,21 @@ defmodule Vutuv.Mirror.Sync do
         bump(tally, :skipped, section)
 
       row ->
-        insert_record(config, section, row, candidate["remote_id"], candidate["attrs"] || %{})
-        bump(tally, :linked, section)
+        insert_link_record(
+          config,
+          section,
+          row,
+          candidate["remote_id"],
+          candidate["attrs"] || %{},
+          tally
+        )
+    end
+  end
+
+  defp insert_link_record(config, section, row, remote_id, attrs, tally) do
+    case insert_record(config, section, row, remote_id, attrs) do
+      :ok -> bump(tally, :linked, section)
+      {:error, _} -> bump(tally, :skipped, section)
     end
   end
 
@@ -313,17 +342,27 @@ defmodule Vutuv.Mirror.Sync do
     case {owned_subject(schema, config, candidate["subject_id"]),
           owned_record(config, candidate["record_id"])} do
       {%{id: _} = row, %Record{id: _} = record} ->
-        case row |> schema.changeset(attrs) |> Repo.update() do
-          {:ok, row} ->
-            refresh_record(record, schema, row, attrs)
-            bump(tally, :updated, section)
-
-          {:error, _} ->
-            bump(tally, :skipped, section)
-        end
+        update_subject(schema, row, record, attrs, section, tally)
 
       _ ->
         bump(tally, :skipped, section)
+    end
+  end
+
+  defp update_subject(schema, row, record, attrs, section, tally) do
+    case row |> schema.changeset(attrs) |> Repo.update(mode: :savepoint) do
+      {:ok, row} ->
+        finish_update(record, schema, row, attrs, section, tally)
+
+      {:error, _} ->
+        bump(tally, :skipped, section)
+    end
+  end
+
+  defp finish_update(record, schema, row, attrs, section, tally) do
+    case refresh_record(record, schema, row, attrs) do
+      :ok -> bump(tally, :updated, section)
+      {:error, _} -> bump(tally, :skipped, section)
     end
   end
 
@@ -335,16 +374,24 @@ defmodule Vutuv.Mirror.Sync do
         bump(tally, :skipped, section)
 
       record ->
-        case owned_subject(schema, config, record.subject_id) do
-          nil ->
-            Repo.delete!(record)
-            bump(tally, :removed, section)
+        remove_subject(schema, config, record, tally, section)
+    end
+  end
 
-          row ->
-            Repo.delete!(row)
-            Repo.delete!(record)
-            bump(tally, :removed, section)
-        end
+  defp remove_subject(schema, config, record, tally, section) do
+    case owned_subject(schema, config, record.subject_id) do
+      nil ->
+        delete_record_and_bump(record, tally, section)
+
+      row ->
+        delete_subject_and_record(row, record, tally, section)
+    end
+  end
+
+  defp delete_subject_and_record(row, record, tally, section) do
+    case Repo.delete(row, mode: :savepoint) do
+      {:ok, _} -> delete_record_and_bump(record, tally, section)
+      {:error, _} -> bump(tally, :skipped, section)
     end
   end
 
@@ -356,7 +403,8 @@ defmodule Vutuv.Mirror.Sync do
         bump(tally, :skipped, "profile")
 
       user ->
-        case User.changeset(user, %{"headline" => attrs["headline"]}) |> Repo.update() do
+        case User.changeset(user, %{"headline" => attrs["headline"]})
+             |> Repo.update(mode: :savepoint) do
           {:ok, _} -> bump_headline(tally, "profile")
           {:error, _} -> bump(tally, :skipped, "profile")
         end
@@ -364,6 +412,13 @@ defmodule Vutuv.Mirror.Sync do
   end
 
   defp apply_candidate(_config, _candidate, tally), do: tally
+
+  defp delete_record_and_bump(record, tally, section) do
+    case Repo.delete(record, mode: :savepoint) do
+      {:ok, _} -> bump(tally, :removed, section)
+      {:error, _} -> bump(tally, :skipped, section)
+    end
+  end
 
   defp section_schema(section) do
     {schema, _} = Map.fetch!(sections_map(), section)
@@ -411,7 +466,11 @@ defmodule Vutuv.Mirror.Sync do
       remote_data: attrs,
       last_synced_at: now
     })
-    |> Repo.insert!()
+    |> Repo.insert(mode: :savepoint)
+    |> case do
+      {:ok, _record} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
   end
 
   defp refresh_record(record, schema, row, attrs) do
@@ -424,7 +483,63 @@ defmodule Vutuv.Mirror.Sync do
       remote_data: attrs,
       last_synced_at: now
     })
-    |> Repo.update!()
+    |> Repo.update(mode: :savepoint)
+    |> case do
+      {:ok, _record} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
+  Force-link a remote entry to a chosen existing local row, even when their
+  content differs or the match was ambiguous. The record lands `"diverged"`:
+  the local row is kept untouched, and the mirrors page offers Keep local /
+  Take remote from there.
+  """
+  def force_link(%Config{} = config, params) when is_map(params) do
+    section = params["section"]
+    attrs = params["attrs"] || %{}
+    remote_id = params["remote_id"]
+    subject_id = params["subject_id"]
+
+    with section when is_binary(section) <- section,
+         true <- Map.has_key?(sections_map(), section),
+         remote_id when is_binary(remote_id) and remote_id != "" <- remote_id,
+         schema = section_schema(section),
+         %{id: _} = row <- owned_subject(schema, config, subject_id),
+         nil <- existing_record(config, section, remote_id) do
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+      %Record{user_id: config.user_id, mirror_config_id: config.id}
+      |> Record.changeset(%{
+        subject_kind: section,
+        subject_id: row.id,
+        remote_id: remote_id,
+        state: "diverged",
+        fingerprint: fingerprint(current_attrs(schema, row)),
+        remote_data: attrs,
+        last_synced_at: now
+      })
+      |> Repo.insert()
+      |> case do
+        {:ok, record} -> {:ok, record}
+        {:error, reason} -> {:error, reason}
+      end
+    else
+      %Record{} -> {:error, :already_linked}
+      nil -> {:error, :invalid}
+      _ -> {:error, :invalid}
+    end
+  end
+
+  defp existing_record(config, section, remote_id) do
+    Repo.one(
+      from(r in Record,
+        where:
+          r.mirror_config_id == ^config.id and r.subject_kind == ^section and
+            r.remote_id == ^remote_id
+      )
+    )
   end
 
   # ── preview classification ──
@@ -449,7 +564,7 @@ defmodule Vutuv.Mirror.Sync do
     # normalise both through `dump_id/1` so the managed-row exclusion actually
     # matches instead of comparing a binary against a string.
     managed = MapSet.new(records, &dump_id(&1.subject_id))
-    unmanaged = unmanaged_rows(schema, config.user_id, managed)
+    unmanaged = unmanaged_rows(section, schema, config.user_id, managed)
 
     # The ids the remote currently lists — filter before building the set:
     # `MapSet.new/2` transforms, it does not filter (passing a predicate here
@@ -524,6 +639,7 @@ defmodule Vutuv.Mirror.Sync do
   end
 
   defp local_note("local"), do: "kept local"
+  defp local_note("diverged"), do: "marked diverged"
   defp local_note(_state), do: "edited locally"
 
   defp update_or_invalid_candidate(section, record, subject, schema, attrs, remote_id) do
@@ -592,8 +708,11 @@ defmodule Vutuv.Mirror.Sync do
           %{
             type: :link_ambiguous,
             section: section,
+            remote_id: remote_id,
+            attrs: attrs,
             title: title,
-            note: "#{length(many)} identical local rows — resolve manually"
+            note: "#{length(many)} identical local rows — resolve manually",
+            link_options: link_options(unmanaged)
           }
         ]
 
@@ -609,7 +728,8 @@ defmodule Vutuv.Mirror.Sync do
                 attrs: attrs,
                 remote_id: remote_id,
                 title: title,
-                facts: facts
+                facts: facts,
+                link_options: link_options(unmanaged)
               }
             ]
 
@@ -619,15 +739,20 @@ defmodule Vutuv.Mirror.Sync do
     end
   end
 
+  defp link_options(unmanaged) do
+    Enum.map(unmanaged, &%{id: &1.id, title: &1.title || &1.id})
+  end
+
   # The local rows no record points at — the pool a `:link` candidate can
   # adopt. Fingerprinted with the same machinery the diverge check uses, so
   # "identical" means byte-identical canonical attrs.
-  defp unmanaged_rows(schema, user_id, managed_ids) do
+  defp unmanaged_rows(section, schema, user_id, managed_ids) do
     from(r in schema, where: r.user_id == ^user_id)
     |> Repo.all()
     |> Enum.reject(&MapSet.member?(managed_ids, &1.id))
     |> Enum.map(fn row ->
-      %{id: row.id, fp: fingerprint(current_attrs(schema, row))}
+      attrs = current_attrs(schema, row)
+      %{id: row.id, fp: fingerprint(attrs), title: candidate_title(section, attrs)}
     end)
   end
 
@@ -791,12 +916,12 @@ defmodule Vutuv.Mirror.Sync do
     end
   end
 
-  defp sync_sections(config, base, token) do
+  defp sync_sections(config, base, token, profile) do
     wanted = wanted_sections(config)
 
     results =
       Enum.map(wanted, fn section ->
-        case fetch_section(base, config.remote_slug, section, token) do
+        case fetch_section(base, config.remote_slug, section, token, profile) do
           {:ok, entries} -> {section, apply_section(config, section, entries)}
           # `inspect/1` so a sync summary is always Jason-encodable (an error
           # reason can be a tuple like `{:http, 404}`).
@@ -807,7 +932,33 @@ defmodule Vutuv.Mirror.Sync do
     {:ok, Map.new(results)}
   end
 
-  defp fetch_section(base, slug, section, token) do
+  # Upstream vutuv.de has no `/users/:slug/educations` route, but its profile
+  # document carries the full `educations` list inline with ids and fields.
+  defp profile_section_key("educations"), do: "educations"
+  defp profile_section_key(_section), do: nil
+
+  defp fetch_section(base, slug, section, token, profile) do
+    case inline_section_entries(profile, section) do
+      {:ok, entries} -> {:ok, entries}
+      {:error, reason} -> {:error, reason}
+      :fetch -> fetch_section_route(base, slug, section, token)
+    end
+  end
+
+  defp inline_section_entries(profile, section) do
+    case profile_section_key(section) do
+      nil ->
+        :fetch
+
+      key ->
+        case profile do
+          %{^key => entries} when is_list(entries) -> {:ok, entries}
+          _ -> {:error, :bad_json}
+        end
+    end
+  end
+
+  defp fetch_section_route(base, slug, section, token) do
     case Http.get("#{base}/api/2.0/users/#{slug}/#{section}", token) do
       {:ok, %{status: 200, body: body}} ->
         with {:ok, doc} <- Http.decode_json(body),

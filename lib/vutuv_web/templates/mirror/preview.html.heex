@@ -70,6 +70,62 @@ offered as links instead of duplicates, and deletions arrive unticked. --%>
         </div>
       </.form>
 
+      <%= for {section, candidates} <- @plan.sections,
+                c <- candidates,
+                options = Map.get(c, :link_options) || [],
+                options != [],
+                c[:remote_id] do %>
+        <form
+          action={~p"/settings/mirrors/#{@config.id}/force_link"}
+          method="post"
+          class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"
+        >
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <input
+            type="hidden"
+            name="candidate"
+            value={Jason.encode!(%{section: section, remote_id: c.remote_id, attrs: Map.get(c, :attrs) || %{}})}
+          />
+          <span class="font-medium">{candidate_label(c)}</span>
+          <label class="text-slate-600 dark:text-slate-400" for={"force-link-#{section}-#{c.remote_id}"}>
+            {gettext("Force-link to an existing entry")}:
+          </label>
+          <select
+            id={"force-link-#{section}-#{c.remote_id}"}
+            name="subject_id"
+            class="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
+          >
+            <option :for={opt <- options} value={opt.id}>{opt.title}</option>
+          </select>
+          <button
+            type="submit"
+            class="rounded-md bg-slate-700 px-3 py-1 text-sm font-semibold text-white hover:bg-slate-800"
+          >
+            {gettext("Force-link & mark diverged")}
+          </button>
+        </form>
+      <% end %>
+
+      <%= for {_section, candidates} <- @plan.sections,
+                c <- candidates,
+                c[:type] == :update,
+                c[:record_id] do %>
+        <form
+          action={~p"/settings/mirrors/records/#{c.record_id}/mark_diverged"}
+          method="post"
+          class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"
+        >
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <span class="font-medium">{candidate_label(c)}</span>
+          <button
+            type="submit"
+            class="rounded-md bg-slate-700 px-3 py-1 text-sm font-semibold text-white hover:bg-slate-800"
+          >
+            {gettext("Mark as diverged — keep local")}
+          </button>
+        </form>
+      <% end %>
+
       <%!-- Info rows: what the remote could not serve, what the local form
       would reject, what diverged and waits on the mirrors page. No boxes —
       these need the member's decision elsewhere, not a tick. --%>

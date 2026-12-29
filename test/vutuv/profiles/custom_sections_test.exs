@@ -84,6 +84,26 @@ defmodule Vutuv.Profiles.CustomSectionsTest do
       assert Enum.map(loaded.entries, & &1.title) == ["Two", "One"]
     end
 
+    test "entries allow a blank title when an organization is present" do
+      user = insert(:user)
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Affiliations"})
+
+      assert {:ok, entry} =
+               CustomSections.create_entry(section, %{"organization" => "Professional Body"})
+
+      assert entry.title == nil
+      assert entry.organization == "Professional Body"
+
+      changeset =
+        CustomSectionEntry.changeset(%CustomSectionEntry{section_id: section.id}, %{
+          "title" => " ",
+          "organization" => nil
+        })
+
+      refute changeset.valid?
+      assert {"Enter a title or an organization", _} = changeset.errors[:title]
+    end
+
     test "entries get unique ids and validate dates" do
       user = insert(:user)
       {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})

@@ -6,6 +6,7 @@ defmodule Vutuv.MirrorTest do
   alias Vutuv.Mirror
   alias Vutuv.Mirror.Config
   alias Vutuv.Mirror.Record
+  alias Vutuv.Profiles.Language
   alias Vutuv.Profiles.WorkExperience
   alias Vutuv.Repo
 
@@ -448,6 +449,37 @@ defmodule Vutuv.MirrorTest do
     assert Repo.one(Record) == nil
   end
 
+  test "preview sources educations from the inline profile document" do
+    user = insert(:user)
+    config = mirror_config(user)
+
+    stub(
+      Map.merge(nodeinfo_routes(), %{
+        "/api/2.0/users/ada" =>
+          {200,
+           Jason.encode!(%{
+             "educations" => [
+               %{
+                 "id" => "e1",
+                 "school" => "Acme University",
+                 "degree" => "BSc",
+                 "field_of_study" => "Computer Science",
+                 "kind" => "university",
+                 "description" => nil,
+                 "start" => "2010",
+                 "end" => "2014"
+               }
+             ]
+           })}
+      })
+    )
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :add, title: "BSc, Acme University"}] =
+             section_candidates(plan, "educations")
+  end
+
   test "a section the remote does not serve shows as info, never as silence" do
     user = insert(:user)
     config = mirror_config(user)
@@ -499,6 +531,102 @@ defmodule Vutuv.MirrorTest do
     {:ok, tally} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [id])
     assert tally.headline
     assert Repo.reload(user).headline == "Remote headline"
+  end
+
+  test "a failing candidate rolls back its savepoint and apply continues" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local_language = insert(:language, user: user, language_code: "zh", proficiency: "native")
+
+    stub(
+      Map.merge(nodeinfo_routes(), %{
+        "/api/2.0/users/ada" => {200, "{}"},
+        "/api/2.0/users/ada/languages" =>
+          {200,
+           Jason.encode!(%{
+             "entries" => [%{"id" => "l1", "code" => "zh", "proficiency" => "a2"}]
+           })},
+        "/api/2.0/users/ada/work_experiences" =>
+          {200, Jason.encode!(%{"entries" => [work_entry()]})}
+      })
+    )
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :add, id: language_id}] = section_candidates(plan, "languages")
+    assert [%{type: :add, id: work_id}] = section_candidates(plan, "work_experiences")
+
+    # The language insert violates the per-member unique (user_id,
+    # language_code) index; the old transaction aborted and the next candidate
+    # raised 25P02. With per-candidate savepoints the work row still applies.
+    {:ok, tally} =
+      Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [language_id, work_id])
+
+    assert tally.skipped == 1
+    assert tally.created == 1
+    assert Repo.get!(Language, local_language.id).proficiency == "native"
+    assert Repo.get_by(WorkExperience, user_id: user.id, title: "Engineer")
+    assert Enum.map(Repo.all(Record), & &1.remote_id) == ["w1"]
+  end
+
+  test "force-link attaches an existing row as diverged even when content differs" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local = insert(:language, user: user, language_code: "zh", proficiency: "native")
+
+    stub(
+      Map.merge(nodeinfo_routes(), %{
+        "/api/2.0/users/ada" => {200, "{}"},
+        "/api/2.0/users/ada/languages" =>
+          {200,
+           Jason.encode!(%{
+             "entries" => [%{"id" => "l1", "code" => "zh", "proficiency" => "a2"}]
+           })}
+      })
+    )
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    [add] = section_candidates(plan, "languages")
+    assert [%{id: option_id}] = add.link_options
+    assert option_id == local.id
+
+    assert {:ok, record} =
+             Mirror.Sync.force_link(config, %{
+               "section" => "languages",
+               "remote_id" => "l1",
+               "subject_id" => local.id,
+               "attrs" => %{"language_code" => "zh", "proficiency" => "a2"}
+             })
+
+    assert record.state == "diverged"
+    assert record.subject_id == local.id
+    assert Repo.get!(Language, local.id).proficiency == "native"
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :diverged, note: "marked diverged"}] =
+             section_candidates(plan, "languages")
+  end
+
+  test "mark_diverged keeps the local row and stops update candidates" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local = local_work(user)
+    stub_work([work_entry()])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    [link] = section_candidates(plan, "work_experiences")
+    {:ok, _} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [link.id])
+
+    stub_work([work_entry("w1", "Senior Engineer")])
+    record = Repo.one(Record)
+    {:ok, record} = Mirror.mark_diverged(record)
+    assert record.state == "diverged"
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :diverged}] = section_candidates(plan, "work_experiences")
+    assert Repo.reload(local).title == "Engineer"
   end
 
   test "a tampered payload cannot touch another member's rows" do

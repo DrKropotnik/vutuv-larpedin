@@ -75,7 +75,9 @@
       <ul :if={@entries != []} class="divide-y divide-slate-100 dark:divide-slate-800">
         <li :for={entry <- @entries} class="flex flex-wrap items-center gap-2 py-3">
           <div class="min-w-0">
-            <span class="font-medium text-slate-900 dark:text-white">{entry.title}</span>
+            <span :if={entry.title} class="font-medium text-slate-900 dark:text-white">
+              {entry.title}
+            </span>
             <span :if={entry.organization} class="ml-2 text-sm text-slate-600 dark:text-slate-400">
               {entry.organization}
             </span>

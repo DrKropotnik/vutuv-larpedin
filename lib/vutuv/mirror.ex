@@ -193,6 +193,14 @@ defmodule Vutuv.Mirror do
   end
 
   @doc """
+  Mark a record `"diverged"`: the local row is kept as-is and the remote
+  stops offering updates until the member chooses Keep local / Take remote.
+  """
+  def mark_diverged(%Record{} = record) do
+    Record.changeset(record, %{state: "diverged"}) |> Repo.update()
+  end
+
+  @doc """
   "Take remote": re-apply the stored remote attrs to the local record and mark
   it `"synced"` again. A no-op (error) when the local record is gone.
   """

@@ -101,6 +101,32 @@
       <.button type="submit" variant="secondary">{gettext("Update token")}</.button>
     </.form>
 
+    <details
+      :if={Enum.any?(config.records, &(&1.state == "synced"))}
+      class="mt-4"
+    >
+      <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {gettext("Tracked records")}
+      </summary>
+      <ul class="mt-2 space-y-2">
+        <li
+          :for={record <- Enum.filter(config.records, &(&1.state == "synced"))}
+          class="flex items-center justify-between gap-3 text-sm"
+        >
+          <span>{record.subject_kind} · {record.remote_id}</span>
+          <span class="flex gap-2">
+            <.form
+              for={%{}}
+              action={~p"/settings/mirrors/records/#{record.id}/mark_diverged"}
+              method="post"
+            >
+              <.button type="submit" variant="secondary">{gettext("Mark as diverged")}</.button>
+            </.form>
+          </span>
+        </li>
+      </ul>
+    </details>
+
     <div :if={Enum.any?(config.records, &(&1.state == "diverged"))} class="mt-4">
       <.section_title>{gettext("Diverged records")}</.section_title>
       <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">

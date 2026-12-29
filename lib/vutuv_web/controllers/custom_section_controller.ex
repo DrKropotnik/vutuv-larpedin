@@ -124,7 +124,7 @@ defmodule VutuvWeb.CustomSectionController do
       section: section,
       entry: entry,
       changeset: CustomSectionEntry.changeset(entry),
-      page_title: entry.title
+      page_title: entry_label(entry)
     )
   end
 
@@ -147,7 +147,7 @@ defmodule VutuvWeb.CustomSectionController do
           section: section,
           entry: entry,
           changeset: changeset,
-          page_title: entry.title
+          page_title: entry_label(entry)
         )
     end
   end
@@ -169,6 +169,10 @@ defmodule VutuvWeb.CustomSectionController do
 
     conn
     |> redirect(to: ~p"/settings/custom_sections/#{section.id}/edit")
+  end
+
+  defp entry_label(entry) do
+    entry.title || entry.organization || gettext("Entry")
   end
 
   defp owned_section!(conn, id) do
