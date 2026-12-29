@@ -317,17 +317,21 @@ defmodule Vutuv.References.JobReference do
   """
   def cast_document(changeset, params) do
     case params["document"] || params[:document] do
-      %Plug.Upload{} = upload -> cast_document_upload(changeset, upload)
+      %Plug.Upload{} = upload -> cast_document_upload(changeset, upload, params)
       _none -> changeset
     end
   end
 
-  defp cast_document_upload(changeset, upload) do
-    case Vutuv.JobReferenceDocument.validate(upload) do
+  defp cast_document_upload(changeset, upload, params) do
+    case Vutuv.JobReferenceDocument.validate(upload, admin?: admin_upload?(params)) do
       :ok -> put_document_meta(changeset, upload)
       {:error, reason} -> add_error(changeset, :document, document_error(reason))
     end
   end
+
+  # The controller injects this server-side (never trusted from the request);
+  # absent (API clients) it defaults to the member size cap.
+  defp admin_upload?(params), do: params["uploader_admin?"] == true
 
   defp put_document_meta(changeset, upload) do
     changeset

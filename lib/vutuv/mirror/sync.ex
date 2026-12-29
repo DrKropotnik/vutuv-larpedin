@@ -298,17 +298,6 @@ defmodule Vutuv.Mirror.Sync do
     end
   end
 
-  defp finish_add(config, section, row, remote_id, attrs, tally) do
-    case insert_record(config, section, row, remote_id, attrs) do
-      :ok ->
-        bump(tally, :created, section)
-
-      {:error, _} ->
-        Repo.delete(row, mode: :savepoint)
-        bump(tally, :skipped, section)
-    end
-  end
-
   defp apply_candidate(config, %{"type" => "link", "section" => section} = candidate, tally) do
     schema = section_schema(section)
 
@@ -328,13 +317,6 @@ defmodule Vutuv.Mirror.Sync do
     end
   end
 
-  defp insert_link_record(config, section, row, remote_id, attrs, tally) do
-    case insert_record(config, section, row, remote_id, attrs) do
-      :ok -> bump(tally, :linked, section)
-      {:error, _} -> bump(tally, :skipped, section)
-    end
-  end
-
   defp apply_candidate(config, %{"type" => "update", "section" => section} = candidate, tally) do
     schema = section_schema(section)
     attrs = candidate["attrs"] || %{}
@@ -349,23 +331,6 @@ defmodule Vutuv.Mirror.Sync do
     end
   end
 
-  defp update_subject(schema, row, record, attrs, section, tally) do
-    case row |> schema.changeset(attrs) |> Repo.update(mode: :savepoint) do
-      {:ok, row} ->
-        finish_update(record, schema, row, attrs, section, tally)
-
-      {:error, _} ->
-        bump(tally, :skipped, section)
-    end
-  end
-
-  defp finish_update(record, schema, row, attrs, section, tally) do
-    case refresh_record(record, schema, row, attrs) do
-      :ok -> bump(tally, :updated, section)
-      {:error, _} -> bump(tally, :skipped, section)
-    end
-  end
-
   defp apply_candidate(config, %{"type" => "remove", "section" => section} = candidate, tally) do
     schema = section_schema(section)
 
@@ -375,23 +340,6 @@ defmodule Vutuv.Mirror.Sync do
 
       record ->
         remove_subject(schema, config, record, tally, section)
-    end
-  end
-
-  defp remove_subject(schema, config, record, tally, section) do
-    case owned_subject(schema, config, record.subject_id) do
-      nil ->
-        delete_record_and_bump(record, tally, section)
-
-      row ->
-        delete_subject_and_record(row, record, tally, section)
-    end
-  end
-
-  defp delete_subject_and_record(row, record, tally, section) do
-    case Repo.delete(row, mode: :savepoint) do
-      {:ok, _} -> delete_record_and_bump(record, tally, section)
-      {:error, _} -> bump(tally, :skipped, section)
     end
   end
 
@@ -412,6 +360,61 @@ defmodule Vutuv.Mirror.Sync do
   end
 
   defp apply_candidate(_config, _candidate, tally), do: tally
+
+  # Each candidate kind's write pipeline, kept shallow (one concern per helper)
+  # and grouped after the clauses above so Ecto sees them as one function.
+
+  defp finish_add(config, section, row, remote_id, attrs, tally) do
+    case insert_record(config, section, row, remote_id, attrs) do
+      :ok ->
+        bump(tally, :created, section)
+
+      {:error, _} ->
+        Repo.delete(row, mode: :savepoint)
+        bump(tally, :skipped, section)
+    end
+  end
+
+  defp insert_link_record(config, section, row, remote_id, attrs, tally) do
+    case insert_record(config, section, row, remote_id, attrs) do
+      :ok -> bump(tally, :linked, section)
+      {:error, _} -> bump(tally, :skipped, section)
+    end
+  end
+
+  defp update_subject(schema, row, record, attrs, section, tally) do
+    case row |> schema.changeset(attrs) |> Repo.update(mode: :savepoint) do
+      {:ok, row} ->
+        finish_update(record, schema, row, attrs, section, tally)
+
+      {:error, _} ->
+        bump(tally, :skipped, section)
+    end
+  end
+
+  defp finish_update(record, schema, row, attrs, section, tally) do
+    case refresh_record(record, schema, row, attrs) do
+      :ok -> bump(tally, :updated, section)
+      {:error, _} -> bump(tally, :skipped, section)
+    end
+  end
+
+  defp remove_subject(schema, config, record, tally, section) do
+    case owned_subject(schema, config, record.subject_id) do
+      nil ->
+        delete_record_and_bump(record, tally, section)
+
+      row ->
+        delete_subject_and_record(row, record, tally, section)
+    end
+  end
+
+  defp delete_subject_and_record(row, record, tally, section) do
+    case Repo.delete(row, mode: :savepoint) do
+      {:ok, _} -> delete_record_and_bump(record, tally, section)
+      {:error, _} -> bump(tally, :skipped, section)
+    end
+  end
 
   defp delete_record_and_bump(record, tally, section) do
     case Repo.delete(record, mode: :savepoint) do

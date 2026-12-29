@@ -46,7 +46,7 @@ defmodule VutuvWeb.EducationDocumentController do
   def create(conn, %{"education_document" => %{"file" => %Plug.Upload{} = upload}}) do
     education = conn.assigns[:education]
 
-    case EducationDocumentStore.validate(upload) do
+    case EducationDocumentStore.validate(upload, admin?: uploader_admin?(conn.assigns[:user])) do
       :ok -> store_upload(conn, education, conn.assigns[:user], upload)
       {:error, reason} -> redirect_back(conn, education, document_error(reason))
     end
@@ -172,7 +172,7 @@ defmodule VutuvWeb.EducationDocumentController do
 
     case Repo.insert(changeset) do
       {:ok, document} ->
-        case EducationDocumentStore.store(upload, document.id) do
+        case EducationDocumentStore.store(upload, document.id, admin?: uploader_admin?(user)) do
           {:ok, _meta} ->
             ImageScans.enqueue("education_document", document.id, user.id, document.fingerprint)
 
@@ -277,6 +277,10 @@ defmodule VutuvWeb.EducationDocumentController do
   defp edit_path(education), do: ~p"/settings/educations/#{education}/edit"
 
   defp missing_file_error, do: gettext("Choose a file to upload.")
+
+  # Site admins are exempt from the document size cap; the flag is computed
+  # server-side from the session user, never from the request.
+  defp uploader_admin?(user), do: user && user.admin? == true
 
   defp document_error(:too_large),
     do:

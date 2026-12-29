@@ -119,7 +119,7 @@ defmodule Vutuv.Profiles.Qualification do
     consented? = (params["document_consent"] || params[:document_consent]) in [true, "true"]
 
     if consented? do
-      case QualificationDocument.validate(upload) do
+      case QualificationDocument.validate(upload, admin?: admin_upload?(params)) do
         :ok -> put_document_meta(changeset, upload)
         {:error, reason} -> add_error(changeset, :document, document_error(reason))
       end
@@ -152,6 +152,10 @@ defmodule Vutuv.Profiles.Qualification do
       _other -> MIME.from_path(upload.filename)
     end
   end
+
+  # The controller injects this server-side (never trusted from the request);
+  # absent (API clients, imports) it defaults to the member size cap.
+  defp admin_upload?(params), do: params["uploader_admin?"] == true
 
   defp document_error(:too_large),
     do: "is larger than 10 MB. Please upload a smaller file."

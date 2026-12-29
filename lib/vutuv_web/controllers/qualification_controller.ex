@@ -81,6 +81,9 @@ defmodule VutuvWeb.QualificationController do
 
   def create(conn, %{"qualification" => qualification_params}) do
     user = conn.assigns[:user]
+    # Server-computed, so the changeset's document size check can exempt admins
+    # without trusting a request-supplied flag (Map.put overwrites any client value).
+    qualification_params = Map.put(qualification_params, "uploader_admin?", user.admin? == true)
 
     changeset =
       user
@@ -145,6 +148,10 @@ defmodule VutuvWeb.QualificationController do
 
   def update(conn, %{"qualification" => qualification_params}) do
     qualification = conn.assigns[:qualification]
+
+    qualification_params =
+      Map.put(qualification_params, "uploader_admin?", conn.assigns[:user].admin? == true)
+
     changeset = Qualification.changeset(qualification, qualification_params)
 
     result = Repo.update(changeset)
@@ -211,8 +218,8 @@ defmodule VutuvWeb.QualificationController do
   # these bytes. A row without document metadata means no (new) upload came.
   defp store_document(%Qualification{document: nil}, _params), do: :ok
 
-  defp store_document(qualification, %{"document" => %Plug.Upload{} = upload}) do
-    case QualificationDocument.store(upload, qualification.id) do
+  defp store_document(qualification, %{"document" => %Plug.Upload{} = upload} = params) do
+    case QualificationDocument.store(upload, qualification.id, admin?: admin_upload?(params)) do
       {:ok, _meta} ->
         ImageScans.enqueue(
           "qualification_document",
@@ -237,6 +244,8 @@ defmodule VutuvWeb.QualificationController do
   end
 
   defp store_document(_qualification, _params), do: :ok
+
+  defp admin_upload?(params), do: params["uploader_admin?"] == true
 
   # Owner-scoped lookup by UUID: a bad or foreign id renders a clean 404 instead
   # of raising a cast error. Scopes through conn.assigns[:user] — the profile

@@ -61,6 +61,19 @@ defmodule Vutuv.EducationDocumentTest do
       assert {:error, :too_large} = EducationDocument.validate(upload)
     end
 
+    test "admins are exempt from the size cap" do
+      src = Path.join(System.tmp_dir!(), "big_#{System.unique_integer([:positive])}.jpg")
+      File.write!(src, :binary.copy(<<0>>, EducationDocument.max_size() + 1))
+      on_exit(fn -> File.rm(src) end)
+
+      upload = %Plug.Upload{filename: "big.jpg", path: src}
+      # Without the flag the cap rejects it; with `admin?: true` the size check
+      # is skipped, so the file falls through to the decode step and fails there
+      # as a non-image instead — proving the cap was bypassed.
+      assert {:error, :too_large} = EducationDocument.validate(upload)
+      assert {:error, :invalid_file} = EducationDocument.validate(upload, admin?: true)
+    end
+
     test "rejects bytes that are not really an image" do
       src = Path.join(System.tmp_dir!(), "fake_#{System.unique_integer([:positive])}.jpg")
       File.write!(src, "not an image at all")
