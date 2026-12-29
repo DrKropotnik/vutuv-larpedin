@@ -255,4 +255,276 @@ defmodule Vutuv.MirrorTest do
     assert config.user_id == other.id
     refute config.user_id == user.id
   end
+
+  # ── Preview & apply (batch 6): the import-shape mirror sync ──
+  #
+  # The bulk engine duplicated every local row the record table did not know
+  # (the first sync against a hand-filled profile created a second copy of
+  # each entry) and hid per-section failures inside a totals-only flash. The
+  # preview classifies every difference into a ticked candidate; apply writes
+  # only the ticked ones.
+
+  defp section_candidates(plan, section) do
+    {_, candidates} = Enum.find(plan.sections, fn {s, _} -> s == section end)
+    candidates
+  end
+
+  defp mirror_config(user) do
+    stub(nodeinfo_routes())
+
+    {:ok, config} =
+      Mirror.track(user, %{profile_url: "https://remote.example/ada", token: "tok"})
+
+    config
+  end
+
+  defp work_entry(id \\ "w1", title \\ "Engineer") do
+    %{
+      "id" => id,
+      "title" => title,
+      "organization" => "Acme",
+      "kind" => "employment",
+      "start" => "2015",
+      "end" => nil,
+      "description" => nil
+    }
+  end
+
+  defp stub_work(entries, headline \\ "") do
+    stub(
+      Map.merge(nodeinfo_routes(), %{
+        "/api/2.0/users/ada" => {200, Jason.encode!(%{"headline_markdown" => headline})},
+        "/api/2.0/users/ada/work_experiences" => {200, Jason.encode!(%{"entries" => entries})}
+      })
+    )
+  end
+
+  # A local row whose canonical attrs are byte-identical to `work_entry/2` —
+  # the fingerprint the preview compares.
+  defp local_work(user, overrides \\ %{}) do
+    insert(
+      :work_experience,
+      Map.merge(
+        %{
+          user: user,
+          title: "Engineer",
+          organization: "Acme",
+          kind: "employment",
+          description: nil,
+          start_month: nil,
+          start_year: 2015,
+          end_month: nil,
+          end_year: nil
+        },
+        overrides
+      )
+    )
+  end
+
+  test "preview links an unmanaged identical row instead of duplicating it" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local = local_work(user)
+    stub_work([work_entry()])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :link, select?: true, subject_id: subject_id}] =
+             section_candidates(plan, "work_experiences")
+
+    assert subject_id == local.id
+
+    # The preview writes nothing: no record, no second row, no sync stamp.
+    assert Repo.one(Record) == nil
+    assert Repo.aggregate(WorkExperience, :count, :id) == 1
+    assert Repo.reload(config).last_synced_at == nil
+  end
+
+  test "apply creates a selected add with its record and stamps the sync" do
+    user = insert(:user)
+    config = mirror_config(user)
+    stub_work([work_entry()])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    assert [%{type: :add, select?: true, id: id}] = section_candidates(plan, "work_experiences")
+
+    {:ok, tally} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [id])
+    assert tally.created == 1
+
+    work = Repo.get_by(WorkExperience, user_id: user.id, title: "Engineer")
+    assert work
+    record = Repo.one(Record)
+    assert record.subject_id == work.id
+    assert record.state == "synced"
+    assert Repo.reload(config).last_synced_at
+  end
+
+  test "ambiguous identical rows are info, never a guess" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local_work(user)
+    local_work(user)
+    stub_work([work_entry()])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :link_ambiguous}] = section_candidates(plan, "work_experiences")
+  end
+
+  test "a changed remote entry is an update candidate; applying it rewrites the row" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local = local_work(user)
+    stub_work([work_entry()])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    [link] = section_candidates(plan, "work_experiences")
+    {:ok, _} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [link.id])
+
+    # The remote side edited the entry afterwards.
+    stub_work([work_entry("w1", "Senior Engineer")])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :update, select?: true, id: id}] =
+             section_candidates(plan, "work_experiences")
+
+    {:ok, tally} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [id])
+    assert tally.updated == 1
+    assert Repo.reload(local).title == "Senior Engineer"
+    assert Repo.one(Record).state == "synced"
+
+    # Now up to date: nothing is left to do.
+    {:ok, plan} = Mirror.Sync.preview(config)
+    assert section_candidates(plan, "work_experiences") == []
+  end
+
+  test "a locally edited row diverges instead of being overwritten" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local = local_work(user)
+    stub_work([work_entry()])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    [link] = section_candidates(plan, "work_experiences")
+    {:ok, _} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [link.id])
+
+    Repo.update!(Ecto.Changeset.change(local, title: "My own edit"))
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :diverged, note: "edited locally"}] =
+             section_candidates(plan, "work_experiences")
+
+    assert Repo.reload(local).title == "My own edit"
+  end
+
+  test "entries the remote no longer lists are removal candidates, unticked until chosen" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local = local_work(user)
+    stub_work([work_entry()])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    [link] = section_candidates(plan, "work_experiences")
+    {:ok, _} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [link.id])
+
+    stub_work([])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :remove, select?: false, id: id}] =
+             section_candidates(plan, "work_experiences")
+
+    # Unticked: nothing happens.
+    {:ok, tally} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [])
+    assert tally.removed == 0
+    assert Repo.get_by(WorkExperience, id: local.id)
+
+    # Ticked: row and record go.
+    {:ok, tally} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [id])
+    assert tally.removed == 1
+    refute Repo.get_by(WorkExperience, id: local.id)
+    assert Repo.one(Record) == nil
+  end
+
+  test "a section the remote does not serve shows as info, never as silence" do
+    user = insert(:user)
+    config = mirror_config(user)
+    # Only the profile is stubbed; the work section 404s (the default stub).
+    stub(Map.merge(nodeinfo_routes(), %{"/api/2.0/users/ada" => {200, "{}"}}))
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :section_error, note: note}] = section_candidates(plan, "work_experiences")
+    assert note =~ "404"
+  end
+
+  test "an entry the local form would reject shows with the reason" do
+    user = insert(:user)
+    config = mirror_config(user)
+
+    stub(
+      Map.merge(nodeinfo_routes(), %{
+        "/api/2.0/users/ada" => {200, "{}"},
+        "/api/2.0/users/ada/languages" => {200, ~s({"entries":[{"id":"l1"}]})}
+      })
+    )
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :invalid, note: note}] = section_candidates(plan, "languages")
+    assert note =~ "language_code"
+  end
+
+  test "an entry without an id shows as skipped" do
+    user = insert(:user)
+    config = mirror_config(user)
+    stub_work([Map.delete(work_entry(), "id")])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+
+    assert [%{type: :skipped, note: "the remote entry has no id"}] =
+             section_candidates(plan, "work_experiences")
+  end
+
+  test "a changed headline is a candidate; applying it writes the headline" do
+    user = insert(:user)
+    config = mirror_config(user)
+    stub_work([], "Remote headline")
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    assert %{type: :headline, select?: true, id: id} = plan.headline
+
+    {:ok, tally} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [id])
+    assert tally.headline
+    assert Repo.reload(user).headline == "Remote headline"
+  end
+
+  test "a tampered payload cannot touch another member's rows" do
+    user = insert(:user)
+    other = insert(:user)
+    other_row = local_work(other)
+    config = mirror_config(user)
+    stub_work([work_entry()])
+
+    payload = [
+      %{
+        "id" => "mirror:link:work_experiences:w1",
+        "type" => "link",
+        "section" => "work_experiences",
+        "remote_id" => "w1",
+        # Row ids ride as strings (the Vutuv.UUIDv7 primary-key form); this is
+        # the other member's row, which the ownership check must refuse.
+        "subject_id" => other_row.id,
+        "record_id" => nil,
+        "attrs" => %{"title" => "Engineer"}
+      }
+    ]
+
+    {:ok, tally} = Mirror.Sync.apply(config, payload, [hd(payload)["id"]])
+    assert tally.linked == 0
+    assert tally.skipped == 1
+    assert Repo.one(Record) == nil
+  end
 end

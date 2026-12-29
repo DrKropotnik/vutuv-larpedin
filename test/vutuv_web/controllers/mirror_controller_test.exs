@@ -31,4 +31,18 @@ defmodule VutuvWeb.MirrorControllerTest do
     conn = get(recycle(conn), ~p"/settings/mirrors")
     assert html_response(conn, 200) =~ "must be an https"
   end
+
+  test "the preview route requires a login", %{conn: conn} do
+    conn = post(conn, ~p"/settings/mirrors/00000000-0000-0000-0000-000000000000/preview")
+    assert redirected_to(conn) == ~p"/"
+  end
+
+  test "the page offers Check for changes, not a silent Sync now", %{conn: conn} do
+    {conn, _user} = create_and_login_user(conn)
+
+    html = conn |> get(~p"/settings/mirrors") |> html_response(200)
+
+    assert html =~ "Check for changes"
+    refute html =~ "Sync now"
+  end
 end

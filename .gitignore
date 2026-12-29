@@ -88,6 +88,11 @@ log.csv
 # commit these — they carry login PINs and member addresses.
 /shared/dev_mailbox/
 
+# Local mirror-sync rollback backups (Vutuv.Mirror): full row dumps taken
+# before a sync rollback deletes rows. They carry the member's own profile
+# content — never commit these.
+/shared/mirror_undo/
+
 # Local planning docs (not for version control)
 #
 /docs/plans/

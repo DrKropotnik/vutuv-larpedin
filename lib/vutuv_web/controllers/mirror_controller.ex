@@ -1,7 +1,9 @@
 defmodule VutuvWeb.MirrorController do
   @moduledoc """
   The member's mirror management page (phase 3): track a remote vutuv profile,
-  press "Sync now", resolve diverged records, stop/resume/delete a mirror.
+  check it for changes, tick what should happen and apply it (batch 6 — the
+  ORCID/LinkedIn-import shape, never a silent bulk write), resolve diverged
+  records, stop/resume/delete a mirror.
 
   Nothing on this page — and nothing on any public surface — says that content
   was mirrored (the user's hard rule); the page is the member's own control
@@ -46,33 +48,91 @@ defmodule VutuvWeb.MirrorController do
     end
   end
 
-  def sync(conn, %{"id" => id}) do
-    user = conn.assigns[:user]
+  # "Check for changes" (batch 6): fetch the remote profile and classify every
+  # difference — **nothing is written**. The ORCID/LinkedIn-import shape the
+  # member already knows: tick what should happen, apply what was ticked. The
+  # old bulk "Sync now" wrote everything it could see, which duplicated every
+  # local row the record table did not know, and hid per-section failures
+  # (an upstream remote serves no educations at all) inside a totals-only flash.
+  def preview(conn, %{"id" => id}) do
+    with_owned_config(conn, id, fn config ->
+      case Sync.preview(config) do
+        {:ok, plan} ->
+          render(conn, "preview.html",
+            user: conn.assigns[:user],
+            config: config,
+            plan: plan,
+            actionable: actionable_candidates(plan),
+            payload: Jason.encode!(Sync.payload_map(plan)),
+            page_title: gettext("Mirror changes")
+          )
 
-    case owned_config(user, id) do
-      nil ->
-        ControllerHelpers.render_error(conn, 404)
+        {:error, reason} ->
+          conn
+          |> put_flash(:error, error_text(reason))
+          |> redirect(to: ~p"/settings/mirrors")
+      end
+    end)
+  end
 
-      config ->
-        case Sync.run(config, force: true) do
-          {:ok, summary} ->
-            conn
-            |> put_flash(:info, sync_text(summary))
-            |> redirect(to: ~p"/settings/mirrors")
+  # "Apply selected": the ticked candidates, in one transaction. The payload
+  # is client-controlled — `Sync.apply/3` re-checks ownership on every write,
+  # so a tampered payload can at most touch the member's own rows.
+  def apply(conn, %{"id" => id} = params) do
+    with_owned_config(conn, id, fn config ->
+      with {:ok, payload} <- Jason.decode(params["payload"] || ""),
+           {:ok, tally} <- Sync.apply(config, payload, Map.get(params, "selected", [])) do
+        conn
+        |> put_flash(:info, apply_text(tally))
+        |> redirect(to: ~p"/settings/mirrors")
+      else
+        _ ->
+          conn
+          |> put_flash(:error, gettext("The selected changes could not be applied."))
+          |> redirect(to: ~p"/settings/mirrors")
+      end
+    end)
+  end
 
-          {:error, :cooldown} ->
-            conn
-            |> put_flash(:error, gettext("Please wait a few minutes between syncs."))
-            |> redirect(to: ~p"/settings/mirrors")
+  defp actionable_candidates(plan) do
+    Enum.flat_map(plan.sections, fn {_section, candidates} ->
+      Enum.filter(candidates, &Sync.checkbox?/1)
+    end)
+  end
 
-          {:error, reason} ->
-            Mirror.mark_failed(config, reason)
+  defp apply_text(%{skipped: skipped} = tally) do
+    summary = summary_parts(tally)
 
-            conn
-            |> put_flash(:error, error_text(reason))
-            |> redirect(to: ~p"/settings/mirrors")
-        end
+    cond do
+      summary == "" and skipped == 0 ->
+        gettext("Nothing was applied.")
+
+      summary == "" ->
+        gettext("%{count} selected changes were skipped — none could be applied.", count: skipped)
+
+      skipped == 0 ->
+        gettext("Applied: %{summary}.", summary: summary)
+
+      true ->
+        gettext("Applied: %{summary}. %{count} selected changes were skipped.",
+          summary: summary,
+          count: skipped
+        )
     end
+  end
+
+  # One phrase per applied kind, joined — the flash stays a sentence, not a
+  # table.
+  defp summary_parts(tally) do
+    [
+      if(tally.created > 0, do: gettext("%{count} added", count: tally.created)),
+      if(tally.linked > 0, do: gettext("%{count} linked", count: tally.linked)),
+      if(tally.updated > 0, do: gettext("%{count} updated", count: tally.updated)),
+      if(tally.removed > 0, do: gettext("%{count} removed", count: tally.removed)),
+      if(tally.headline, do: gettext("headline updated"))
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(", ")
   end
 
   def update_token(conn, %{"id" => id, "mirror" => %{"token" => token}}) do
@@ -186,22 +246,4 @@ defmodule VutuvWeb.MirrorController do
 
   defp error_text(:gone), do: gettext("That remote profile no longer exists.")
   defp error_text(_reason), do: gettext("The mirror could not be updated.")
-
-  defp sync_text(summary) do
-    gettext("%{created} created, %{updated} updated, %{removed} removed.",
-      created: total(summary, :created),
-      updated: total(summary, :updated),
-      removed: total(summary, :removed)
-    )
-  end
-
-  defp total(summary, key) do
-    summary
-    |> Map.values()
-    |> Enum.flat_map(fn
-      %{} = map -> [Map.get(map, key, 0)]
-      _ -> []
-    end)
-    |> Enum.sum()
-  end
 end

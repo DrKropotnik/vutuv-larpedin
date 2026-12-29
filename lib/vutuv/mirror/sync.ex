@@ -98,6 +98,645 @@ defmodule Vutuv.Mirror.Sync do
     end
   end
 
+  # ── Preview & apply: the ORCID/LinkedIn-import shape the mirror UI uses ──
+  #
+  # `run/2` above is the legacy bulk engine (programmatic only — nothing in the
+  # UI calls it any more): it wrote everything it could see, which duplicated
+  # every local row the record table did not know (the first sync against a
+  # profile the member had filled by hand created a second copy of each entry)
+  # and hid per-section failures inside a totals-only flash. `preview/1`
+  # replaces that with the shape the member already knows from the imports:
+  # every difference becomes a candidate the member ticks, `apply/3` writes
+  # only the ticked ones, in one transaction.
+
+  @doc """
+  What a sync *would* change — fetched and classified, **written nowhere**
+  (not even `last_synced_at`: a preview is not a sync).
+
+  Candidates with a checkbox:
+
+    * `:add` — a remote entry with no record and no local match;
+    * `:link` — a remote entry with no record, but exactly one *unmanaged*
+      local row (no record points at it) is content-identical: adopt that row
+      instead of duplicating it. This is the duplicate detection the bulk
+      engine never had;
+    * `:update` — a managed, locally unedited row the remote has changed;
+    * `:remove` — a managed row the remote no longer lists. Unticked by
+      default: deletion is a choice, never a side effect;
+    * `:headline` — the remote headline differs from the local one.
+
+  Info rows (no checkbox): `:section_error` (the remote does not serve the
+  section — an upstream installation routes no educations at all), `:skipped`
+  (the remote sent the entry without an id), `:invalid` (the local changeset
+  would reject it, with the reason), `:diverged` (a local edit since the last
+  sync — resolved on the mirror page) and `:stale_record` (the local row is
+  already gone).
+  """
+  def preview(%Config{} = config) do
+    with {:ok, token} <- decrypt_token(config),
+         {:ok, base} <- api_base(config),
+         {:ok, profile} <- fetch_profile(base, config.remote_slug, token) do
+      headline = headline_candidate(config, profile)
+
+      sections = Enum.map(wanted_sections(config), &preview_section(config, base, token, &1))
+
+      {:ok, %{headline: headline, sections: sections}}
+    end
+  end
+
+  defp preview_section(config, base, token, section) do
+    {schema, from_entry} = Map.fetch!(sections_map(), section)
+
+    case fetch_section(base, config.remote_slug, section, token) do
+      {:ok, entries} ->
+        {section, classify_section(config, section, schema, from_entry, entries)}
+
+      {:error, reason} ->
+        {section, [%{type: :section_error, section: section, note: inspect(reason)}]}
+    end
+  end
+
+  @doc """
+  The checkbox candidates as the hidden payload the apply step reads back —
+  the ORCID import's `payload_map/1` contract. UUIDs ride as strings; attrs
+  are the canonical local attrs the mappers produce (Jason-safe).
+  """
+  def payload_map(%{headline: headline, sections: sections}) do
+    (Enum.flat_map(sections, &elem(&1, 1)) ++ List.wrap(headline))
+    |> Enum.filter(&checkbox?/1)
+    |> Enum.map(fn c ->
+      %{
+        id: c.id,
+        type: Atom.to_string(c.type),
+        section: c.section,
+        # Map.get: not every candidate type carries every key (an :add has no
+        # subject, a :headline has no remote_id).
+        remote_id: Map.get(c, :remote_id),
+        subject_id: dump_id(Map.get(c, :subject_id)),
+        record_id: dump_id(Map.get(c, :record_id)),
+        attrs: Map.get(c, :attrs)
+      }
+    end)
+  end
+
+  # The payload's home is JSON, and ids already ride as strings (every schema
+  # takes its primary keys from `Vutuv.UUIDv7`, whose Elixir form is the
+  # string). The one exception is `Record.subject_id`, declared `:binary_id`:
+  # a 16-byte binary is converted with `Ecto.UUID.load/1` — `dump/1` goes the
+  # other way and answers `{:ok, binary}`, which Jason cannot encode.
+  defp dump_id(nil), do: nil
+
+  defp dump_id(<<_::binary-16>> = bin) do
+    case Ecto.UUID.load(bin) do
+      {:ok, string} -> string
+      :error -> nil
+    end
+  end
+
+  defp dump_id(string) when is_binary(string), do: string
+
+  @doc """
+  Whether a preview candidate carries a checkbox (the other types are info
+  rows). Public because the preview template splits the two lists with it.
+  """
+  def checkbox?(%{type: type}), do: type in [:add, :link, :update, :remove, :headline]
+
+  @doc """
+  Write the ticked candidates in **one transaction** and record the sync.
+
+  The payload is client-controlled (the ORCID import's posture): every write
+  goes through the owner-scoped changeset or an explicit `user_id` equality
+  check against the config, so a tampered payload can at most touch rows that
+  already belong to the member — never another member's.
+  """
+  def apply(%Config{} = config, payload, selected)
+      when is_list(payload) and is_list(selected) do
+    # The payload's home is the hidden form input: JSON in, JSON out. The
+    # round-trip makes `payload_map/1`'s atom-keyed output directly usable and
+    # guarantees the single string-keyed shape every clause below matches.
+    payload = Jason.decode!(Jason.encode!(payload))
+    set = MapSet.new(selected)
+
+    chosen =
+      for %{"id" => id} = candidate <- payload, MapSet.member?(set, id), do: candidate
+
+    Repo.transaction(fn ->
+      tally =
+        Enum.reduce(chosen, empty_tally(), fn candidate, acc ->
+          apply_candidate(config, candidate, acc)
+        end)
+
+      Mirror.mark_synced(config, applied_summary(tally))
+      tally
+    end)
+  end
+
+  defp empty_tally,
+    do: %{
+      created: 0,
+      linked: 0,
+      updated: 0,
+      removed: 0,
+      skipped: 0,
+      headline: false,
+      by_section: %{}
+    }
+
+  defp section_defaults,
+    do: %{created: 0, linked: 0, updated: 0, removed: 0, skipped: 0}
+
+  # The guard keeps the counter key inside the integer-valued set — the tally
+  # also carries `headline` (boolean) and `by_section` (map), and the type
+  # checker refuses `&1 + 1` over those. The section map is built with plain
+  # puts: `put_in` refuses to create the intermediate map for a first-counted
+  # section ("could not put/update key on a nil value").
+  defp bump(tally, key, section)
+       when key in [:created, :linked, :updated, :removed, :skipped] do
+    section_tally =
+      Map.merge(section_defaults(), Map.get(tally.by_section, section, %{}))
+
+    tally
+    |> Map.update!(key, &(&1 + 1))
+    |> Map.put(
+      :by_section,
+      Map.put(tally.by_section, section, Map.put(section_tally, key, section_tally[key] + 1))
+    )
+  end
+
+  defp bump_headline(tally, section) do
+    section_tally =
+      Map.merge(section_defaults(), Map.get(tally.by_section, section, %{}))
+
+    tally
+    |> Map.put(:headline, true)
+    |> Map.put(
+      :by_section,
+      Map.put(tally.by_section, section, Map.put(section_tally, :headline, 1))
+    )
+  end
+
+  defp applied_summary(%{by_section: by_section, headline: headline}) do
+    Map.put(by_section, "headline", headline)
+  end
+
+  defp apply_candidate(config, %{"type" => "add", "section" => section} = candidate, tally) do
+    schema = section_schema(section)
+    attrs = candidate["attrs"] || %{}
+
+    case schema |> build_struct(config.user_id) |> schema.changeset(attrs) |> Repo.insert() do
+      {:ok, row} ->
+        insert_record(config, section, row, candidate["remote_id"], attrs)
+        bump(tally, :created, section)
+
+      {:error, _} ->
+        bump(tally, :skipped, section)
+    end
+  end
+
+  defp apply_candidate(config, %{"type" => "link", "section" => section} = candidate, tally) do
+    schema = section_schema(section)
+
+    case owned_subject(schema, config, candidate["subject_id"]) do
+      nil ->
+        bump(tally, :skipped, section)
+
+      row ->
+        insert_record(config, section, row, candidate["remote_id"], candidate["attrs"] || %{})
+        bump(tally, :linked, section)
+    end
+  end
+
+  defp apply_candidate(config, %{"type" => "update", "section" => section} = candidate, tally) do
+    schema = section_schema(section)
+    attrs = candidate["attrs"] || %{}
+
+    case {owned_subject(schema, config, candidate["subject_id"]),
+          owned_record(config, candidate["record_id"])} do
+      {%{id: _} = row, %Record{id: _} = record} ->
+        case row |> schema.changeset(attrs) |> Repo.update() do
+          {:ok, row} ->
+            refresh_record(record, schema, row, attrs)
+            bump(tally, :updated, section)
+
+          {:error, _} ->
+            bump(tally, :skipped, section)
+        end
+
+      _ ->
+        bump(tally, :skipped, section)
+    end
+  end
+
+  defp apply_candidate(config, %{"type" => "remove", "section" => section} = candidate, tally) do
+    schema = section_schema(section)
+
+    case owned_record(config, candidate["record_id"]) do
+      nil ->
+        bump(tally, :skipped, section)
+
+      record ->
+        case owned_subject(schema, config, record.subject_id) do
+          nil ->
+            Repo.delete!(record)
+            bump(tally, :removed, section)
+
+          row ->
+            Repo.delete!(row)
+            Repo.delete!(record)
+            bump(tally, :removed, section)
+        end
+    end
+  end
+
+  defp apply_candidate(config, %{"type" => "headline"} = candidate, tally) do
+    attrs = candidate["attrs"] || %{}
+
+    case Repo.get(User, config.user_id) do
+      nil ->
+        bump(tally, :skipped, "profile")
+
+      user ->
+        case User.changeset(user, %{"headline" => attrs["headline"]}) |> Repo.update() do
+          {:ok, _} -> bump_headline(tally, "profile")
+          {:error, _} -> bump(tally, :skipped, "profile")
+        end
+    end
+  end
+
+  defp apply_candidate(_config, _candidate, tally), do: tally
+
+  defp section_schema(section) do
+    {schema, _} = Map.fetch!(sections_map(), section)
+    schema
+  end
+
+  # The row a payload id points at, only when it belongs to the config's member.
+  defp owned_subject(schema, config, subject_id) do
+    with id when is_binary(id) <- subject_id,
+         {:ok, uuid} <- Ecto.UUID.cast(id),
+         row when not is_nil(row) <- Repo.get(schema, uuid),
+         true <- row.user_id == config.user_id do
+      row
+    else
+      _ -> nil
+    end
+  end
+
+  defp owned_record(config, record_id) do
+    with id when is_binary(id) <- record_id,
+         {:ok, uuid} <- Ecto.UUID.cast(id),
+         %Record{mirror_config_id: cid, user_id: uid} = record
+         when cid == config.id and uid == config.user_id <-
+           Repo.get(Record, uuid) do
+      record
+    else
+      _ -> nil
+    end
+  end
+
+  # The record insert shared by `:add` and `:link`. The fingerprint is taken
+  # from the stored row (the canonical attrs), so a round-trip through the
+  # changeset can never leave a fingerprint the next preview disagrees with.
+  defp insert_record(config, section, row, remote_id, attrs) do
+    schema = row.__struct__
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    %Record{user_id: config.user_id, mirror_config_id: config.id}
+    |> Record.changeset(%{
+      subject_kind: section,
+      subject_id: row.id,
+      remote_id: remote_id,
+      state: "synced",
+      fingerprint: fingerprint(current_attrs(schema, row)),
+      remote_data: attrs,
+      last_synced_at: now
+    })
+    |> Repo.insert!()
+  end
+
+  defp refresh_record(record, schema, row, attrs) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    record
+    |> Record.changeset(%{
+      state: "synced",
+      fingerprint: fingerprint(current_attrs(schema, row)),
+      remote_data: attrs,
+      last_synced_at: now
+    })
+    |> Repo.update!()
+  end
+
+  # ── preview classification ──
+
+  defp wanted_sections(config) do
+    case config.sync_sections do
+      [] -> sections()
+      list -> Enum.filter(list, &Map.has_key?(sections_map(), &1))
+    end
+  end
+
+  defp classify_section(config, section, schema, from_entry, entries) do
+    records =
+      Repo.all(
+        from(r in Record,
+          where: r.mirror_config_id == ^config.id and r.subject_kind == ^section
+        )
+      )
+
+    by_remote_id = Map.new(records, &{&1.remote_id, &1})
+    # `Record.subject_id` is a `:binary_id` (binary), row ids are strings —
+    # normalise both through `dump_id/1` so the managed-row exclusion actually
+    # matches instead of comparing a binary against a string.
+    managed = MapSet.new(records, &dump_id(&1.subject_id))
+    unmanaged = unmanaged_rows(schema, config.user_id, managed)
+
+    # The ids the remote currently lists — filter before building the set:
+    # `MapSet.new/2` transforms, it does not filter (passing a predicate here
+    # once made `listed` a set of booleans and every synced record look
+    # unlisted).
+    listed =
+      entries
+      |> Enum.map(& &1["id"])
+      |> Enum.reject(&is_nil/1)
+      |> MapSet.new()
+
+    Enum.flat_map(entries, fn entry ->
+      classify_entry(config, section, schema, from_entry, entry, by_remote_id, unmanaged)
+    end) ++ removal_candidates(section, schema, records, listed)
+  end
+
+  defp classify_entry(config, section, schema, from_entry, entry, by_remote_id, unmanaged) do
+    case entry["id"] do
+      remote_id when is_binary(remote_id) ->
+        attrs = from_entry.(entry)
+        fp = fingerprint(attrs)
+
+        case Map.fetch(by_remote_id, remote_id) do
+          {:ok, record} ->
+            managed_candidate(section, record, schema, attrs, fp, remote_id)
+
+          :error ->
+            unmanaged_candidate(section, schema, config.user_id, attrs, fp, remote_id, unmanaged)
+        end
+
+      _ ->
+        attrs = from_entry.(entry)
+
+        [
+          %{
+            type: :skipped,
+            section: section,
+            title: candidate_title(section, attrs),
+            note: "the remote entry has no id"
+          }
+        ]
+    end
+  end
+
+  defp managed_candidate(section, record, schema, attrs, remote_fp, remote_id) do
+    subject = fetch_subject(schema, record.subject_id)
+
+    cond do
+      is_nil(subject) ->
+        [
+          %{
+            type: :stale_record,
+            section: section,
+            note: "the local row is already gone",
+            title: nil
+          }
+        ]
+
+      record.state in ["diverged", "local"] ->
+        [diverged_candidate(section, record, subject, local_note(record.state))]
+
+      fingerprint(current_attrs(schema, subject)) != record.fingerprint ->
+        [diverged_candidate(section, record, subject, "edited locally")]
+
+      remote_fp == record.fingerprint ->
+        # Already up to date: no candidate, nothing for the member to do.
+        []
+
+      true ->
+        update_or_invalid_candidate(section, record, subject, schema, attrs, remote_id)
+    end
+  end
+
+  defp local_note("local"), do: "kept local"
+  defp local_note(_state), do: "edited locally"
+
+  defp update_or_invalid_candidate(section, record, subject, schema, attrs, remote_id) do
+    case prevalidate(schema, subject, attrs) do
+      :ok ->
+        [
+          %{
+            type: :update,
+            section: section,
+            id: "mirror:update:#{section}:#{remote_id}",
+            select?: true,
+            attrs: attrs,
+            remote_id: remote_id,
+            subject_id: subject.id,
+            record_id: record.id,
+            title: candidate_title(section, attrs),
+            facts: candidate_facts(section, attrs)
+          }
+        ]
+
+      errors ->
+        [
+          %{
+            type: :invalid,
+            section: section,
+            title: candidate_title(section, attrs),
+            note: errors
+          }
+        ]
+    end
+  end
+
+  defp diverged_candidate(section, record, subject, note) do
+    %{
+      type: :diverged,
+      section: section,
+      record_id: record.id,
+      subject_id: subject.id,
+      title: candidate_title(section, current_attrs(subject.__struct__, subject)),
+      note: note
+    }
+  end
+
+  defp unmanaged_candidate(section, schema, user_id, attrs, fp, remote_id, unmanaged) do
+    title = candidate_title(section, attrs)
+    facts = candidate_facts(section, attrs)
+
+    case Enum.filter(unmanaged, &(&1.fp == fp)) do
+      [single] ->
+        [
+          %{
+            type: :link,
+            section: section,
+            id: "mirror:link:#{section}:#{remote_id}",
+            select?: true,
+            attrs: attrs,
+            remote_id: remote_id,
+            subject_id: single.id,
+            title: title,
+            facts: facts
+          }
+        ]
+
+      [_ | _] = many ->
+        [
+          %{
+            type: :link_ambiguous,
+            section: section,
+            title: title,
+            note: "#{length(many)} identical local rows — resolve manually"
+          }
+        ]
+
+      [] ->
+        case prevalidate(schema, build_struct(schema, user_id), attrs) do
+          :ok ->
+            [
+              %{
+                type: :add,
+                section: section,
+                id: "mirror:add:#{section}:#{remote_id}",
+                select?: true,
+                attrs: attrs,
+                remote_id: remote_id,
+                title: title,
+                facts: facts
+              }
+            ]
+
+          errors ->
+            [%{type: :invalid, section: section, title: title, note: errors}]
+        end
+    end
+  end
+
+  # The local rows no record points at — the pool a `:link` candidate can
+  # adopt. Fingerprinted with the same machinery the diverge check uses, so
+  # "identical" means byte-identical canonical attrs.
+  defp unmanaged_rows(schema, user_id, managed_ids) do
+    from(r in schema, where: r.user_id == ^user_id)
+    |> Repo.all()
+    |> Enum.reject(&MapSet.member?(managed_ids, &1.id))
+    |> Enum.map(fn row ->
+      %{id: row.id, fp: fingerprint(current_attrs(schema, row))}
+    end)
+  end
+
+  defp removal_candidates(section, schema, records, listed) do
+    records
+    |> Enum.filter(&(&1.state == "synced" and not MapSet.member?(listed, &1.remote_id)))
+    |> Enum.flat_map(fn record ->
+      case fetch_subject(schema, record.subject_id) do
+        nil ->
+          []
+
+        subject ->
+          attrs = current_attrs(schema, subject)
+
+          [
+            %{
+              type: :remove,
+              section: section,
+              id: "mirror:remove:#{section}:#{record.id}",
+              select?: false,
+              remote_id: record.remote_id,
+              subject_id: subject.id,
+              record_id: record.id,
+              title: candidate_title(section, attrs),
+              facts: candidate_facts(section, attrs),
+              note: "the remote no longer lists this"
+            }
+          ]
+      end
+    end)
+  end
+
+  defp headline_candidate(config, profile) do
+    case profile do
+      %{"headline_markdown" => headline} when is_binary(headline) and headline != "" ->
+        user = Repo.get(User, config.user_id)
+
+        if user && user.headline != headline do
+          %{
+            type: :headline,
+            section: "profile",
+            id: "mirror:headline",
+            select?: true,
+            attrs: %{headline: headline},
+            title: headline
+          }
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  # Run the local changeset without writing: an entry it would reject becomes
+  # an `:invalid` info row with the reason instead of a silent `:skipped`
+  # count (the old engine's languages/social-media skips were exactly this,
+  # invisible after the fact).
+  defp prevalidate(schema, struct, attrs) do
+    changeset = schema.changeset(struct, attrs)
+
+    if changeset.valid? do
+      :ok
+    else
+      changeset_errors(changeset)
+    end
+  end
+
+  defp changeset_errors(changeset) do
+    changeset
+    |> Ecto.Changeset.traverse_errors(&interpolate_error/1)
+    |> Enum.map_join("; ", fn {field, msgs} -> "#{field} #{Enum.join(msgs, ", ")}" end)
+  end
+
+  defp interpolate_error({msg, opts}) do
+    Regex.replace(~r"{(\w+)}", msg, fn _, key -> to_string(opts[key]) end)
+  end
+
+  # The display title/facts per section, from the canonical attrs. Data, not
+  # UI copy: the template wraps these in its own gettext strings.
+  defp candidate_title("work_experiences", a), do: join_present([a[:title], a[:organization]])
+  defp candidate_title("educations", a), do: join_present([a[:degree], a[:school]])
+  defp candidate_title("qualifications", a), do: join_present([a[:name], a[:issuer]])
+  defp candidate_title("languages", a), do: join_present([a[:custom_name], a[:language_code]])
+  defp candidate_title("publications", a), do: join_present([a[:title], a[:publisher]])
+  defp candidate_title("links", a), do: join_present([a[:description], a[:value]])
+  defp candidate_title("social_media_accounts", a), do: join_present([a[:provider], a[:value]])
+  defp candidate_title("messengers", a), do: join_present([a[:provider], a[:value]])
+
+  defp candidate_title("addresses", a),
+    do: join_present([a[:line_1], a[:city], a[:country]])
+
+  defp candidate_title("phone_numbers", a), do: join_present([a[:value]])
+  defp candidate_title("custom_sections", a), do: join_present([a[:title]])
+  defp candidate_title(_section, _attrs), do: ""
+
+  defp candidate_facts("work_experiences", a), do: year_range(a[:start_year], a[:end_year])
+  defp candidate_facts("educations", a), do: year_range(a[:start_year], a[:end_year])
+  defp candidate_facts("publications", a), do: year_range(a[:published_year], nil)
+  defp candidate_facts("qualifications", a), do: year_range(a[:awarded_year], nil)
+  defp candidate_facts("languages", a), do: a[:proficiency]
+  defp candidate_facts(_section, _attrs), do: nil
+
+  defp join_present(parts),
+    do: parts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")
+
+  defp year_range(nil, _), do: nil
+  defp year_range(start, nil), do: "#{start} – "
+  defp year_range(start, end_), do: "#{start} – #{end_}"
+
   defp cooldown?(config) do
     case config.last_synced_at do
       nil ->
@@ -153,11 +792,7 @@ defmodule Vutuv.Mirror.Sync do
   end
 
   defp sync_sections(config, base, token) do
-    wanted =
-      case config.sync_sections do
-        [] -> sections()
-        list -> Enum.filter(list, &Map.has_key?(sections_map(), &1))
-      end
+    wanted = wanted_sections(config)
 
     results =
       Enum.map(wanted, fn section ->
@@ -201,19 +836,10 @@ defmodule Vutuv.Mirror.Sync do
 
     {created, updated, skipped, remote_ids} =
       Enum.reduce(entries, {0, 0, 0, MapSet.new()}, fn entry, {c, u, s, ids} ->
-        remote_id = entry["id"]
+        {dc, du, ds, ids} =
+          apply_remote_entry(config, section, schema, from_entry, entry, ids, now)
 
-        if is_binary(remote_id) do
-          ids = MapSet.put(ids, remote_id)
-
-          case upsert(config, section, schema, from_entry, entry, now) do
-            :created -> {c + 1, u, s, ids}
-            :updated -> {c, u + 1, s, ids}
-            :skipped -> {c, u, s + 1, ids}
-          end
-        else
-          {c, u, s + 1, ids}
-        end
+        {c + dc, u + du, s + ds, ids}
       end)
 
     removed = drop_missing(config, section, schema, remote_ids, now)
@@ -224,6 +850,24 @@ defmodule Vutuv.Mirror.Sync do
       skipped: skipped,
       removed: removed
     }
+  end
+
+  # The bulk engine's per-entry tally, extracted so the reduce above stays
+  # flat (the nesting budget). An entry without an id counts as skipped.
+  defp apply_remote_entry(config, section, schema, from_entry, entry, ids, now) do
+    case entry["id"] do
+      remote_id when is_binary(remote_id) ->
+        ids = MapSet.put(ids, remote_id)
+
+        case upsert(config, section, schema, from_entry, entry, now) do
+          :created -> {1, 0, 0, ids}
+          :updated -> {0, 1, 0, ids}
+          :skipped -> {0, 0, 1, ids}
+        end
+
+      _ ->
+        {0, 0, 1, ids}
+    end
   end
 
   defp upsert(config, section, schema, from_entry, entry, now) do
