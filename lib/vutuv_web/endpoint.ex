@@ -106,7 +106,11 @@ defmodule VutuvWeb.Endpoint do
   # (issues #799, #837). A no-op in dev/test, where there is no proxy and no
   # forwarded header. Kept above Tidewave so a public reverse-proxied request
   # cannot look like loopback to it.
-  plug(RemoteIp)
+  #
+  # Only that one header: by default RemoteIp also reads `X-Real-IP`,
+  # `X-Client-IP` and `Forwarded`, which nginx passes through as the client sent
+  # them, so a new value per request bought a fresh rate-limit budget each time.
+  plug(RemoteIp, headers: ["x-forwarded-for"])
 
   # The login-session cookie (`_vutuv_key`, which carries the `session_token`
   # `VutuvWeb.Plug.ConfigureSession` trusts) must be marked `Secure` +
