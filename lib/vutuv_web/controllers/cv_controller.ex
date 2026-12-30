@@ -42,6 +42,8 @@ defmodule VutuvWeb.CVController do
     "pdf" => "application/pdf"
   }
 
+  @contact_params %{"emails" => "email", "phones" => "phone", "addresses" => "address"}
+
   def show(conn, params) do
     user = conn.assigns[:user]
     session = show_session(params, user)
@@ -60,6 +62,24 @@ defmodule VutuvWeb.CVController do
     |> put_ignore_auto_hide_session(params)
     |> put_sign_session(params)
     |> put_engine_session(params)
+    |> put_contact_selections_session(params)
+    |> put_density_session(params)
+  end
+
+  defp put_density_session(session, params) do
+    case parse_density(params) do
+      nil -> session
+      density -> Map.put(session, "density", Atom.to_string(density))
+    end
+  end
+
+  defp put_contact_selections_session(session, params) do
+    Enum.reduce(@contact_params, session, fn {param, _kind}, acc ->
+      case Map.fetch(params, param) do
+        {:ok, value} -> Map.put(acc, param, value |> parse_contact_ids() |> Enum.join(","))
+        :error -> acc
+      end
+    end)
   end
 
   defp put_style_session(session, params) do
@@ -111,6 +131,8 @@ defmodule VutuvWeb.CVController do
         photo: format == "html",
         period: parse_period(params),
         workplace_below_title: parse_workplace_below_title(params),
+        contact_selections: parse_contact_selections(params),
+        density: parse_density(params),
         locale: conn.assigns[:locale]
       )
 
@@ -251,6 +273,35 @@ defmodule VutuvWeb.CVController do
 
   defp pdf_source(:latex, cv, style, params, user),
     do: render_format("tex", cv, style, params, user)
+
+  # Per-export contact overrides from the builder links (`?emails=…&phones=…
+  # &addresses=…`). Only kinds actually present in the query override the
+  # persisted selection; an empty value is the explicit "none" choice.
+  defp parse_contact_selections(params) do
+    for {param, kind} <- @contact_params, Map.has_key?(params, param), into: %{} do
+      {kind, parse_contact_ids(params[param])}
+    end
+  end
+
+  defp parse_contact_ids(value) when is_list(value) do
+    value |> Enum.filter(&is_binary/1) |> Enum.flat_map(&parse_contact_ids/1) |> Enum.uniq()
+  end
+
+  defp parse_contact_ids(value) when is_binary(value) do
+    value
+    |> String.split(",", trim: true)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.uniq()
+  end
+
+  defp parse_contact_ids(_value), do: []
+
+  # Density override from the builder (`?density=compact|standard`); nil keeps
+  # the member's persisted preference (standard by default).
+  defp parse_density(%{"density" => "compact"}), do: :compact
+  defp parse_density(%{"density" => "standard"}), do: :standard
+  defp parse_density(_params), do: nil
 
   # The CV's date-display choice (todo #14): `?period=seasons` writes seasons
   # instead of month ranges. nil inherits the member's persisted default (and

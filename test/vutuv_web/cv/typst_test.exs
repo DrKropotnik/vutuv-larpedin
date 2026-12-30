@@ -13,9 +13,13 @@ defmodule VutuvWeb.CV.TypstTest do
         profile_url: nil,
         address_lines: [],
         birthdate: nil,
+        # The compact density preserves the tight spacing the layout pins
+        # document; the standard default is covered separately below.
+        density: :compact,
         sections: [
           %{
             heading: "Experience",
+            source: :work_experiences,
             entries: [
               %{
                 role: "Engineer",
@@ -116,6 +120,7 @@ defmodule VutuvWeb.CV.TypstTest do
       sections = [
         %{
           heading: "Education",
+          source: :educations,
           entries: [
             %{
               role: "BSc, Informatik",
@@ -179,6 +184,7 @@ defmodule VutuvWeb.CV.TypstTest do
       sections = [
         %{
           heading: "Experience",
+          source: :work_experiences,
           entries: [
             %{
               role: "Engineer",
@@ -193,8 +199,64 @@ defmodule VutuvWeb.CV.TypstTest do
 
       source = Typst.render(cv(%{sections: sections}))
 
-      assert source =~ ~s|#heading(level: 2)[Engineer]\n#text(weight: "bold")[Acme]|
-      refute source =~ "Engineer, Acme"
+      # Batch-6: the role heading carries the organization as a *hidden* comma
+      # label, so the PDF outline reads "Engineer, Acme" while the printed
+      # role line shows only "Engineer"; the organization is printed bold on
+      # its own line below, never comma-joined into the visible role.
+      assert source =~ ~s|#heading(level: 2)[Engineer#hide[, Acme]]|
+      assert source =~ ~s|#text(weight: "bold")[Acme]|
+      refute source =~ ~s|#heading(level: 2)[Engineer, Acme]|
+    end
+
+    test "does not bookmark custom-section entries" do
+      sections = [
+        %{
+          heading: "Interests",
+          source: :custom_section_entries,
+          entries: [%{role: "Choir", organization: nil, period: nil, description: nil}]
+        }
+      ]
+
+      source = Typst.render(cv(%{sections: sections}))
+
+      # Only the organization/school sections (work, education) are PDF outline
+      # bookmarks; a custom-section entry's role is a plain bold line, not a
+      # level-2 heading.
+      assert source =~ ~s|#text(weight: "bold")[Choir]|
+      refute source =~ "#heading(level: 2)[Choir]"
+    end
+
+    test "justifies and hyphenates the description text" do
+      sections = [
+        %{
+          heading: "Experience",
+          source: :work_experiences,
+          entries: [%{role: "Engineer", period: nil, description: "Built things fast."}]
+        }
+      ]
+
+      source = Typst.render(cv(%{sections: sections}))
+
+      # Batch-6: descriptions justify and hyphenate; the rest of the document
+      # keeps the global ragged-right setting (the masthead is the only other
+      # justified block, and it is indented differently).
+      assert source =~
+               "#block(width: 100%)[\n#set par(justify: true)\n#set text(hyphenate: true)\nBuilt things fast."
+    end
+
+    test "the standard density is roomier than the compact one" do
+      standard = Typst.render(cv(%{density: :standard}))
+      compact = Typst.render(cv(%{density: :compact}))
+
+      # compact preserves the former tight one-page-CV spacing; standard (the
+      # default for untouched members) widens the margins, leading and heading
+      # spacing.
+      assert standard =~ ~s|#set page(paper: "a4", margin: 24mm)|
+      assert standard =~ "leading: 0.7em, spacing: 0.7em"
+      assert standard =~ "block(above: 16pt, below: 10pt, width: 100%)"
+      assert compact =~ ~s|#set page(paper: "a4", margin: 22mm)|
+      assert compact =~ "leading: 0.55em, spacing: 0.55em"
+      assert compact =~ "block(above: 10pt, below: 6pt, width: 100%)"
     end
 
     test "concise listing modes keep the plain item description" do

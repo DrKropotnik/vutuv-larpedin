@@ -112,7 +112,9 @@ defmodule Vutuv.CvPdf do
 
       case Task.yield(task, @timeout_ms) || Task.shutdown(task, :brutal_kill) do
         {:ok, {_output, 0}} ->
-          read_pdf(dir, output_name)
+          with {:ok, pdf} <- read_pdf(dir, output_name) do
+            {:ok, finalize_pdf(pdf, engine)}
+          end
 
         {:ok, {output, code}} ->
           {:error, {:compile, code, String.slice(output, 0, 4_000)}}
@@ -149,5 +151,120 @@ defmodule Vutuv.CvPdf do
     else
       _ -> {:error, :no_pdf}
     end
+  end
+
+  # The LaTeX engine writes `/PageMode /UseOutlines` itself (hyperref's
+  # `pdfpagemode`); Typst has no language-level equivalent, so its catalog is
+  # patched afterwards. Both paths fail open.
+  defp finalize_pdf(pdf, :typst), do: open_outlines(pdf)
+  defp finalize_pdf(pdf, _engine), do: pdf
+
+  @doc """
+  The page count of a rendered CV PDF, read from the `/Count` of the root
+  `/Pages` node the document catalog points at. Backs the builder's exact
+  page-fit check (the cheap, compile-free estimate lives in `VutuvWeb.CV`).
+  Returns `{:ok, count}`, or `{:error, :no_page_tree}` when no page tree can
+  be located.
+  """
+  def page_count(pdf) when is_binary(pdf) do
+    with [_, pages_id] <- Regex.run(~r{/Pages\s+(\d+)\s+\d+\s+R}, pdf),
+         {:ok, body} <- object_body(pdf, pages_id),
+         [_, count] <- Regex.run(~r{/Count\s+(\d+)}, body) do
+      {:ok, String.to_integer(count)}
+    else
+      _ -> {:error, :no_page_tree}
+    end
+  end
+
+  # Typst cannot ask the viewer to open the PDF outline, so append an
+  # incremental update that rewrites the root catalog with
+  # `/PageMode /UseOutlines` — the same key the LaTeX engine sets through
+  # hyperref. Every step is regex / `binary.match`-guarded (the captured
+  # offsets always bound the `binary_part` ranges), so a PDF lacking the
+  # expected shape falls through the `with` to its original bytes untouched —
+  # the patch can never break a download.
+  defp open_outlines(pdf) when is_binary(pdf) do
+    with {:ok, trailer, old_startxref} <- find_trailer(pdf),
+         [_, root_id, root_gen] <- Regex.run(~r{/Root\s+(\d+)\s+(\d+)\s+R}, trailer),
+         {:ok, body} <- object_body(pdf, root_id),
+         true <- String.contains?(body, "/Catalog"),
+         catalog <- add_page_mode(String.trim(body)) do
+      append_catalog_update(
+        pdf,
+        String.to_integer(root_id),
+        String.to_integer(root_gen),
+        catalog,
+        trailer,
+        old_startxref
+      )
+    else
+      _ -> pdf
+    end
+  end
+
+  # The text between an object's `id 0 obj` header and the next `endobj`. The
+  # header must start a line, so object `1` is never found inside `11 0 obj`.
+  defp object_body(pdf, id) do
+    case Regex.run(~r/(?:^|\n)#{id} 0 obj\b/, pdf, return: :index) do
+      [{start, len} | _] ->
+        rest = binary_part(pdf, start + len, byte_size(pdf) - start - len)
+
+        case :binary.match(rest, "endobj") do
+          {e, _} -> {:ok, binary_part(rest, 0, e)}
+          :nomatch -> :error
+        end
+
+      nil ->
+        :error
+    end
+  end
+
+  defp find_trailer(pdf) do
+    case Regex.run(~r/trailer\s*(<<.*?>>)\s*startxref\s+(\d+)/s, pdf) do
+      [_m, trailer, startxref] -> {:ok, trailer, String.to_integer(startxref)}
+      _ -> :error
+    end
+  end
+
+  defp add_page_mode(body) do
+    case :binary.match(body, "<<") do
+      {pos, 2} ->
+        head = binary_part(body, 0, pos + 2)
+        tail = binary_part(body, pos + 2, byte_size(body) - pos - 2)
+        head <> "/PageMode /UseOutlines " <> tail
+
+      :nomatch ->
+        body
+    end
+  end
+
+  # Mirror `Vutuv.PdfSign`'s incremental-update layout: re-emit the rewritten
+  # catalog object, a one-entry xref section for it, and a trailer that chains
+  # to the previous revision through `/Prev`.
+  defp append_catalog_update(pdf, root_id, root_gen, catalog, trailer, old_startxref) do
+    separator = if String.ends_with?(pdf, "\n"), do: "", else: "\n"
+    catalog_object = "#{root_id} #{root_gen} obj\n#{catalog}\nendobj\n"
+    root_offset = byte_size(pdf) + byte_size(separator)
+    xref_offset = root_offset + byte_size(catalog_object)
+    new_trailer = trailer_with_prev(trailer, old_startxref)
+
+    xref =
+      "xref\n#{root_id} 1\n#{xref_entry(root_offset, root_gen)}trailer\n#{new_trailer}\n"
+
+    pdf <>
+      separator <>
+      catalog_object <>
+      xref <>
+      "startxref\n#{xref_offset}\n%%EOF\n"
+  end
+
+  defp trailer_with_prev(trailer, old_startxref) do
+    binary_part(trailer, 0, byte_size(trailer) - 2) <> " /Prev #{old_startxref} >>"
+  end
+
+  defp xref_entry(offset, gen) do
+    off = offset |> Integer.to_string() |> String.pad_leading(10, "0")
+    g = gen |> Integer.to_string() |> String.pad_leading(5, "0")
+    "#{off} #{g} n \n"
   end
 end

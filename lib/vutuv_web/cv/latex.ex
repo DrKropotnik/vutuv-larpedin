@@ -12,14 +12,16 @@ defmodule VutuvWeb.CV.Latex do
 
   Section headings are real `\\section` headings styled with `titlesec` (normal
   case, a fine rule underneath, no numbered prefix), so `hyperref` registers
-  them as level-1 PDF outline entries; every entry adds a level-2
-  `\\pdfbookmark` under its section, so the outline nests section → entry
-  instead of treating the PDF as one flat page. Global paragraph setting is
-  ragged-right. The sections that avoid hyphen-breaking are the justified ones:
-  the masthead / contact lines and each entry's title line carry
-  `\\hyphenpenalty=10000` plus `\\justifying`. URLs and entry descriptions are
-  never justified. Each entry is wrapped in `{\\samepage …}` so it stays on one
-  page (the `\\nopagebreak`s alone cannot guard the itemize topsep glue).
+  them as level-1 PDF outline entries; the work-experience and education
+  (organization/school) entries each add a level-2 `\\pdfbookmark` with an
+  explicit comma label ("Role, Org") under their section, so the outline nests
+  section → entry instead of treating the PDF as one flat page — custom-section
+  entries stay out of the outline. `pdfpagemode=UseOutlines` makes the PDF open
+  with the outline visible. The body uses the LaTeX defaults (justified,
+  hyphenated); the only ragged-right, hyphenation-free exceptions are the
+  workplace/faculty sub-line and the URL lines (contact, links, profiles). Each
+  entry is wrapped in `{\\samepage …}` so it stays on one page (the
+  `\\nopagebreak`s alone cannot guard the itemize topsep glue).
 
   Encoding: every special character is turned into an explicit LaTeX command
   (`\\"{a}`, `\\ss{}`, `\\textendash{}`, `\\textperiodcentered{}`, ...), so
@@ -49,6 +51,8 @@ defmodule VutuvWeb.CV.Latex do
 
   def render(cv) do
     cv = LieExport.prepare(cv)
+    d = density(cv)
+    {section_before, section_after} = section_spacing(d)
 
     """
     % #{esc(title(cv))}
@@ -62,10 +66,8 @@ defmodule VutuvWeb.CV.Latex do
       \\usepackage[utf8]{inputenc}
     \\fi
     \\usepackage{textcomp}
-    \\usepackage[margin=22mm]{geometry}
+    \\usepackage[margin=#{margin_mm(cv)}mm]{geometry}
     \\usepackage{xcolor}
-    \\usepackage{ragged2e}
-    \\setlength{\\JustifyingParindent}{0pt}
     \\usepackage{titlesec}
     \\usepackage[hidelinks]{hyperref}
     \\hypersetup{
@@ -73,27 +75,19 @@ defmodule VutuvWeb.CV.Latex do
       pdfauthor={#{esc(pdf_author(cv))}},
       pdfsubject={#{esc(pdf_subject(cv))}},
       pdfkeywords={#{esc(pdf_keywords(cv))}},
-      pdfcreator={vutuv}
+      pdfcreator={vutuv},
+      pdfpagemode=UseOutlines
     }
     \\pagestyle{empty}
     \\setlength{\\parindent}{0pt}
     \\setlength{\\parskip}{0pt}
     \\setcounter{secnumdepth}{0}
     \\titleformat{\\section}{\\Large\\bfseries}{}{0pt}{}[\\vspace{1pt}\\titlerule]
-    \\titlespacing*{\\section}{0pt}{10pt}{6pt}
-    \\raggedright
-    \\hyphenpenalty=1000
-    \\exhyphenpenalty=1000
-    \\newenvironment{cvheader}{%
-      \\par\\begingroup
-      \\hyphenpenalty=1000
-      \\exhyphenpenalty=1000
-      \\justifying
-    }{\\par\\endgroup}
+    \\titlespacing*{\\section}{0pt}{#{section_before}pt}{#{section_after}pt}
     \\begin{document}
 
     #{masthead(cv)}
-    #{Enum.map_join(Enum.with_index(cv.sections, 1), "\n", fn {section, i} -> section(section, i) end)}
+    #{Enum.map_join(Enum.with_index(cv.sections, 1), "\n", fn {section, i} -> section(section, i, d) end)}
     #{skills(cv.skills)}
     #{qualifications(cv.qualifications)}
     #{languages(cv.languages)}
@@ -168,7 +162,7 @@ defmodule VutuvWeb.CV.Latex do
 
     if lines == [],
       do: "",
-      else: "\\begin{cvheader}\n#{body}\n\\end{cvheader}\n"
+      else: "#{body}\n"
   end
 
   defp headline(%{headline: nil}), do: nil
@@ -188,7 +182,7 @@ defmodule VutuvWeb.CV.Latex do
 
     if parts == [],
       do: nil,
-      else: "{\\centering #{Enum.join(parts, " #{@dot} ")}\\par}"
+      else: "{\\centering #{no_hyphen()} #{Enum.join(parts, " #{@dot} ")}\\par}"
   end
 
   defp contact_values(cv, list_key, value_key) do
@@ -244,19 +238,23 @@ defmodule VutuvWeb.CV.Latex do
     "\\section{#{esc(title)}}#{guarded}"
   end
 
-  defp section(%{heading: heading, listing_mode: mode} = section, _index)
+  defp section(%{heading: heading, listing_mode: mode} = section, _index, _density)
        when mode in ["bullets", "inline", "comma"] do
     cvsection(heading, concise_section(mode, section))
   end
 
   # Each entry is numbered within its section so its PDF outline bookmark gets a
-  # unique destination key (`cvsec.<section>.entry.<entry>`).
-  defp section(%{heading: heading, entries: entries}, index) do
+  # unique destination key (`cvsec.<section>.entry.<entry>`). Only the
+  # organization/school sections (work experience, education) contribute a
+  # per-entry bookmark; custom-section entries stay out of the outline.
+  defp section(%{heading: heading, entries: entries} = section, index, density) do
+    source = Map.get(section, :source)
+
     body =
       entries
       |> Enum.with_index(1)
-      |> Enum.map_join("\n\\medskip\n\n", fn {entry, j} ->
-        entry(entry, "cvsec.#{index}.entry.#{j}")
+      |> Enum.map_join("\n#{entry_sep(density)}\n\n", fn {entry, j} ->
+        entry(entry, "cvsec.#{index}.entry.#{j}", source)
       end)
 
     cvsection(heading, body)
@@ -303,13 +301,14 @@ defmodule VutuvWeb.CV.Latex do
 
   # Date on the right; `\nobreak\hfill\mbox{...}` keeps the date together and
   # lets it drop to the right of the next line when it cannot share one with
-  # the title — the professional theme's flex-wrap. The title line is justified
-  # and hyphenation-free (the sections that avoid hyphen-breaking are the
-  # justified ones). Each entry is a level-2 PDF outline bookmark under its
-  # section, wrapped in `{\samepage …}` so the whole entry stays on one page —
-  # the `\nopagebreak`s alone cannot guard the itemize topsep glue, `\samepage`
-  # raises the list/item penalties to boot.
-  defp entry(entry, bookmark_key) do
+  # the title — the professional theme's flex-wrap. The role line uses the
+  # LaTeX defaults (justified, hyphenated); the ragged-right, hyphenation-free
+  # exceptions are the workplace/faculty sub-line and the URL lines only.
+  # Organization/school entries (work experience, education) are a level-2 PDF
+  # outline bookmark under their section, wrapped in `{\samepage …}` so the
+  # whole entry stays on one page — the `\nopagebreak`s alone cannot guard the
+  # itemize topsep glue, `\samepage` raises the list/item penalties to boot.
+  defp entry(entry, bookmark_key, source) do
     role = esc(entry.role)
 
     dates =
@@ -341,18 +340,41 @@ defmodule VutuvWeb.CV.Latex do
         do: "\n\\nopagebreak\n#{description_blocks(entry.description)}",
         else: ""
 
-    lead =
-      "{\\hyphenpenalty=10000\\exhyphenpenalty=10000 \\justifying " <>
-        "\\textbf{#{role}}#{dates}\\par}"
+    lead = "\\textbf{#{role}}#{dates}\\par"
 
-    bookmark = "\\pdfbookmark[2]{#{bookmark(entry.role)}}{#{bookmark_key}}\n"
+    bookmark =
+      if source in [:work_experiences, :educations] do
+        "\\pdfbookmark[2]{#{bookmark(bookmark_label(entry))}}{#{bookmark_key}}\n"
+      else
+        ""
+      end
+
     "{\\samepage\n#{bookmark}#{lead}#{workplace}#{faculty}#{description}}\n"
   end
 
+  # The outline label: the role and the organization/school as an explicit
+  # comma label ("Engineer, Acme"), dropping the organization when the role
+  # already carries it (the non-below-title layouts join both with ", " in
+  # `VutuvWeb.CV`). The bookmark text is independent of the printed body, so
+  # the organization reaches the PDF outline even when it is printed on its
+  # own line below the title.
+  defp bookmark_label(entry) do
+    role = entry.role || ""
+
+    case Map.get(entry, :organization) do
+      org when is_binary(org) and org != "" ->
+        if String.contains?(role, org), do: role, else: role <> ", " <> org
+
+      _org ->
+        role
+    end
+  end
+
   # A bold full-width line below the role (faculty/school or a below-title
-  # workplace), matching the bold entry title.
+  # workplace), matching the bold entry title. The workplace line is one of
+  # the two ragged-right, hyphenation-free exceptions (besides URLs).
   defp sub_line(value) when is_binary(value) and value != "",
-    do: "\n\\nopagebreak\n\\textbf{#{esc(value)}}\\par"
+    do: "\n\\nopagebreak\n{\\raggedright #{no_hyphen()} \\textbf{#{esc(value)}}\\par}"
 
   defp sub_line(_value), do: ""
 
@@ -424,7 +446,7 @@ defmodule VutuvWeb.CV.Latex do
     items =
       Enum.map_join(links, "\n\n", fn link ->
         label = if link.label, do: "#{esc(link.label)}: ", else: ""
-        "#{label}\\url{#{url(link.url)}}"
+        url_block("#{label}\\url{#{url(link.url)}}")
       end)
 
     cvsection(gettext("Links"), items)
@@ -436,7 +458,7 @@ defmodule VutuvWeb.CV.Latex do
     items =
       Enum.map_join(accounts, "\n\n", fn account ->
         target = if account.url, do: "\\url{#{url(account.url)}}", else: esc(account.handle)
-        "#{esc(account[:network] || account.provider)}: #{target}"
+        url_block("#{esc(account[:network] || account.provider)}: #{target}")
       end)
 
     cvsection(gettext("Profiles"), items)
@@ -664,6 +686,32 @@ defmodule VutuvWeb.CV.Latex do
     |> String.graphemes()
     |> Enum.map_join(&Map.get(@bookmark_escapes, &1, &1))
   end
+
+  # Density (batch 6): `:compact` preserves the former tight one-page-CV
+  # spacing (22mm margins, 10pt/6pt section spacing, `\medskip` between
+  # entries); `:standard` — the default for new and untouched members — is
+  # roomier (24mm margins, 16pt/10pt section spacing, `\bigskip` between
+  # entries). `VutuvWeb.CV.build/2` always sets `:density`; hand-built maps
+  # without it render standard.
+  defp density(cv),
+    do: if(Map.get(cv, :density) in [:compact, "compact"], do: :compact, else: :standard)
+
+  defp margin_mm(:compact), do: 22
+  defp margin_mm(:standard), do: 24
+  defp margin_mm(cv), do: margin_mm(density(cv))
+
+  defp section_spacing(:compact), do: {10, 6}
+  defp section_spacing(:standard), do: {16, 10}
+
+  defp entry_sep(:compact), do: "\\medskip"
+  defp entry_sep(:standard), do: "\\bigskip"
+
+  # The two exceptions to the LaTeX-default body: the workplace/faculty
+  # sub-line and the URL lines stay ragged-right and hyphenation-free so an
+  # employer name or a link is never broken mid-word.
+  defp no_hyphen, do: "\\hyphenpenalty=10000 \\exhyphenpenalty=10000"
+
+  defp url_block(content), do: "{\\raggedright #{no_hyphen()} #{content}\\par}"
 
   # Inside \\url{} most characters are safe verbatim; the ones that are not
   # (braces end the group, a backslash starts a command, spaces vanish) are

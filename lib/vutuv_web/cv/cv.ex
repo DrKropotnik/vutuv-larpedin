@@ -111,6 +111,13 @@ defmodule VutuvWeb.CV do
       `Summer 2026`), the CV's coarser date display (todo #14). nil (or
       omitted) inherits the member's persisted `cv_period_mode`, defaulting to
       months. Machine formats keep their ISO `year_month` values either way.
+    * `:density` — `:standard` (the roomier default) or `:compact` (the
+      tighter one-page layout). nil/omitted inherits the member's persisted
+      `cv_density`, defaulting to standard.
+    * `:contact_selections` — optional per-export contact override, a map
+      like `%{"email" => [id], "phone" => [id], "address" => [id]}`. A
+      present list (including `[]`) wins over the persisted `cv_*_ids`
+      columns, so unsaved builder choices ride in the download URL.
     * `:locale` — the reader's language (phase 9): the member's
       `Vutuv.ProfileTranslations` for it overlay the built map's element
       texts, every missing translation falling back to the original. nil
@@ -122,6 +129,8 @@ defmodule VutuvWeb.CV do
     vk = Vutuv.CvVisibility.viewer_kind(viewer)
     period_mode = Keyword.get(opts, :period) || persisted_period_mode(user) || :months
     entry_periods = Keyword.get(opts, :entry_periods, %{})
+    contact_selections = Keyword.get(opts, :contact_selections)
+    density = resolve_density(Keyword.get(opts, :density), user)
 
     # The builder stages this choice before **Save**, so an explicit boolean
     # opt wins over the persisted column; direct downloads pass nil or no opt
@@ -155,12 +164,15 @@ defmodule VutuvWeb.CV do
     # primary pointer only chooses the single-value compatibility fields.
     visible_emails = visible_contacts(user.emails, vk, &presence(&1.value))
     visible_phones = visible_contacts(user.phone_numbers, vk, &phone_display(&1.value))
-    emails = selected_contacts(visible_emails, user.cv_email_ids)
-    phones = selected_contacts(visible_phones, user.cv_phone_ids)
-    addresses = selected_addresses(user.addresses, user.cv_address_ids)
-    primary_email = chosen_contact(emails, user.cv_email_ids, user.cv_primary_email_id)
-    primary_phone = chosen_contact(phones, user.cv_phone_ids, user.cv_primary_phone_id)
-    primary_address = chosen_address(addresses, user.cv_address_ids, user.cv_primary_address_id)
+    email_selection = contact_selection(contact_selections, "email", user.cv_email_ids)
+    phone_selection = contact_selection(contact_selections, "phone", user.cv_phone_ids)
+    address_selection = contact_selection(contact_selections, "address", user.cv_address_ids)
+    emails = selected_contacts(visible_emails, email_selection)
+    phones = selected_contacts(visible_phones, phone_selection)
+    addresses = selected_addresses(user.addresses, address_selection)
+    primary_email = chosen_contact(emails, email_selection, user.cv_primary_email_id)
+    primary_phone = chosen_contact(phones, phone_selection, user.cv_primary_phone_id)
+    primary_address = chosen_address(addresses, address_selection, user.cv_primary_address_id)
     theme = Vutuv.SiteThemes.for_user(user)
 
     %{
@@ -174,6 +186,7 @@ defmodule VutuvWeb.CV do
       # The member's work-entry layout choice: the organization on its own line
       # below the title instead of joined to it with a comma.
       workplace_below_title?: workplace_below_title?,
+      density: density,
       profile_url: theme_origin(theme) <> "/" <> user.username,
       email: primary_email && primary_email.value,
       email_mode: primary_email && primary_email.mode,
@@ -181,13 +194,7 @@ defmodule VutuvWeb.CV do
       phone: primary_phone && primary_phone.value,
       phone_mode: primary_phone && primary_phone.mode,
       phones: phones,
-      addresses:
-        for(
-          address <- addresses,
-          lines = address_lines(address),
-          lines != [],
-          do: %{id: address.id, lines: lines}
-        ),
+      addresses: address_entries(addresses),
       address_lines: address_lines(primary_address),
       birthdate: birthdate(user),
       links:
@@ -275,6 +282,61 @@ defmodule VutuvWeb.CV do
   end
 
   defp take_entries(_entries, left, kept), do: {Enum.reverse(kept), left}
+
+  # A4 page budgets for the PDF engines in the same character currency as the
+  # thumbnail estimate above. 11pt on A4 holds a little more than the 14px HTML
+  # measure, and the compact density fits more lines per page than the roomier
+  # standard. Deliberately rough — `Vutuv.CvPdf.page_count/1` is the exact one.
+  @pdf_page_chars %{compact: 5_200, standard: 4_200}
+  # A section heading with its rule and spacing, in the same currency.
+  @section_chars 120
+  # The masthead plus the trailing lists (tags, certificates, languages,
+  # publications, links, profiles) even when they are sparse.
+  @fixed_chars 250
+
+  @doc """
+  A cheap, compile-free estimate of how many A4 pages the CV fills — the
+  page-fit hint the builder shows for the current selection and density,
+  before anyone commits to the exact check (`Vutuv.CvPdf.page_count/1`, which
+  compiles). It budgets the content into the same character currency as the
+  first-page thumbnail estimate and divides by what a page holds. Rough on
+  purpose (treat it as ±1 page); the builder offers the exact render check for
+  certainty.
+  """
+  def estimate_pages(cv, density \\ :standard) do
+    density = if density in [:compact, "compact"], do: :compact, else: :standard
+    per_page = Map.fetch!(@pdf_page_chars, density)
+    chars = estimate_chars(cv)
+    max(1, div(chars + per_page - 1, per_page))
+  end
+
+  defp estimate_chars(cv) do
+    masthead_chars(cv) + section_chars(cv) + tail_chars(cv) + @fixed_chars
+  end
+
+  # The masthead's own text plus one weighted row per contact line.
+  defp masthead_chars(cv) do
+    String.length(cv[:name] || "") + String.length(cv[:headline] || "") +
+      row_weight(cv, :emails, 40) + row_weight(cv, :phones, 40) + row_weight(cv, :addresses, 60)
+  end
+
+  # The trailing lists that follow the sections.
+  defp tail_chars(cv) do
+    row_weight(cv, :qualifications, 30) + row_weight(cv, :languages, 30) +
+      row_weight(cv, :publications, 60) + row_weight(cv, :links, 60) +
+      row_weight(cv, :social_media, 40) + row_weight(cv, :skills, 20)
+  end
+
+  defp section_chars(cv) do
+    Enum.reduce(cv[:sections], 0, fn section, acc ->
+      acc + @section_chars + Enum.reduce(section[:entries], 0, fn entry, acc ->
+        acc + @entry_chars + String.length(entry[:description] || "")
+      end)
+    end)
+  end
+
+  # One weighted row count for a contact/list field, tolerating a missing key.
+  defp row_weight(cv, key, weight), do: length(cv[key] || []) * weight
 
   @doc """
   Re-order a built CV's whole sections by `order` (a list of section keys),
@@ -591,6 +653,24 @@ defmodule VutuvWeb.CV do
   defp season_name(month) when month in [6, 7, 8], do: gettext("Summer")
   defp season_name(_month), do: gettext("Autumn")
 
+  defp resolve_density(value, _user) when value in [:compact, "compact"], do: :compact
+  defp resolve_density(value, _user) when value in [:standard, "standard"], do: :standard
+
+  defp resolve_density(_value, user) do
+    if Map.get(user, :cv_density) == "compact", do: :compact, else: :standard
+  end
+
+  # A per-export contact override wins only when it actually carries the kind;
+  # absent kinds keep the member's persisted selection columns.
+  defp contact_selection(selections, kind, persisted) when is_map(selections) do
+    case Map.fetch(selections, kind) do
+      {:ok, ids} when is_list(ids) -> ids
+      _ -> persisted
+    end
+  end
+
+  defp contact_selection(_selections, _kind, persisted), do: persisted
+
   # An explicit multi-contact selection array keeps exactly the selected rows
   # (in the source order the viewer sees); nil keeps the historical automatic
   # list of every visible row. An empty array deliberately selects nothing.
@@ -816,6 +896,14 @@ defmodule VutuvWeb.CV do
     case presence(address.city) do
       nil -> []
       city -> [address_line(city, address)]
+    end
+  end
+
+  # The CV's address list: one entry per address that actually has a printable
+  # line, each carrying its display lines for the renderers.
+  defp address_entries(addresses) do
+    for address <- addresses, lines = address_lines(address), lines != [] do
+      %{id: address.id, lines: lines}
     end
   end
 

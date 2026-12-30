@@ -254,6 +254,10 @@ defmodule Vutuv.Accounts.User do
     field(:cv_jsonresume_theme, :string)
     field(:cv_ignore_auto_hide?, :boolean, default: false)
     field(:cv_sign_pdf?, :boolean, default: true)
+    # Batch 6: "standard" (nil = standard, roomier default) or "compact"
+    # (the previous tighter spacing as an opt-in one-page CV). Written only
+    # through Vutuv.CvSelection's explicit builder save; ?density= overrides.
+    field(:cv_density, :string)
     field(:noindex?, :boolean, default: false)
     # The AI counterpart to noindex?: true = AI agents and LLMs may not use
     # this member's content. Independent axes (VutuvWeb.ContentPolicy). The

@@ -58,6 +58,8 @@ defmodule VutuvWeb.CVLive do
 
     %{name: name, head_name: head_name} = header_names(user, current_user)
     period_mode = initial_period(params, session, user)
+    density = initial_density(params, session, user)
+    persisted_density = persisted_density(user)
 
     {workplace_below_title?, persisted_workplace_below_title?} =
       initial_workplace_below_title(params, session, user)
@@ -72,11 +74,16 @@ defmodule VutuvWeb.CVLive do
         viewer: current_user,
         photo: true,
         period: period_mode,
+        density: density,
         workplace_below_title: workplace_below_title?,
         locale: socket.assigns.locale
       )
 
-    selected_contacts = load_contact_selections(user)
+    persisted_contact_selections = load_contact_selections(user)
+
+    selected_contacts =
+      initial_contact_selections(persisted_contact_selections, params, session, user)
+
     owner? = subject_owner?(current_user, user)
     allowed_keys = allowed_keys(cv)
     auto_hide = initial_hide(cv, user)
@@ -115,10 +122,14 @@ defmodule VutuvWeb.CVLive do
         style_from_params(params) || style_from_session(session) || persisted_style(user)
       )
       |> assign(:period, period_mode)
+      |> assign(:density, density)
+      |> assign(:persisted_density, persisted_density)
       |> assign(:workplace_below_title?, workplace_below_title?)
       |> assign(:persisted_workplace_below_title?, persisted_workplace_below_title?)
       |> assign(:selected_contacts, selected_contacts)
+      |> assign(:persisted_contact_selections, persisted_contact_selections)
       |> assign(:entry_periods, %{})
+      |> assign(:per_item_sections, MapSet.new())
       |> assign(:section_order, Enum.map(cv.sections, & &1.key))
       |> assign(:original_section_order, Enum.map(cv.sections, & &1.key))
       |> assign(
@@ -159,6 +170,13 @@ defmodule VutuvWeb.CVLive do
     case style_from_string(style) do
       nil -> {:noreply, socket}
       style -> {:noreply, put_style(socket, style)}
+    end
+  end
+
+  def handle_event("density", %{"density" => density}, socket) do
+    case density_from_string(density) do
+      nil -> {:noreply, socket}
+      density -> {:noreply, put_density(socket, density)}
     end
   end
 
@@ -249,9 +267,40 @@ defmodule VutuvWeb.CVLive do
       next = if id in current, do: List.delete(current, id), else: current ++ [id]
       ordered = Enum.filter(valid_ids, &(&1 in next))
       selected = Map.put(socket.assigns.selected_contacts, kind, ordered)
-      {:noreply, assign(socket, :selected_contacts, selected)}
+
+      {:noreply,
+       socket
+       |> assign(:selected_contacts, selected)
+       |> rebuild_cv()
+       |> put_query()}
     else
       {:noreply, socket}
+    end
+  end
+
+  # Per-section date display: Default/Months/Seasons apply to every entry in
+  # the section, while Per-item reveals each entry's own dropdown. The staged
+  # per-entry values persist through the existing Save path.
+  def handle_event("section_period", %{"key" => key, "mode" => mode}, socket)
+      when mode in ~w(default months seasons per_item) do
+    case Enum.find(socket.assigns.cv.sections, &(&1.key == key)) do
+      nil ->
+        {:noreply, socket}
+
+      section ->
+        {per_item_sections, entry_periods} =
+          apply_section_period(
+            section,
+            mode,
+            socket.assigns.per_item_sections,
+            socket.assigns.entry_periods
+          )
+
+        {:noreply,
+         socket
+         |> assign(:per_item_sections, per_item_sections)
+         |> assign(:entry_periods, entry_periods)
+         |> rebuild_cv()}
     end
   end
 
@@ -356,6 +405,7 @@ defmodule VutuvWeb.CVLive do
              jsonresume_theme: socket.assigns.jsonresume_theme
            },
            ignore_auto_hide: socket.assigns.ignore_auto_hide?,
+           density: socket.assigns.density,
            # The signing choice is only persisted while the installation can
            # actually sign: `sign_pdf?` resolves to false when the flag is
            # off, and storing that would opt the member out of a feature they
@@ -378,6 +428,8 @@ defmodule VutuvWeb.CVLive do
             socket.assigns.ignore_auto_hide?
           )
           |> assign(:persisted_sign?, socket.assigns.sign_pdf?)
+          |> assign(:persisted_density, socket.assigns.density)
+          |> assign(:persisted_contact_selections, socket.assigns.selected_contacts)
           |> assign(
             :persisted_template_selections,
             %{
@@ -387,7 +439,12 @@ defmodule VutuvWeb.CVLive do
             }
           )
 
-        {:noreply, put_flash(socket, :info, gettext("Selection saved to your CV items."))}
+        # Recompute the download links now that the saved choices are the
+        # persisted baseline, so the override params they merely repeated
+        # (style, contacts, density, …) drop out immediately instead of
+        # lingering until the next toggle.
+        {:noreply,
+         socket |> put_query() |> put_flash(:info, gettext("Selection saved to your CV items."))}
 
       {:error, _changeset} ->
         {:noreply, put_flash(socket, :error, gettext("Could not save the selection."))}
@@ -497,6 +554,9 @@ defmodule VutuvWeb.CVLive do
 
   defp put_style(socket, style), do: socket |> assign(:style, style) |> put_query()
 
+  defp put_density(socket, density),
+    do: socket |> assign(:density, density) |> rebuild_cv() |> put_query()
+
   defp put_period(socket, period) do
     socket |> assign(:period, period) |> rebuild_cv() |> put_query()
   end
@@ -510,6 +570,8 @@ defmodule VutuvWeb.CVLive do
         photo: true,
         period: socket.assigns.period,
         entry_periods: socket.assigns.entry_periods,
+        contact_selections: socket.assigns.selected_contacts,
+        density: socket.assigns.density,
         workplace_below_title: socket.assigns.workplace_below_title?,
         locale: socket.assigns.locale
       )
@@ -570,10 +632,16 @@ defmodule VutuvWeb.CVLive do
         do: nil,
         else: if(socket.assigns.ignore_auto_hide?, do: "1", else: "0")
 
-    query = query_map(socket.assigns.hide, style_param, period, nil, workplace_param)
+    preference_params =
+      Map.merge(contact_query(socket), density_query(socket))
+
+    query =
+      query_map(socket.assigns.hide, style_param, period, nil, workplace_param)
+      |> Map.merge(preference_params)
 
     html_query =
       query_map(html_hide(socket), style_param, period, ignore_param, workplace_param)
+      |> Map.merge(preference_params)
 
     tex_query = Map.merge(query, template_param(socket, :latex_template))
     html_template_query = Map.merge(html_query, template_param(socket, :html_template))
@@ -631,6 +699,31 @@ defmodule VutuvWeb.CVLive do
     end
   end
 
+  # Contacts ride in every download link only when the staged selection differs
+  # from the saved baseline, using the same clean-URL discipline as the other
+  # preferences. An empty list is an explicit "none" and stays as `emails=`.
+  defp contact_query(socket) do
+    for {param, kind} <- [
+          {"emails", "email"},
+          {"phones", "phone"},
+          {"addresses", "address"}
+        ],
+        current = Map.get(socket.assigns.selected_contacts, kind, []),
+        persisted = Map.get(socket.assigns.persisted_contact_selections, kind, []),
+        current != persisted,
+        into: %{} do
+      {param, Enum.join(current, ",")}
+    end
+  end
+
+  defp density_query(socket) do
+    if socket.assigns.density == socket.assigns.persisted_density do
+      %{}
+    else
+      %{"density" => Atom.to_string(socket.assigns.density)}
+    end
+  end
+
   # `style_param` / `ignore_param` arrive pre-resolved (nil = the choice
   # matches the member's persisted one and needs no override param).
   defp query_map(hide, style_param, period, ignore_param, workplace_param) do
@@ -658,6 +751,25 @@ defmodule VutuvWeb.CVLive do
 
   defp style_from_params(%{"style" => style}), do: style_from_string(style)
   defp style_from_params(_params), do: nil
+
+  defp initial_density(params, session, user) do
+    density_from_params(params) || density_from_session(session) || persisted_density(user)
+  end
+
+  defp density_from_params(%{"density" => density}), do: density_from_string(density)
+  defp density_from_params(_params), do: nil
+
+  defp density_from_session(session), do: density_from_string(session["density"])
+
+  defp density_from_string("standard"), do: :standard
+  defp density_from_string("compact"), do: :compact
+  defp density_from_string(_density), do: nil
+
+  defp persisted_density(user) do
+    if is_map(user) and Map.get(user, :cv_density) == "compact",
+      do: :compact,
+      else: :standard
+  end
 
   # The controller embeds this LiveView, so the query parameter arrives in the
   # session map rather than the router params.
@@ -852,6 +964,102 @@ defmodule VutuvWeb.CVLive do
     ]
     |> Enum.reject(&is_nil/1)
   end
+
+  # The builder's starting contact selection per kind. A request/session query
+  # override wins when valid for this member, else the saved selection.
+  defp initial_contact_selections(persisted, params, session, user) do
+    for {param, kind} <- [
+          {"emails", "email"},
+          {"phones", "phone"},
+          {"addresses", "address"}
+        ],
+        into: persisted do
+      case contact_param(params, session, param) do
+        nil -> {kind, Map.get(persisted, kind, [])}
+        raw -> {kind, selected_contact_ids_from(raw, contact_rows_for(user, kind))}
+      end
+    end
+  end
+
+  # An embedded `live_render` mounts the builder with the `:not_mounted_at_router`
+  # atom in place of `params`, and the controller carries the query choices in
+  # the `session` map. Both lookups are guarded so a non-map reads as "absent",
+  # exactly like the other `*_from_params`/`*_from_session` helpers do with
+  # their catch-all pattern clauses.
+  defp contact_param(params, session, param) do
+    case fetch_contact(params, param) do
+      {:ok, value} ->
+        value
+
+      :error ->
+        case fetch_contact(session, param) do
+          {:ok, value} -> value
+          :error -> nil
+        end
+    end
+  end
+
+  defp fetch_contact(map, key) when is_map(map), do: Map.fetch(map, key)
+  defp fetch_contact(_not_a_map, _key), do: :error
+
+  defp selected_contact_ids_from(raw, rows) do
+    wanted = raw |> split_contact_ids() |> MapSet.new()
+    rows |> Enum.map(& &1.id) |> Enum.filter(&MapSet.member?(wanted, &1))
+  end
+
+  defp split_contact_ids(value) when is_list(value),
+    do: Enum.flat_map(value, &split_contact_ids/1)
+
+  defp split_contact_ids(value) when is_binary(value) do
+    value
+    |> String.split(",", trim: true)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+  end
+
+  defp split_contact_ids(_value), do: []
+
+  # Apply a section's date-display choice. Default/Months/Seasons stage the
+  # same value across the section's entries; Per-item keeps any staged values
+  # and merely reveals each entry's own dropdown.
+  defp apply_section_period(section, "per_item", per_item_sections, entry_periods) do
+    {MapSet.put(per_item_sections, section.key), entry_periods}
+  end
+
+  defp apply_section_period(section, mode, per_item_sections, entry_periods) do
+    value = if mode in ["months", "seasons"], do: mode, else: nil
+
+    entry_periods =
+      Enum.reduce(section.entries, entry_periods, fn entry, acc ->
+        Map.put(acc, entry.id, value)
+      end)
+
+    {MapSet.delete(per_item_sections, section.key), entry_periods}
+  end
+
+  defp section_period_mode(entry_periods, per_item_sections, section) do
+    cond do
+      MapSet.member?(per_item_sections, section.key) ->
+        "per_item"
+
+      section.entries == [] ->
+        "default"
+
+      true ->
+        values =
+          Enum.map(section.entries, &Map.get(entry_periods, &1.id, &1[:period_choice]))
+
+        case Enum.uniq(values) do
+          [nil] -> "default"
+          ["months"] -> "months"
+          ["seasons"] -> "seasons"
+          _ -> "per_item"
+        end
+    end
+  end
+
+  defp entry_period_value(entry_periods, entry),
+    do: Map.get(entry_periods, entry.id, entry[:period_choice]) || ""
 
   # The builder's starting contact selection per kind. An explicit saved
   # array wins; a legacy single pointer starts with that row; otherwise every
@@ -1125,33 +1333,91 @@ defmodule VutuvWeb.CVLive do
           <.card :for={{section, index} <- Enum.with_index(@cv.sections)}>
             <div class="flex items-start justify-between gap-3">
               <.heading_toggle hide={@hide} key={section.key}>{section.heading}</.heading_toggle>
-              <%!-- Move the whole section (todo #14). The owner only; the
-              preview re-orders at once and **Save** persists it. --%>
-              <div :if={@owner?} class="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  id={"cv-move-section-#{section.key}-up"}
-                  phx-click="move_section"
+              <div :if={@owner?} class="flex shrink-0 items-center gap-2">
+                <%!-- Section-wide date display: Default inherits the global
+                choice, Months/Seasons apply to every entry, Per-item reveals
+                the per-entry dropdowns below. --%>
+                <form
+                  :if={section.entries != []}
+                  id={"cv-section-period-form-#{section.key}"}
+                  phx-change="section_period"
                   phx-value-key={section.key}
-                  phx-value-dir="up"
-                  disabled={index == 0}
-                  aria-label={gettext("Move section up")}
-                  class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  id={"cv-move-section-#{section.key}-down"}
-                  phx-click="move_section"
-                  phx-value-key={section.key}
-                  phx-value-dir="down"
-                  disabled={index == length(@cv.sections) - 1}
-                  aria-label={gettext("Move section down")}
-                  class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  ↓
-                </button>
+                  <label class="sr-only" for={"cv-section-period-#{section.key}"}>
+                    {gettext("Dates for %{section}", section: section.heading)}
+                  </label>
+                  <select
+                    id={"cv-section-period-#{section.key}"}
+                    name="mode"
+                    class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    title={gettext("Seasons write e.g. “Winter 2026” instead of a month range.")}
+                  >
+                    <option
+                      value="default"
+                      selected={
+                        section_period_mode(@entry_periods, @per_item_sections, section) ==
+                          "default"
+                      }
+                    >
+                      {gettext("Default")}
+                    </option>
+                    <option
+                      value="months"
+                      selected={
+                        section_period_mode(@entry_periods, @per_item_sections, section) ==
+                          "months"
+                      }
+                    >
+                      {gettext("Months")}
+                    </option>
+                    <option
+                      value="seasons"
+                      selected={
+                        section_period_mode(@entry_periods, @per_item_sections, section) ==
+                          "seasons"
+                      }
+                    >
+                      {gettext("Seasons")}
+                    </option>
+                    <option
+                      value="per_item"
+                      selected={
+                        section_period_mode(@entry_periods, @per_item_sections, section) ==
+                          "per_item"
+                      }
+                    >
+                      {gettext("Per-item")}
+                    </option>
+                  </select>
+                </form>
+                <%!-- Move the whole section (todo #14). The owner only; the
+                preview re-orders at once and **Save** persists it. --%>
+                <div class="flex items-center gap-1">
+                  <button
+                    type="button"
+                    id={"cv-move-section-#{section.key}-up"}
+                    phx-click="move_section"
+                    phx-value-key={section.key}
+                    phx-value-dir="up"
+                    disabled={index == 0}
+                    aria-label={gettext("Move section up")}
+                    class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    id={"cv-move-section-#{section.key}-down"}
+                    phx-click="move_section"
+                    phx-value-key={section.key}
+                    phx-value-dir="down"
+                    disabled={index == length(@cv.sections) - 1}
+                    aria-label={gettext("Move section down")}
+                    class="rounded px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    ↓
+                  </button>
+                </div>
               </div>
             </div>
             <div class={["mt-3 space-y-2", shown?(@hide, section.key) || "opacity-40"]}>
@@ -1188,52 +1454,50 @@ defmodule VutuvWeb.CVLive do
                   </span>
                 </label>
 
-                <%!-- Per-entry date display (batch-5 restyle): the same
-                compact segmented control as the global Dates picker, so the
-                row reads like the rest of the builder instead of carrying a
-                bare <select>. "Default" clears the override and inherits the
+                <%!-- Per-entry date display, revealed only when the section
+                is in Per-item mode. The styled dropdown replaces the old
+                always-visible segmented trio; Default inherits the section/
                 global choice. --%>
-                <div
-                  :if={@owner?}
-                  id={"cv-entry-period-#{entry.id}"}
-                  class="shrink-0 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800"
-                  title={gettext("Seasons write e.g. “Winter 2026” instead of a month range.")}
+                <form
+                  :if={
+                    @owner? and
+                      section_period_mode(@entry_periods, @per_item_sections, section) ==
+                        "per_item"
+                  }
+                  id={"cv-entry-period-form-#{entry.id}"}
+                  phx-change="entry_period"
+                  phx-value-id={entry.id}
+                  class="shrink-0"
                 >
-                  <button
-                    type="button"
-                    id={"cv-entry-period-#{entry.id}-default"}
-                    phx-click="entry_period"
-                    phx-value-id={entry.id}
-                    phx-value-period=""
-                    aria-pressed={to_string(is_nil(entry[:period_choice]))}
-                    aria-label={gettext("Default dates for %{title}", title: entry.title)}
-                    class={style_button_class(is_nil(entry[:period_choice]))}
+                  <label class="sr-only" for={"cv-entry-period-#{entry.id}"}>
+                    {gettext("Dates for %{title}", title: entry.title)}
+                  </label>
+                  <select
+                    id={"cv-entry-period-#{entry.id}"}
+                    name="period"
+                    class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    title={gettext("Seasons write e.g. “Winter 2026” instead of a month range.")}
                   >
-                    {gettext("Default")}
-                  </button>
-                  <button
-                    type="button"
-                    id={"cv-entry-period-#{entry.id}-months"}
-                    phx-click="entry_period"
-                    phx-value-id={entry.id}
-                    phx-value-period="months"
-                    aria-pressed={to_string(entry[:period_choice] == "months")}
-                    class={style_button_class(entry[:period_choice] == "months")}
-                  >
-                    {gettext("Months")}
-                  </button>
-                  <button
-                    type="button"
-                    id={"cv-entry-period-#{entry.id}-seasons"}
-                    phx-click="entry_period"
-                    phx-value-id={entry.id}
-                    phx-value-period="seasons"
-                    aria-pressed={to_string(entry[:period_choice] == "seasons")}
-                    class={style_button_class(entry[:period_choice] == "seasons")}
-                  >
-                    {gettext("Seasons")}
-                  </button>
-                </div>
+                    <option
+                      value=""
+                      selected={entry_period_value(@entry_periods, entry) == ""}
+                    >
+                      {gettext("Default")}
+                    </option>
+                    <option
+                      value="months"
+                      selected={entry_period_value(@entry_periods, entry) == "months"}
+                    >
+                      {gettext("Months")}
+                    </option>
+                    <option
+                      value="seasons"
+                      selected={entry_period_value(@entry_periods, entry) == "seasons"}
+                    >
+                      {gettext("Seasons")}
+                    </option>
+                  </select>
+                </form>
               </div>
             </div>
           </.card>
@@ -1414,6 +1678,36 @@ defmodule VutuvWeb.CVLive do
                   class={style_button_class(@style == :wikipedia)}
                 >
                   {gettext("Wikipedia")}
+                </button>
+              </div>
+            </div>
+            <div class="mb-4">
+              <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {gettext("Density")}
+              </span>
+              <div
+                class="mt-1.5 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800"
+                title={gettext("Standard leaves more breathing room; 1-page CV uses tighter spacing.")}
+              >
+                <button
+                  type="button"
+                  id="cv-density-standard"
+                  phx-click="density"
+                  phx-value-density="standard"
+                  aria-pressed={to_string(@density == :standard)}
+                  class={style_button_class(@density == :standard)}
+                >
+                  {gettext("Standard")}
+                </button>
+                <button
+                  type="button"
+                  id="cv-density-compact"
+                  phx-click="density"
+                  phx-value-density="compact"
+                  aria-pressed={to_string(@density == :compact)}
+                  class={style_button_class(@density == :compact)}
+                >
+                  {gettext("1-page CV")}
                 </button>
               </div>
             </div>
@@ -1621,6 +1915,20 @@ defmodule VutuvWeb.CVLive do
                 </.button>
               <% end %>
             </div>
+            <%!-- Cheap, compile-free page-fit estimate for the current selection
+                  and density (the exact check compiles; this does not). --%>
+            <% pages = CV.estimate_pages(CV.apply_hide(@cv, @hide), @density) %>
+            <p
+              id="cv-page-fit-estimate"
+              class="mt-2 text-xs text-slate-600 dark:text-slate-400"
+            >
+              {ngettext(
+                "Estimated about %{pages} page at the current selection and density.",
+                "Estimated about %{pages} pages at the current selection and density.",
+                pages,
+                pages: pages
+              )}
+            </p>
             <p class="mt-4 text-xs text-slate-600 dark:text-slate-400">
               {raw(
                 gettext(

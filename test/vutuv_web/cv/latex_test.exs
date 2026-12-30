@@ -13,9 +13,13 @@ defmodule VutuvWeb.CV.LatexTest do
         profile_url: nil,
         address_lines: [],
         birthdate: nil,
+        # The compact density preserves the tight spacing the layout pins
+        # document; the standard default is covered separately below.
+        density: :compact,
         sections: [
           %{
             heading: "Experience",
+            source: :work_experiences,
             entries: [
               %{
                 role: "Engineer",
@@ -129,11 +133,15 @@ defmodule VutuvWeb.CV.LatexTest do
       assert tex =~ "{\\samepage\n\\pdfbookmark[2]{Engineer}"
     end
 
-    test "sets the entry title line justified and hyphenation-free" do
+    test "leaves the entry role line at the LaTeX defaults" do
       tex = Latex.render(cv())
 
-      assert tex =~
-               ~S({\hyphenpenalty=10000\exhyphenpenalty=10000 \justifying \textbf{Engineer}\nobreak\hfill\mbox{\small 2020 \textendash{} 2021}\par})
+      # Batch-6 scope correction: the role line is no longer wrapped in a
+      # justified, hyphenation-free group — it uses the document defaults. The
+      # ragged-right, hyphenation-free exceptions are the workplace sub-line
+      # and the URL lines only (covered below).
+      assert tex =~ ~S(\textbf{Engineer}\nobreak\hfill\mbox{\small 2020 \textendash{} 2021}\par)
+      refute tex =~ ~S(\justifying \textbf{Engineer})
     end
 
     test "section headings keep escaped text and are never uppercased" do
@@ -146,24 +154,46 @@ defmodule VutuvWeb.CV.LatexTest do
       assert tex =~ ~S(\titleformat{\section}{\Large\bfseries})
     end
 
-    test "is ragged-right globally, justifying the masthead and entry title lines" do
-      tex = Latex.render(cv())
+    test "uses the LaTeX-default body and reserves ragged-right for workplace lines and URLs" do
+      tex =
+        Latex.render(
+          cv(%{
+            sections: [
+              %{
+                heading: "Experience",
+                source: :work_experiences,
+                entries: [
+                  %{
+                    role: "Engineer",
+                    organization: "Acme",
+                    workplace_below_title?: true,
+                    period: nil,
+                    description: nil
+                  }
+                ]
+              }
+            ],
+            links: [%{label: "Site", url: "https://example.com"}]
+          })
+        )
 
-      assert tex =~ ~S(\usepackage{ragged2e})
-      assert tex =~ ~S(\raggedright)
+      [preamble, body] = String.split(tex, ~S(\begin{document}), parts: 2)
 
-      assert tex =~
-               "\\newenvironment{cvheader}{%\n  \\par\\begingroup\n  \\hyphenpenalty=1000\n  \\exhyphenpenalty=1000\n  \\justifying\n}{\\par\\endgroup}"
+      # Batch-6 scope correction: the preamble sets no global alignment or
+      # hyphenation — the body is the LaTeX default (justified, hyphenated).
+      # No ragged2e, no cvheader environment, no global \raggedright.
+      refute preamble =~ ~S(\usepackage{ragged2e})
+      refute preamble =~ ~S(\raggedright)
+      refute preamble =~ "cvheader"
+      refute preamble =~ ~S(\hyphenpenalty)
 
-      assert tex =~ ~S(\begin{cvheader})
-      assert tex =~ ~S(\end{cvheader})
-      # The sections that avoid hyphen-breaking are the justified ones: the
-      # masthead carries the 1000 penalties, the entry title line the 10000
-      # ones. URLs and entry descriptions stay ragged-right.
-      assert tex =~ ~S(\hyphenpenalty=1000)
-      assert tex =~ ~S(\exhyphenpenalty=1000)
-      assert tex =~ ~S(\hyphenpenalty=10000\exhyphenpenalty=10000 \justifying \textbf{Engineer})
-      refute tex =~ "\\justifying\n\\url"
+      # The workplace sub-line and the URL line are the ragged-right,
+      # hyphenation-free exceptions (in the body).
+      assert body =~
+               ~S({\raggedright \hyphenpenalty=10000 \exhyphenpenalty=10000 \textbf{Acme}\par})
+
+      assert body =~
+               ~S({\raggedright \hyphenpenalty=10000 \exhyphenpenalty=10000 Site: \url{https://example.com}\par})
     end
 
     test "centres the contact and address masthead lines at body size" do
@@ -171,22 +201,71 @@ defmodule VutuvWeb.CV.LatexTest do
 
       # Batch-5 (git archaeology 7e9e6547..239fb64b): the email/phone/address
       # lines were body size before the fork's 4776bb79 shrank them — they
-      # stay body size, no \small (the headline keeps its smaller size).
-      assert tex =~ "{\\centering \\href{mailto:erika@example.com}"
+      # stay body size, no \small (the headline keeps its smaller size). The
+      # contact line carries the profile URL, so batch-6 keeps it
+      # hyphenation-free (still centred, not ragged-right).
+      assert tex =~
+               "{\\centering \\hyphenpenalty=10000 \\exhyphenpenalty=10000 \\href{mailto:erika@example.com}"
+
       assert tex =~ ~S({\centering Berlin\par})
       refute tex =~ ~S({\centering\small \href)
       refute tex =~ ~S({\centering\small Berlin)
     end
 
-    test "zeroes the ragged2e justified indent so later entries are not indented" do
+    test "asks the viewer to open the PDF outline" do
       tex = Latex.render(cv())
 
-      # ragged2e captures \JustifyingParindent at package-load time, before
-      # the template's \setlength{\parindent}{0pt}; every \justifying then
-      # re-applied the class default (~16.94pt) to the entry role lines —
-      # the "entries after the first are indented" bug (batch-5 finding A).
-      assert tex =~ ~S(\usepackage{ragged2e})
-      assert tex =~ ~S(\setlength{\JustifyingParindent}{0pt})
+      # Batch-6: `pdfpagemode=UseOutlines` makes the PDF open with the outline
+      # visible — hyperref writes /PageMode /UseOutlines into the catalog. The
+      # Typst engine gets the same through a post-render catalog patch.
+      assert tex =~ ~S(pdfpagemode=UseOutlines)
+    end
+
+    test "bookmarks only the organization/school entries, with a comma label" do
+      tex =
+        Latex.render(
+          cv(%{
+            sections: [
+              %{
+                heading: "Experience",
+                source: :work_experiences,
+                entries: [
+                  %{
+                    role: "Engineer",
+                    organization: "Acme",
+                    workplace_below_title?: true,
+                    period: nil,
+                    description: nil
+                  }
+                ]
+              },
+              %{
+                heading: "Interests",
+                source: :custom_section_entries,
+                entries: [%{role: "Choir", organization: nil, period: nil, description: nil}]
+              }
+            ]
+          })
+        )
+
+      # The work entry is a level-2 bookmark whose label carries the
+      # organization as an explicit comma label ("Engineer, Acme"), even
+      # though the organization is printed on its own line below the title.
+      assert tex =~ ~S(\pdfbookmark[2]{Engineer, Acme}{cvsec.1.entry.1})
+      # The custom-section entry is not an outline bookmark.
+      refute tex =~ ~S(\pdfbookmark[2]{Choir})
+    end
+
+    test "the standard density is roomier than the compact one" do
+      standard = Latex.render(cv(%{density: :standard}))
+      compact = Latex.render(cv(%{density: :compact}))
+
+      # compact preserves the former tight one-page-CV spacing; standard (the
+      # default for untouched members) widens the margins and section spacing.
+      assert standard =~ ~S(\usepackage[margin=24mm]{geometry})
+      assert standard =~ ~S(\titlespacing*{\section}{0pt}{16pt}{10pt})
+      assert compact =~ ~S(\usepackage[margin=22mm]{geometry})
+      assert compact =~ ~S(\titlespacing*{\section}{0pt}{10pt}{6pt})
     end
 
     test "renders clickable mailto and tel contact links" do
@@ -241,8 +320,11 @@ defmodule VutuvWeb.CV.LatexTest do
       tex = Latex.render(cv(%{sections: sections}))
 
       # Bold like the role title (batch-5 instruction), on its own line
-      # under it — no muted colour.
-      assert tex =~ "\\nopagebreak\n\\textbf{Faculty 0}\\par"
+      # under it — no muted colour. The workplace/faculty sub-line is one of
+      # the two ragged-right, hyphenation-free exceptions (batch-6).
+      assert tex =~
+               "\\nopagebreak\n{\\raggedright \\hyphenpenalty=10000 \\exhyphenpenalty=10000 \\textbf{Faculty 0}\\par}"
+
       refute tex =~ "cvmuted"
     end
 
@@ -265,7 +347,10 @@ defmodule VutuvWeb.CV.LatexTest do
       tex = Latex.render(cv(%{sections: sections}))
 
       assert tex =~ "\\textbf{Engineer}"
-      assert tex =~ "\\nopagebreak\n\\textbf{Acme}\\par"
+      # The below-title organization is the workplace sub-line: bold, and one
+      # of the ragged-right, hyphenation-free exceptions (batch-6).
+      assert tex =~
+               "\\nopagebreak\n{\\raggedright \\hyphenpenalty=10000 \\exhyphenpenalty=10000 \\textbf{Acme}\\par}"
     end
 
     test "concise modes keep the plain item description" do

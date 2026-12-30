@@ -620,6 +620,62 @@ defmodule VutuvWeb.CVControllerTest do
       assert resume["basics"]["location"]["address"] =~ "Lisbon"
     end
 
+    test "the contact query params override the persisted selection for one export", %{
+      conn: conn
+    } do
+      {conn, user} = login_with_profile(conn)
+      first_email = insert(:email, user: user, value: "first@example.com")
+      second_email = insert(:email, user: user, value: "second@example.com")
+
+      user =
+        user
+        |> Changeset.change(%{cv_email_ids: [first_email.id, second_email.id]})
+        |> Repo.update!()
+
+      # The persisted selection exports both emails…
+      both = conn |> get(~p"/#{user}/cv/download/tex") |> response(200)
+      assert both =~ "first@example.com"
+      assert both =~ "second@example.com"
+
+      # …while the query override (the builder's unsaved choice riding the
+      # download link) narrows this export to just the second.
+      only_second =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/tex?emails=#{second_email.id}")
+        |> response(200)
+
+      refute only_second =~ "first@example.com"
+      assert only_second =~ "second@example.com"
+
+      # An empty value is the explicit "none" choice.
+      none =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/tex?emails=")
+        |> response(200)
+
+      refute none =~ "first@example.com"
+      refute none =~ "second@example.com"
+    end
+
+    test "the density query param switches the layout for one export", %{conn: conn} do
+      {conn, user} = login_with_profile(conn)
+
+      # Untouched members render the roomier standard density…
+      standard = conn |> get(~p"/#{user}/cv/download/tex") |> response(200)
+      assert standard =~ ~S(\usepackage[margin=24mm]{geometry})
+
+      # …and `?density=compact` opts into the tighter one-page layout.
+      compact =
+        conn
+        |> recycle()
+        |> get(~p"/#{user}/cv/download/tex?density=compact")
+        |> response(200)
+
+      assert compact =~ ~S(\usepackage[margin=22mm]{geometry})
+    end
+
     test "Typst is downloadable source", %{conn: conn} do
       {conn, user} = login_with_profile(conn)
 
@@ -718,8 +774,10 @@ defmodule VutuvWeb.CVControllerTest do
       assert body =~
                ~S(\textbf{BSc, Informatik}\nobreak\hfill\mbox{\small 2014 \textendash{} 2018}\par)
 
-      # Batch-5: the faculty sub-line is bold like the role title.
-      assert body =~ "\\nopagebreak\n\\textbf{Faculty 0, Universit\\\"{a}t Bremen}\\par"
+      # Batch-5: the faculty sub-line is bold like the role title; batch-6 made
+      # it one of the ragged-right, hyphenation-free exceptions.
+      assert body =~
+               "\\nopagebreak\n{\\raggedright \\hyphenpenalty=10000 \\exhyphenpenalty=10000 \\textbf{Faculty 0, Universit\\\"{a}t Bremen}\\par}"
 
       # The description's Markdown list becomes a real itemize; inline
       # markers are stripped, the link's URL survives as text (issue #920).
@@ -744,12 +802,21 @@ defmodule VutuvWeb.CVControllerTest do
 
       tex = conn |> recycle() |> get(~p"/#{user}/cv/download/tex") |> response(200)
       assert tex =~ ~S(\textbf{Senior Developer}\nobreak)
-      # Batch-5: the below-title workplace is bold like the role title.
-      assert tex =~ "\\nopagebreak\n\\textbf{ACME GmbH}\\par"
-      refute tex =~ "Senior Developer, ACME GmbH"
+      # Batch-5: the below-title workplace is bold like the role title; batch-6
+      # made it ragged-right + hyphenation-free, and the entry's PDF outline
+      # bookmark now carries the organization as an explicit comma label.
+      assert tex =~
+               "\\nopagebreak\n{\\raggedright \\hyphenpenalty=10000 \\exhyphenpenalty=10000 \\textbf{ACME GmbH}\\par}"
+
+      assert tex =~ ~S(\pdfbookmark[2]{Senior Developer, ACME GmbH})
+      # The printed role line still shows only the title — the org is never
+      # joined into the visible bold role.
+      refute tex =~ ~S(\textbf{Senior Developer, ACME GmbH})
 
       typst = conn |> recycle() |> get(~p"/#{user}/cv/download/typst") |> response(200)
-      assert typst =~ "#heading(level: 2)[Senior Developer]"
+      # Batch-6: the role heading carries the organization as a *hidden* comma
+      # label (PDF outline only), so the printed role is still just the title.
+      assert typst =~ "#heading(level: 2)[Senior Developer#hide[, ACME GmbH]]"
       assert typst =~ ~s|\n#text(weight: "bold")[ACME GmbH]|
       refute typst =~ "Senior Developer, ACME GmbH"
 

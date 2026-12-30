@@ -33,6 +33,11 @@ defmodule VutuvWeb.CV.Typst do
 
   def render(cv) do
     cv = LieExport.prepare(cv)
+    d = density(cv)
+    margin = margin(d)
+    leading = leading(d)
+    spacing = spacing(d)
+    {heading_above, heading_below, heading_rule_gap} = heading_spacing(d)
 
     """
     // #{comment_safe(title(cv))}
@@ -40,20 +45,20 @@ defmodule VutuvWeb.CV.Typst do
       title: #{typst_string(title(cv))},
       author: #{typst_string(pdf_author(cv))}
     )
-    #set page(paper: "a4", margin: 22mm)
+    #set page(paper: "a4", margin: #{margin})
     #set text(font: "New Computer Modern", size: 11pt, lang: #{typst_string(locale())})
     #show raw: set text(font: "DejaVu Sans Mono")
-    #set par(justify: false, leading: 0.55em, spacing: 0.55em)
+    #set par(justify: false, leading: #{leading}, spacing: #{spacing})
     #set heading(numbering: none)
     // The rule under a section heading is a plain line; without this the
     // heading's own block spacing stacks above *and* below it and the gap
     // under the rule reads as a stray blank line (batch-5 measurement:
     // heading → first entry was ~10pt wider than the LaTeX engine's).
     #show line: set block(above: 0pt, below: 0pt)
-    #show heading.where(level: 1): it => block(above: 10pt, below: 6pt, width: 100%)[
+    #show heading.where(level: 1): it => block(above: #{heading_above}pt, below: #{heading_below}pt, width: 100%)[
       #set text(size: 14.4pt, weight: "bold")
       #it.body
-      #v(6pt)
+      #v(#{heading_rule_gap}pt)
       #line(length: 100%, stroke: 0.4pt)
     ]
 
@@ -78,6 +83,26 @@ defmodule VutuvWeb.CV.Typst do
   end
 
   defp locale, do: Gettext.get_locale(VutuvWeb.Gettext)
+
+  # Density (batch 6): `:compact` preserves the former tight one-page-CV
+  # spacing; `:standard` — the default for new and untouched members — is
+  # roomier. `VutuvWeb.CV.build/2` always sets `:density`; hand-built maps
+  # without it render standard.
+  defp density(cv),
+    do: if(Map.get(cv, :density) in [:compact, "compact"], do: :compact, else: :standard)
+
+  defp margin(:compact), do: "22mm"
+  defp margin(:standard), do: "24mm"
+
+  defp leading(:compact), do: "0.55em"
+  defp leading(:standard), do: "0.7em"
+
+  defp spacing(:compact), do: "0.55em"
+  defp spacing(:standard), do: "0.7em"
+
+  # {above, below, rule-gap} spacing around a section heading's rule.
+  defp heading_spacing(:compact), do: {10, 6, 6}
+  defp heading_spacing(:standard), do: {16, 10, 10}
 
   defp title(%{name: nil}), do: gettext("CV")
   defp title(%{name: name}), do: "#{gettext("CV")}: #{name}"
@@ -182,8 +207,9 @@ defmodule VutuvWeb.CV.Typst do
     "= #{esc(heading)}\n\n" <> concise_section(mode, section)
   end
 
-  defp section(%{heading: heading, entries: entries}) do
-    body = Enum.map_join(entries, "\n\n", &entry/1)
+  defp section(%{heading: heading, entries: entries} = section) do
+    source = Map.get(section, :source)
+    body = Enum.map_join(entries, "\n\n", &entry(&1, source))
     if body == "", do: "= #{esc(heading)}", else: "= #{esc(heading)}\n\n#{body}"
   end
 
@@ -224,12 +250,22 @@ defmodule VutuvWeb.CV.Typst do
     end
   end
 
-  # The entry title is a level-2 heading (restyled by the show rule above to
-  # read as the bold role line) so Typst's PDF outline lists it as a
-  # sub-bookmark under the section. The whole entry is wrapped in
-  # `#block(breakable: false)` so it never splits across a page break.
-  defp entry(entry) do
-    role = "#heading(level: 2)[#{esc(entry.role)}]"
+  # The work-experience and education (organization/school) entry title is a
+  # level-2 heading (restyled by the show rule above to read as the bold role
+  # line), so Typst's PDF outline lists it as a sub-bookmark under the section.
+  # The organization/school is folded into the heading as a hidden comma label
+  # (`Role#hide[, Org]`), so the outline reads "Role, Org" even when the
+  # organization is printed on its own line below the title. Custom-section
+  # entries are not outline bookmarks: their role is a plain bold line. The
+  # whole entry is wrapped in `#block(breakable: false)` so it never splits
+  # across a page break.
+  defp entry(entry, source) do
+    role =
+      if source in [:work_experiences, :educations] do
+        "#heading(level: 2)[#{role_heading(entry)}]"
+      else
+        "#text(weight: \"bold\")[#{esc(entry.role)}]"
+      end
 
     dates =
       if entry.period do
@@ -256,6 +292,26 @@ defmodule VutuvWeb.CV.Typst do
     "#block(breakable: false)[#{lead}#{sub}#{description}]"
   end
 
+  # The heading content: the role, plus the organization/school as a hidden
+  # comma label when the role does not already carry it (the below-title
+  # layouts and the education degree line). The hidden text reaches the PDF
+  # outline but never the printed page, so the organization is not duplicated
+  # beside the bold sub-line.
+  defp role_heading(entry) do
+    raw_role = entry.role
+    role = esc(raw_role)
+
+    case Map.get(entry, :organization) do
+      org when is_binary(org) and org != "" ->
+        if String.contains?(raw_role, org),
+          do: role,
+          else: "#{role}#hide[, #{esc(org)}]"
+
+      _org ->
+        role
+    end
+  end
+
   # The bold full-width line below the role: the member's below-title
   # workplace when that layout is chosen, else the education faculty/school —
   # matching the bold entry title.
@@ -274,10 +330,17 @@ defmodule VutuvWeb.CV.Typst do
     end
   end
 
+  # Entry descriptions are justified and hyphenated (batch 6); the rest of the
+  # document keeps the global ragged-right paragraph setting. The block scopes
+  # the override to the description so headings, sub-lines and URLs are
+  # unaffected.
   defp description_blocks(markdown) do
-    markdown
-    |> MarkdownBlocks.blocks()
-    |> Enum.map_join("\n\n", &typst_block/1)
+    blocks =
+      markdown
+      |> MarkdownBlocks.blocks()
+      |> Enum.map_join("\n\n", &typst_block/1)
+
+    "#block(width: 100%)[\n#set par(justify: true)\n#set text(hyphenate: true)\n#{blocks}\n]"
   end
 
   defp typst_block({:p, text}), do: multiline(text)

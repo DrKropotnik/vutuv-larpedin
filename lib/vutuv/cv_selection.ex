@@ -175,6 +175,7 @@ defmodule Vutuv.CvSelection do
            :ok <- persist_templates(user, Keyword.get(opts, :templates)),
            :ok <- persist_ignore_auto_hide(user, Keyword.get(opts, :ignore_auto_hide)),
            :ok <- persist_sign_pdf(user, Keyword.get(opts, :sign_pdf)),
+           :ok <- persist_density(user, Keyword.get(opts, :density)),
            :ok <- persist_entries(cv, hide) do
         user
       else
@@ -347,6 +348,17 @@ defmodule Vutuv.CvSelection do
   end
 
   defp persist_sign_pdf(_user, _value), do: :ok
+
+  defp persist_density(user, density)
+       when density in [:standard, :compact, "standard", "compact"] do
+    value = to_string(density)
+
+    if Map.get(user, :cv_density) == value,
+      do: :ok,
+      else: update_user(user, %{cv_density: value})
+  end
+
+  defp persist_density(_user, _density), do: :ok
 
   defp normalize_period_mode(value) when value in ["months", "seasons", :months, :seasons],
     do: to_string(value)

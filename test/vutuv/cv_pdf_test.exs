@@ -84,4 +84,94 @@ defmodule Vutuv.CvPdfTest do
     refute CvPdf.supported?("typst")
     assert CvPdf.supported?("latex") == false
   end
+
+  describe "page_count/1" do
+    test "reads the root /Pages node's /Count" do
+      pdf = """
+      %PDF-1.4
+      1 0 obj
+      << /Type /Catalog /Pages 2 0 R >>
+      endobj
+      2 0 obj
+      << /Type /Pages /Count 3 /Kids [3 0 R 4 0 R 5 0 R] >>
+      endobj
+      trailer
+      << /Size 6 /Root 1 0 R >>
+      startxref
+      0
+      %%EOF
+      """
+
+      assert CvPdf.page_count(pdf) == {:ok, 3}
+    end
+
+    test "reads the Typst no-space dictionary shape" do
+      # Typst writes `/Type/Pages/Count 2` without spaces around the slashes.
+      pdf = """
+      %PDF-1.4
+      1 0 obj
+      <</Type/Catalog/Pages 2 0 R>>
+      endobj
+      2 0 obj
+      <</Type/Pages/Count 2/Kids[3 0 R 4 0 R]>>
+      endobj
+      trailer
+      << /Size 3 /Root 1 0 R >>
+      startxref
+      0
+      %%EOF
+      """
+
+      assert CvPdf.page_count(pdf) == {:ok, 2}
+    end
+
+    test "reports no page tree when there is none" do
+      assert CvPdf.page_count("%PDF-1.4 fake") == {:error, :no_page_tree}
+    end
+  end
+
+  test "the Typst render patches the catalog to open the PDF outline", %{old_path: old_path} do
+    tmp = Path.join(System.tmp_dir!(), "cv-pdf-pagemode-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(tmp)
+
+    # A minimal but structurally complete PDF: a catalog object and a trailer
+    # with /Root, the two things the incremental-update patch needs.
+    mini =
+      "%PDF-1.4\n" <>
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" <>
+        "2 0 obj\n<< /Type /Pages /Count 1 >>\nendobj\n" <>
+        "trailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n10\n%%EOF\n"
+
+    File.write!(Path.join(tmp, "mini.pdf"), mini)
+
+    typst_path = Path.join(tmp, "typst")
+    File.write!(typst_path, "#!/bin/sh\ncp #{tmp}/mini.pdf cv.pdf\n")
+    File.chmod!(typst_path, 0o755)
+
+    System.put_env("PATH", tmp <> ":" <> old_path)
+    CvPdf.reset_cache()
+    on_exit(fn -> File.rm_rf(tmp) end)
+
+    assert {:ok, pdf} = CvPdf.render("= Heading", :typst)
+    # The catalog is rewritten with /PageMode /UseOutlines so viewers open the
+    # outline (Typst has no language-level equivalent; LaTeX sets it via
+    # hyperref's pdfpagemode).
+    assert pdf =~ "/PageMode /UseOutlines"
+    # The incremental update chains to the previous revision.
+    assert pdf =~ "/Prev 10"
+  end
+
+  test "the LaTeX render leaves the catalog untouched (hyperref sets PageMode)", %{
+    old_path: old_path
+  } do
+    tmp = Path.join(System.tmp_dir!(), "cv-pdf-latex-#{System.unique_integer([:positive])}")
+    fake_binaries(tmp)
+    System.put_env("PATH", tmp <> ":" <> old_path)
+    CvPdf.reset_cache()
+    on_exit(fn -> File.rm_rf(tmp) end)
+
+    # The fake engine emits "%PDF-1.4 fake"; the LaTeX path must not attempt
+    # the Typst catalog patch and so returns the bytes unchanged.
+    assert {:ok, "%PDF-1.4 fake"} = CvPdf.render("\\section{Heading}", :latex)
+  end
 end

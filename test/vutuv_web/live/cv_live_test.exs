@@ -543,6 +543,46 @@ defmodule VutuvWeb.CVLiveTest do
       assert has_element?(view, "#cv-download-docx[href*='workplace_below_title=1']")
     end
 
+    test "the density toggle rides along in download links and Save persists it", %{
+      conn: conn,
+      owner: owner
+    } do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      # Standard is the untouched default, so no override param rides along.
+      assert has_element?(view, "#cv-density-standard[aria-pressed='true']")
+      refute has_element?(view, "#cv-download-docx[href*='density=']")
+
+      view |> element("#cv-density-compact") |> render_click()
+
+      assert has_element?(view, "#cv-density-compact[aria-pressed='true']")
+      assert has_element?(view, "#cv-download-docx[href*='density=compact']")
+      assert has_element?(view, "#cv-download-html[href*='density=compact']")
+
+      view |> element("#cv-save") |> render_click()
+      assert Repo.reload(owner).cv_density == "compact"
+
+      # The saved choice is the baseline now: the links drop the param and a
+      # reload starts on compact.
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+      assert has_element?(view, "#cv-density-compact[aria-pressed='true']")
+      refute has_element?(view, "#cv-download-docx[href*='density=']")
+    end
+
+    test "a ?density=compact visit starts on the compact layout", %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv?density=compact")
+
+      assert has_element?(view, "#cv-density-compact[aria-pressed='true']")
+      assert has_element?(view, "#cv-download-docx[href*='density=compact']")
+    end
+
+    test "the download panel shows a compile-free page-fit estimate", %{conn: conn, owner: owner} do
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      assert has_element?(view, "#cv-page-fit-estimate")
+      assert render(view) =~ "Estimated about"
+    end
+
     test "the owner picks a date display per entry, and Save persists it", %{
       conn: conn,
       owner: owner
@@ -561,34 +601,79 @@ defmodule VutuvWeb.CVLiveTest do
 
       {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
 
-      # The batch-5 restyle: a compact segmented control per entry, with the
-      # "Default" segment pressed while the entry inherits the global choice.
+      # Section dropdown: Default initially, per-entry dropdown hidden until
+      # the section switches to Per-item.
+      assert has_element?(view, "#cv-section-period-employment option[selected][value='default']")
+      refute has_element?(view, "#cv-entry-period-#{entry.id}")
+
+      view
+      |> element("#cv-section-period-form-employment")
+      |> render_change(%{"key" => "employment", "mode" => "per_item"})
+
+      assert has_element?(
+               view,
+               "#cv-section-period-employment option[selected][value='per_item']"
+             )
+
       assert has_element?(view, "#cv-entry-period-#{entry.id}")
-      assert has_element?(view, "#cv-entry-period-#{entry.id}-default[aria-pressed='true']")
-      assert has_element?(view, "#cv-entry-period-#{entry.id}-seasons[aria-pressed='false']")
+      assert has_element?(view, "#cv-entry-period-#{entry.id} option[selected][value='']")
 
-      view |> element("#cv-entry-period-#{entry.id}-seasons") |> render_click()
+      view
+      |> element("#cv-entry-period-form-#{entry.id}")
+      |> render_change(%{"id" => entry.id, "period" => "seasons"})
 
-      assert has_element?(view, "#cv-entry-period-#{entry.id}-seasons[aria-pressed='true']")
-      assert has_element?(view, "#cv-entry-period-#{entry.id}-default[aria-pressed='false']")
+      assert has_element?(view, "#cv-entry-period-#{entry.id} option[selected][value='seasons']")
       assert render(view) =~ "Spring 2018 - Summer 2020"
 
       view |> element("#cv-save") |> render_click()
 
       assert Repo.reload(entry).cv_period_mode == "seasons"
 
-      # After a reload the stored choice is what the control shows as pressed.
+      # After a reload the mixed/overridden section reopens in Per-item mode and
+      # the stored choice is selected.
       {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
       assert Repo.reload(entry).cv_period_mode == "seasons"
-      assert has_element?(view, "#cv-entry-period-#{entry.id}-seasons[aria-pressed='true']")
+      assert has_element?(view, "#cv-entry-period-#{entry.id} option[selected][value='seasons']")
 
-      # …and the "Default" segment clears the override again: the entry
-      # falls back to the global choice (months → numeric ranges).
-      view |> element("#cv-entry-period-#{entry.id}-default") |> render_click()
+      # Clearing it to Default falls back to numeric month ranges.
+      view
+      |> element("#cv-entry-period-form-#{entry.id}")
+      |> render_change(%{"id" => entry.id, "period" => ""})
+
       assert render(view) =~ "3/2018 - 8/2020"
 
       view |> element("#cv-save") |> render_click()
       assert Repo.reload(entry).cv_period_mode == nil
+    end
+
+    test "the section date dropdown applies a mode to every entry and persists on Save", %{
+      conn: conn,
+      owner: owner
+    } do
+      entry =
+        insert(:work_experience,
+          user: owner,
+          title: "Section dates",
+          organization: "Example Ltd",
+          kind: "employment",
+          start_month: 3,
+          start_year: 2018,
+          end_month: 8,
+          end_year: 2020
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv")
+
+      view
+      |> element("#cv-section-period-form-employment")
+      |> render_change(%{"key" => "employment", "mode" => "seasons"})
+
+      assert has_element?(view, "#cv-section-period-employment option[selected][value='seasons']")
+      refute has_element?(view, "#cv-entry-period-#{entry.id}")
+      assert render(view) =~ "Spring 2018 - Summer 2020"
+
+      view |> element("#cv-save") |> render_click()
+      assert Repo.reload(entry).cv_period_mode == "seasons"
     end
 
     test "the print style is persisted on Save and reused on the next visit", %{
@@ -714,11 +799,18 @@ defmodule VutuvWeb.CVLiveTest do
       |> element("input[name='cv-contact-email'][phx-value-id='#{first_email.id}']")
       |> render_click()
 
+      # The unsaved choice rides in every download link.
+      assert has_element?(
+               view,
+               "#cv-download-docx[href*='emails=#{second_email.id}']"
+             )
+
       view |> element("#cv-save") |> render_click()
 
       reloaded = Repo.reload(owner)
       assert reloaded.cv_email_ids == [second_email.id]
       assert reloaded.cv_primary_email_id == second_email.id
+      refute has_element?(view, "#cv-download-docx[href*='emails=']")
 
       # The next visit starts from the saved multi-contact selection.
       {:ok, view, html} = live(conn, ~p"/#{owner}/cv")
