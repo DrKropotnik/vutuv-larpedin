@@ -27,7 +27,7 @@ happen on the organization's own pages. --%>
         </li>
         <li class="flex gap-2">
           <span aria-hidden="true" class="text-brand-600 dark:text-brand-300">•</span>
-          <span>{gettext("A page can claim a short @handle, so it lives at a memorable address like %{example}.", example: "#{VutuvWeb.Endpoint.host()}/acme")}</span>
+          <span>{gettext("A page can claim a short @handle, so it lives at a memorable address like %{example}.", example: "#{VutuvWeb.PublicHost.host()}/acme")}</span>
         </li>
       </ul>
     </.card>

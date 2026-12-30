@@ -431,6 +431,30 @@ defmodule Vutuv.Countries do
   def localize_english_name(english, _locale), do: english
 
   @doc """
+  The ISO alpha-2 code for a country stored by its English name (the way
+  `addresses.country` holds it), or `nil` when the name is unknown. Matching is
+  case- and diacritic-insensitive.
+  """
+  @spec code_for_english_name(String.t() | nil) :: String.t() | nil
+  def code_for_english_name(english) when is_binary(english) do
+    case Map.fetch(@code_by_english, english) do
+      {:ok, code} ->
+        code
+
+      :error ->
+        folded = fold(english)
+
+        Enum.find_value(@countries, fn row -> code_if_english_name_matches?(row, folded) end)
+    end
+  end
+
+  def code_for_english_name(_english), do: nil
+
+  defp code_if_english_name_matches?({_code, en, _de, _fr, _it} = row, folded) do
+    if fold(en) == folded, do: elem(row, 0)
+  end
+
+  @doc """
   Options for a country select, as `{localized_name, code}` tuples sorted by the
   localized name.
 

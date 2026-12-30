@@ -6,8 +6,11 @@ defmodule VutuvWeb.LanguageHTML do
   alias Vutuv.Languages
   alias Vutuv.Profiles.Language
 
-  @doc "The localized name of a language code (e.g. `en` becomes `English`)."
-  defdelegate language_name(code), to: Languages, as: :name
+  # The localized name, or the member's own text for a custom language (4d).
+  def language_name(%Language{} = language), do: Language.display_name(language)
+
+  @doc "The localized name of a curated language code (e.g. `en` becomes `English`)."
+  def language_name(code), do: Languages.name(code)
 
   @doc "The `{name, code}` options for the language select, sorted by name."
   defdelegate language_options, to: Languages, as: :options

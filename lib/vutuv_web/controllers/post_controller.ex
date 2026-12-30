@@ -21,6 +21,10 @@ defmodule VutuvWeb.PostController do
 
   plug(VutuvWeb.Plug.UserResolveSlug when action in [:show, :index])
   plug(VutuvWeb.Plug.EnsureActivated when action in [:show, :index])
+  # The archive and the permalinks are slug-routed member surfaces like the
+  # profile itself: the installation's privacy gate covers them too (an AP
+  # dereference passes inside the plug; the permalinks double as Note objects).
+  plug(VutuvWeb.Plug.EnsurePrivate when action in [:show, :index])
   plug(VutuvWeb.Plug.RequireLogin when action in [:delete, :pin, :unpin])
 
   alias Vutuv.Fediverse

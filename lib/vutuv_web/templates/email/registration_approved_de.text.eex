@@ -1,0 +1,11 @@
+<%= email_greeting(@user) %>,
+
+gute Nachrichten! Die Administration hat Ihre Registrierung genehmigt – Ihr vutuv-Konto ist jetzt vollständig aktiviert.
+
+Ihr Profil ist jetzt für alle auf vutuv sichtbar, wie bei jedem anderen Mitglied. Willkommen an Bord!
+
+<%= @url %><%= @user.username %>
+
+<%= render "_signature_de.text" %>
+
+<%= render "_footer.text" %>

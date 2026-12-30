@@ -9,7 +9,20 @@
 
 <div class="card-list">
   <section class="card">
-    <.form :let={f} for={@changeset} action={~p"/admin/legal/#{@slug}"} class="space-y-5">
+    <%!-- `method="put"` is load-bearing: the route for this action is
+          `put "/admin/legal/:slug"` only, and a form without it submits as a
+          plain POST — which matches no route and dies as a NoRouteError. The
+          hidden `_method=put` input it renders is rewritten by
+          `Plug.MethodOverride` before routing (the same shape as the OAuth
+          consent switch and the settings/fediverse forms). --%>
+    <.form
+      :let={f}
+      for={@changeset}
+      action={~p"/admin/legal/#{@slug}"}
+      method="put"
+      id="legal-page-form"
+      class="space-y-5"
+    >
       <.form_error changeset={@changeset} />
 
       <div>

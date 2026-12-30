@@ -20,4 +20,8 @@
   <p><%= phone_type_label(@phone_number.number_type) %></p>
   <h2 class="card__label"><%= gettext("Number") %></h2>
   <p><a href={"tel:" <> tel_href(@phone_number.value)}><%= display_number(@phone_number.value) %></a></p>
+  <%= if same_user?(@user, @current_user) do %>
+    <h2 class="card__label"><%= gettext("Visibility") %></h2>
+    <p><%= if @phone_number.public?, do: gettext("Public"), else: gettext("Private") %></p>
+  <% end %>
 </.card_section>

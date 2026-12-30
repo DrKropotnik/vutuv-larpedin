@@ -398,7 +398,7 @@ often not recognized as volunteering. The labels live once in
 `WorkExperienceHTML.kind_name/1` and `kind_label/1`.
 
 The agent formats carry the category too (`kind` in the entry maps, a
-`[Volunteering & hobbies]` / `[Internship]` note on the md/txt lines), as does
+`[Volunteering & Hobbies]` / `[Internship]` note on the md/txt lines), as does
 the GDPR export; the LinkedIn import maps `Volunteering.csv` into volunteer
 entries.
 The profile-job-title chooser is category-agnostic: the pin (and the automatic
@@ -525,7 +525,7 @@ would download (the owner's private email included, nobody else's).
 Three things keep it cheap. Entries stop once roughly a page of text is
 reached, and the lists the print puts after them go too, so a long history
 does not ride along below the crop. The photo is the served avatar's URL
-(`build(user, photo: :url)`) rather than the data URI the print view derives
+(`build(user, photo: :url)`) rather than the data URI the CV document derives
 from the original. And the server renders the page once: the magnifier in
 the thumbnail's corner (`VutuvWeb.UI.zoom_corner/1`, as on a post's photo)
 opens the lightbox, which copies the frame it names in `data-photo-frame`
@@ -651,7 +651,7 @@ preview shows them whose papers these are first. Gated by
 `:import_orcid_works` (env `IMPORT_ORCID_WORKS=false`), throttled on the
 LinkedIn import's budget (`RateLimit.check_orcid_import/2`).
 
-## Certificates & licenses profile section
+## Certificates & Licenses profile section
 
 Members list **certificates and licenses** (issue #859,
 `Vutuv.Profiles.Qualification`, `/:slug/qualifications`): an AWS certification,

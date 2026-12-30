@@ -76,6 +76,19 @@ config :vutuv, :markdown_cache, false
 # reads the table from the calling (sandbox-owning) process, so a test that
 # inserts an entry sees it act immediately.
 config :vutuv, :screenshot_blocklist_cache, false
+# The WKD key cache would share one test's stubbed directory answers with the
+# next, so it is off here; Vutuv.Outbound.Wkd works without it (every lookup
+# re-fetches), and the cache's own test starts an isolated instance.
+config :vutuv, :wkd_key_cache, false
+# WKD lookups never leave the test box: every directory URL answers 404
+# through a stub plug and the public keyserver fallback is off — the mail
+# encryption flag ships on, so any test delivering through the SMTP adapter
+# would otherwise fetch the recipients' domains for real. A test that needs
+# directory answers stubs its own per call (the outbound tests do).
+config :vutuv, Vutuv.Outbound.Wkd,
+  public_keyserver: nil,
+  req_options: [plug: fn conn -> Plug.Conn.send_resp(conn, 404, "") end]
+
 config :vutuv, :send_unread_message_emails, false
 
 # The digest sweeper would run from a process that does not own the SQL Sandbox
@@ -303,3 +316,11 @@ config :vutuv, Vutuv.Mailer, adapter: Swoosh.Adapters.Test
 # The bounce ingestion endpoint (POST /webhooks/bounces) is enabled with a
 # fixed token in tests; production reads BOUNCE_WEBHOOK_TOKEN at runtime.
 config :vutuv, :bounce_webhook_token, "test-bounce-webhook-token"
+
+# Test-only CV PDF signing keypair (synthetic, committed under test/support).
+pdf_signing_dir = Path.expand("../test/support/fixtures/pdf_signing", __DIR__)
+
+config :vutuv, Vutuv.PdfSign,
+  key_path: Path.join(pdf_signing_dir, "test-key.pem"),
+  cert_path: Path.join(pdf_signing_dir, "test-cert.pem"),
+  openssl: System.get_env("OPENSSL_PATH") || "openssl"

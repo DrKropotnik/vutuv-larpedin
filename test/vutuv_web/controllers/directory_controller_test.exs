@@ -222,4 +222,36 @@ defmodule VutuvWeb.DirectoryControllerTest do
   test "llms.txt documents the directory", %{conn: conn} do
     assert get(conn, "/llms.txt").resp_body =~ "/system/members"
   end
+
+  # The directory-wide sibling of `profiles_private` (todo #14): an admin can
+  # hide the whole member listing from logged-out visitors at /admin/settings.
+  describe "directory_private (the installation flag)" do
+    test "off by default, an anonymous visitor sees the directory", %{conn: conn} do
+      refute Vutuv.Settings.directory_private?()
+
+      assert conn |> get(~p"/system/members") |> response(200)
+    end
+
+    test "on, an anonymous visitor gets the 403 for the index and the letter pages", %{
+      conn: conn
+    } do
+      assert {:ok, _} = Vutuv.Settings.put("directory_private", true)
+
+      assert conn |> get(~p"/system/members") |> response(403)
+      assert build_conn() |> get(~p"/system/members/a") |> response(403)
+    end
+
+    test "on, the agent-format siblings carry the same gate", %{conn: conn} do
+      assert {:ok, _} = Vutuv.Settings.put("directory_private", true)
+
+      assert conn |> get("/system/members.md") |> response(403)
+    end
+
+    test "on, a logged-in member still browses the directory", %{conn: conn} do
+      assert {:ok, _} = Vutuv.Settings.put("directory_private", true)
+      {conn, _user} = create_and_login_user(conn)
+
+      assert conn |> get(~p"/system/members") |> response(200)
+    end
+  end
 end

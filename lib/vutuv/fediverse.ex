@@ -178,7 +178,8 @@ defmodule Vutuv.Fediverse do
   """
   def federated?(%User{} = user) do
     enabled?() and user.fediverse_followers? and user.email_confirmed? and
-      is_nil(user.frozen_at) and is_nil(user.deactivated_at) and not suspended?(user)
+      is_nil(user.frozen_at) and is_nil(user.deactivated_at) and not suspended?(user) and
+      not user.approval_pending?
   end
 
   def federated?(%Organization{} = organization) do
@@ -2783,6 +2784,12 @@ defmodule Vutuv.Fediverse do
     wipe_avatars(accounts)
     Repo.delete_all(accounts)
     broadcast_remote_follows_changed(follow_owners)
+
+    # Phase 3: a member mirroring this actor here stops mirroring it — the
+    # remote profile is gone, so its mirrored records are purged and the config
+    # stopped (Vutuv.Mirror.remote_gone/1). Operational only; no public notice.
+    Vutuv.Mirror.remote_gone(actor_uri)
+
     :ok
   end
 

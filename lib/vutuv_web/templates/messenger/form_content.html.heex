@@ -20,5 +20,14 @@
     <%= error_tag f, :value %>
   </.editform_field>
 
+  <.editform_field form={f} field={:display_name}>
+    <%= label f, :display_name, gettext("Display name") %>
+    <%= text_input f, :display_name, err_attrs(f, :display_name) %>
+    <p class="editform__hint">
+      {gettext("Optional. Puts a name on a Signal contact link — readers see this on your profile while the link still opens Signal. Leave it blank to show the link as an action.")}
+    </p>
+    <%= error_tag f, :display_name %>
+  </.editform_field>
+
   <.form_actions backlink={@backlink} delete_to={assigns[:delete_to]} />
 </.form>

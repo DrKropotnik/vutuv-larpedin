@@ -44,6 +44,7 @@ defmodule VutuvWeb.SectionReorderLive do
 
   import VutuvWeb.UserHelpers, only: [format_address: 2]
 
+  alias Vutuv.Phone
   alias Vutuv.Profiles.Messenger
   alias Vutuv.Profiles.SocialMediaAccount
   alias Vutuv.Repo
@@ -136,31 +137,36 @@ defmodule VutuvWeb.SectionReorderLive do
             />
           </div>
 
-          <div class="reorder__move">
-            <button
-              type="button"
-              phx-click="move"
-              phx-value-id={entry.id}
-              phx-value-dir="up"
-              class="reorder__btn"
-              disabled={idx == 0}
-              aria-label={gettext("Move up")}
-            >↑</button>
-            <button
-              type="button"
-              phx-click="move"
-              phx-value-id={entry.id}
-              phx-value-dir="down"
-              class="reorder__btn"
-              disabled={idx == length(@entries) - 1}
-              aria-label={gettext("Move down")}
-            >↓</button>
-          </div>
+          <%!-- Arrows and Edit/Delete stay together as one trailing cluster,
+                with the arrows side by side instead of stacked as a stray
+                vertical line. --%>
+          <div class="ml-auto flex shrink-0 items-center gap-2">
+            <div class="reorder__move">
+              <button
+                type="button"
+                phx-click="move"
+                phx-value-id={entry.id}
+                phx-value-dir="up"
+                class="reorder__btn"
+                disabled={idx == 0}
+                aria-label={gettext("Move up")}
+              >↑</button>
+              <button
+                type="button"
+                phx-click="move"
+                phx-value-id={entry.id}
+                phx-value-dir="down"
+                class="reorder__btn"
+                disabled={idx == length(@entries) - 1}
+                aria-label={gettext("Move down")}
+              >↓</button>
+            </div>
 
-          <.row_actions
-            edit_to={edit_path(@section, entry)}
-            delete_to={entry_path(@section, entry)}
-          />
+            <.row_actions
+              edit_to={edit_path(@section, entry)}
+              delete_to={entry_path(@section, entry)}
+            />
+          </div>
         </li>
       </ul>
     </div>
@@ -223,7 +229,7 @@ defmodule VutuvWeb.SectionReorderLive do
   defp entry_body(%{section: "phone_numbers"} = assigns) do
     ~H"""
     <div class="reorder__text">
-      <div class="reorder__title">{@entry.value}</div>
+      <div class="reorder__title">{Phone.display(@entry.value)}</div>
       <div class="reorder__sub">{phone_type_label(@entry.number_type)}</div>
     </div>
     """
@@ -280,7 +286,7 @@ defmodule VutuvWeb.SectionReorderLive do
     ~H"""
     <div class="reorder__text">
       <div class="reorder__title">
-        {language_name(@entry.language_code)}
+        {language_name(@entry)}
         <.proficiency_pill proficiency={@entry.proficiency} class="ml-1" />
       </div>
       <%!-- Order is preference (issue #894): the top entry, once there is a

@@ -457,9 +457,15 @@ defmodule VutuvWeb.UserProfileLiveTest do
       # A logged-out visitor gets the public-only email list.
       {:ok, view, _html} = live(build_conn(), ~p"/#{owner}")
 
-      html = render(view)
-      assert html =~ "shown@example.com"
-      refute html =~ "hidden@example.com"
+      # Scoped to the contact card, not the whole document: the page's CV
+      # thumbnail follows the member's per-audience CV display settings
+      # (`Vutuv.CvVisibility`), where a non-public address with the default
+      # anonymous mode does appear for guests — the profile's `public?` flag
+      # governs the card only (see the thumbnail tests in
+      # cv_controller_test.exs).
+      contact = render(element(view, "#profile-contact"))
+      assert contact =~ "shown@example.com"
+      refute contact =~ "hidden@example.com"
       refute has_element?(view, ~s(#profile-contact a[data-email-visibility="private"]))
     end
   end

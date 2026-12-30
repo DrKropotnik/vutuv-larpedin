@@ -3,6 +3,8 @@ defmodule VutuvWeb.QualificationController do
 
   require Logger
 
+  import Ecto.Query
+
   alias Vutuv.Moderation.ImageScans
   alias Vutuv.Profiles.CvUpdates
   alias Vutuv.Profiles.Qualification
@@ -14,12 +16,12 @@ defmodule VutuvWeb.QualificationController do
 
   plug(VutuvWeb.Plug.AuthUser when action not in [:index, :show])
   plug(:scrub_params, "qualification" when action in [:create, :update])
-  # Certificates & licenses are keyed by their UUID, not a slug (a credential
+  # Certificates & Licenses are keyed by their UUID, not a slug (a credential
   # name is neither unique nor URL-safe), so ResolveOwnedSlug's slug matching
   # doesn't apply — this owner-scoped resolver safely casts the id instead.
   plug(
     :resolve_qualification
-    when action in [:show, :edit, :update, :delete, :delete_document]
+    when action in [:show, :edit, :update, :delete, :delete_document, :move]
   )
 
   # Index and show are also served as Markdown / text / JSON / XML via
@@ -43,7 +45,7 @@ defmodule VutuvWeb.QualificationController do
           user: user,
           qualifications: user.qualifications,
           page_title:
-            VutuvWeb.UserHelpers.member_page_title(user, gettext("Certificates & licenses"))
+            VutuvWeb.UserHelpers.member_page_title(user, gettext("Certificates & Licenses"))
         )
       end,
       doc: fn -> SectionDocs.build_index(user, :qualifications, user.qualifications) end
@@ -62,7 +64,7 @@ defmodule VutuvWeb.QualificationController do
       user: user,
       qualifications: user.qualifications,
       as_owner?: true,
-      page_title: gettext("Certificates & licenses")
+      page_title: gettext("Certificates & Licenses")
     )
   end
 
@@ -79,6 +81,9 @@ defmodule VutuvWeb.QualificationController do
 
   def create(conn, %{"qualification" => qualification_params}) do
     user = conn.assigns[:user]
+    # Server-computed, so the changeset's document size check can exempt admins
+    # without trusting a request-supplied flag (Map.put overwrites any client value).
+    qualification_params = Map.put(qualification_params, "uploader_admin?", user.admin? == true)
 
     changeset =
       user
@@ -129,7 +134,7 @@ defmodule VutuvWeb.QualificationController do
   defp entry_page_title(user, qualification) do
     label =
       if qualification.name in [nil, ""],
-        do: gettext("Certificates & licenses"),
+        do: gettext("Certificates & Licenses"),
         else: qualification.name
 
     VutuvWeb.UserHelpers.member_page_title(user, label)
@@ -143,6 +148,10 @@ defmodule VutuvWeb.QualificationController do
 
   def update(conn, %{"qualification" => qualification_params}) do
     qualification = conn.assigns[:qualification]
+
+    qualification_params =
+      Map.put(qualification_params, "uploader_admin?", conn.assigns[:user].admin? == true)
+
     changeset = Qualification.changeset(qualification, qualification_params)
 
     result = Repo.update(changeset)
@@ -185,14 +194,32 @@ defmodule VutuvWeb.QualificationController do
     |> redirect(to: ~p"/settings/qualifications")
   end
 
+  # Phase 4f: manual ordering over the date default.
+  def move(conn, %{"direction" => direction}) do
+    qualification = conn.assigns[:qualification]
+    user = conn.assigns[:user]
+
+    query =
+      from(q in Qualification, where: q.user_id == ^user.id)
+      |> Qualification.ordered()
+
+    Vutuv.Ordering.move_ordered(query, qualification.id, direction_atom(direction))
+
+    conn
+    |> redirect(to: ~p"/settings/qualifications")
+  end
+
+  defp direction_atom("up"), do: :up
+  defp direction_atom(_), do: :down
+
   # Writes the proof-document files only after the row committed (the #776
   # rule: validate pre-commit, write post-commit, so a rolled-back save never
   # orphans files) and queues the AI scan, binding the verdict to exactly
   # these bytes. A row without document metadata means no (new) upload came.
   defp store_document(%Qualification{document: nil}, _params), do: :ok
 
-  defp store_document(qualification, %{"document" => %Plug.Upload{} = upload}) do
-    case QualificationDocument.store(upload, qualification.id) do
+  defp store_document(qualification, %{"document" => %Plug.Upload{} = upload} = params) do
+    case QualificationDocument.store(upload, qualification.id, admin?: admin_upload?(params)) do
       {:ok, _meta} ->
         ImageScans.enqueue(
           "qualification_document",
@@ -217,6 +244,8 @@ defmodule VutuvWeb.QualificationController do
   end
 
   defp store_document(_qualification, _params), do: :ok
+
+  defp admin_upload?(params), do: params["uploader_admin?"] == true
 
   # Owner-scoped lookup by UUID: a bad or foreign id renders a clean 404 instead
   # of raising a cast error. Scopes through conn.assigns[:user] — the profile

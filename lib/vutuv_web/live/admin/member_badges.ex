@@ -19,6 +19,7 @@ defmodule VutuvWeb.Admin.MemberBadges do
   @doc "The exceptional status badges a member carries, in order, as `{label, tone}` tuples."
   def status_badges(%User{} = user) do
     [
+      user.approval_pending? && {gettext("Awaiting approval"), :warn},
       user.admin? && {gettext("Admin"), :admin},
       user.identity_verified? && {gettext("Verified"), :verified},
       user.frozen_at && {gettext("Frozen"), :warn},

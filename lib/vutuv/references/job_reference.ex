@@ -70,6 +70,8 @@ defmodule Vutuv.References.JobReference do
     field(:document_size, :integer)
     field(:document_moderation, :string)
     field(:document_page_count, :integer)
+    # Phase 4f: the member's manual order; NULL keeps the date ordering.
+    field(:position, :integer)
 
     belongs_to(:user, Vutuv.Accounts.User)
     has_many(:links, Link, on_replace: :delete)
@@ -106,7 +108,9 @@ defmodule Vutuv.References.JobReference do
   preload, so a Zeugnis can never appear on one and not the other.
   """
   def public_scope do
-    from(r in visible(__MODULE__), order_by: [desc_nulls_last: r.issued_on, desc: r.id])
+    from(r in visible(__MODULE__),
+      order_by: [asc_nulls_last: r.position, desc_nulls_last: r.issued_on, desc: r.id]
+    )
   end
 
   @doc "The Zeugnis kinds a member may pick."
@@ -313,17 +317,21 @@ defmodule Vutuv.References.JobReference do
   """
   def cast_document(changeset, params) do
     case params["document"] || params[:document] do
-      %Plug.Upload{} = upload -> cast_document_upload(changeset, upload)
+      %Plug.Upload{} = upload -> cast_document_upload(changeset, upload, params)
       _none -> changeset
     end
   end
 
-  defp cast_document_upload(changeset, upload) do
-    case Vutuv.JobReferenceDocument.validate(upload) do
+  defp cast_document_upload(changeset, upload, params) do
+    case Vutuv.JobReferenceDocument.validate(upload, admin?: admin_upload?(params)) do
       :ok -> put_document_meta(changeset, upload)
       {:error, reason} -> add_error(changeset, :document, document_error(reason))
     end
   end
+
+  # The controller injects this server-side (never trusted from the request);
+  # absent (API clients) it defaults to the member size cap.
+  defp admin_upload?(params), do: params["uploader_admin?"] == true
 
   defp put_document_meta(changeset, upload) do
     changeset

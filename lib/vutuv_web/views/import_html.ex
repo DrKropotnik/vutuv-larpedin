@@ -68,7 +68,7 @@ defmodule VutuvWeb.ImportHTML do
   """
   def section_label(:positions), do: gettext("Work experience")
   def section_label(:educations), do: gettext("Education")
-  def section_label(:certifications), do: gettext("Certificates & licenses")
+  def section_label(:certifications), do: gettext("Certificates & Licenses")
   def section_label(:languages), do: gettext("Languages")
   def section_label(:publications), do: gettext("Publications")
   def section_label(:skills), do: gettext("Tags")

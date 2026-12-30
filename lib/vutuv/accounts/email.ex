@@ -20,6 +20,15 @@ defmodule Vutuv.Accounts.Email do
     # the reorder/move actions), never cast from user params. NULLs sort last so
     # legacy rows fall back to creation order until reordered. See Vutuv.Ordering.
     field(:position, :integer)
+    # CV visibility (see Vutuv.CvVisibility): `auto_hide?` is the universal
+    # "in the CV at all" flag, kept in sync with `cv_member_display` (hidden
+    # member mode <=> auto_hide? true). The two display modes choose what a
+    # signed-in member vs a logged-out visitor sees on the CV, including the
+    # anti-scrape `encoded`/`javascript` obfuscation. Profile visibility stays
+    # the separate `public?` flag above.
+    field(:auto_hide?, :boolean, default: false)
+    field(:cv_member_display, :string, default: "normal")
+    field(:cv_anonymous_display, :string, default: "normal")
     belongs_to(:user, Vutuv.Accounts.User)
 
     timestamps()
@@ -56,11 +65,24 @@ defmodule Vutuv.Accounts.Email do
 
   # The address itself is an identity and may only be set through the
   # PIN-verified create/confirm flow, so editing is limited to the public?
-  # flag and the Work/Personal/Other label (both pure metadata).
+  # flag, the Work/Personal/Other label, and the CV-visibility settings
+  # (all pure metadata). `cast_cv_fields` keeps `auto_hide?` in sync with the
+  # member display mode.
   def update_changeset(model, params \\ %{}) do
     model
     |> cast(params, [:public?, :email_type])
     |> validate_inclusion(:email_type, @email_types)
+    |> Vutuv.CvVisibility.cast_cv_fields(params)
+  end
+
+  @doc """
+  A changeset for the CV-visibility settings alone (the builder's checkbox and
+  the anti-scrape display modes), keeping `auto_hide?` in sync with
+  `cv_member_display`. The address itself is not touched here — it is an
+  identity set only through the PIN-verified flow.
+  """
+  def cv_changeset(model, params \\ %{}) do
+    model |> Vutuv.CvVisibility.cast_cv_fields(params)
   end
 
   def fill_md5sum(changeset) do

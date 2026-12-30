@@ -58,6 +58,7 @@ defmodule VutuvWeb.ShellLive do
   alias Vutuv.Posts
   alias Vutuv.Posts.Pending
   alias Vutuv.Prefs
+  alias Vutuv.SiteThemes
   alias Vutuv.Social
   alias Vutuv.WebPush
   alias VutuvWeb.Live.InitAssigns
@@ -134,6 +135,11 @@ defmodule VutuvWeb.ShellLive do
         # counts / presence — those are connected-only anyway.
         mount_static(socket, session, path)
       end
+
+    # The layout resolved the request's site theme into the curated session
+    # map; `SiteThemes.fetch/1` keeps a hand-crafted or stale session on the
+    # safe vutuv default instead of raising.
+    socket = assign(socket, :site_theme, SiteThemes.fetch(session["site_theme"]))
 
     # A config read, so it cannot change without a restart; assigned once
     # rather than called per render of a component that is on every page.
@@ -485,10 +491,16 @@ defmodule VutuvWeb.ShellLive do
   defp brand_path(user_param, "/feed") when is_binary(user_param), do: ~p"/#{user_param}"
   defp brand_path(_user_param, _path), do: ~p"/"
 
-  # The press kit's wordmark (priv/static/images/brand/vutuv-wordmark.svg),
-  # inlined so it takes the link's text colour (brand-800, white in dark mode).
+  # The brand mark. vutuv keeps its press-kit wordmark (inlined so it takes the
+  # link's text colour); LarpedIn and LockedIn use their own inline lockup
+  # (wordmark plus boxed "in"), so the separate name is for screen readers only.
+  # The SVGs are static registry constants, never user input, so `raw/1` is the
+  # one safe way to embed them without escaping their markup.
+  attr(:theme, :map, required: true)
+
   defp brand_logo(assigns) do
     ~H"""
+    <%= if @theme.id == "vutuv" do %>
     <svg
       viewBox="129.8 386.3 322.5 83.3"
       fill="currentColor"
@@ -501,6 +513,11 @@ defmodule VutuvWeb.ShellLive do
       <path d="M413,468c-4.1-8-8.3-17.4-12.5-28.1c-4.2-10.7-8.2-22.4-12-35h19c0.8,3.1,1.7,6.5,2.8,10.1c1.1,3.6,2.2,7.3,3.4,11 c1.2,3.7,2.3,7.3,3.5,10.9c1.2,3.5,2.3,6.7,3.4,9.6c1-2.9,2.2-6.1,3.4-9.6c1.2-3.5,2.4-7.1,3.6-10.9c1.2-3.7,2.3-7.4,3.4-11 c1.1-3.6,2-7,2.8-10.1h18.5c-3.8,12.6-7.8,24.3-12,35c-4.2,10.7-8.4,20.1-12.5,28.1H413z" />
       <path d="M326.4,465.8c3,0.9,7,1.7,11.8,2.5c4.8,0.8,9.8,1.1,15.1,1.1c5.4,0,9.8-0.7,13.4-2.2c3.6-1.4,6.4-3.5,8.5-6.1 c2.1-2.6,3.6-5.7,4.4-9.3c0.9-3.6,1.3-7.6,1.3-11.9v-35.2H363v33c0,5.8-0.8,9.9-2.3,12.5c-1.5,2.6-4.4,3.8-8.5,3.8 c-1.3,0-2.6-0.1-4.1-0.2c-1.4-0.1-2.7-0.3-3.8-0.4v-48.7h-17.9V465.8z" />
     </svg>
+    <span class="sr-only">{Vutuv.SiteThemes.name(@theme)}</span>
+    <% else %>
+      <%= Phoenix.HTML.raw(Vutuv.SiteThemes.logo_svg(@theme)) %>
+      <span class="sr-only">{Vutuv.SiteThemes.name(@theme)}</span>
+    <% end %>
     """
   end
 
@@ -1348,6 +1365,9 @@ defmodule VutuvWeb.ShellLive do
         </div>
       </div>
 
+      <%!-- The larp-mark advertising lives in the frontpage content and beside
+      the composer (VutuvWeb.UI.larp_mark_hint/1), NOT in the site chrome — the
+      header is for navigation, not for promoting one theme's feature. --%>
       <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
         <%!-- Three tracks, so the member total in the middle one is centred on
         the bar itself rather than on whatever space the flanking content leaves
@@ -1361,15 +1381,20 @@ defmodule VutuvWeb.ShellLive do
             <%!-- The logo is "home": for a logged-in member "/" redirects to their
                  home (feed or profile) via RequireUserLoggedOut; logged out it is the
                  landing page. On /feed itself it links to the member's own profile
-                 instead (see brand_path/2). --%>
+                 instead (see brand_path/2). A themed profile points at its pinned
+                 theme domain, so the brand mark leads to the brand's own address. --%>
             <.link
-              href={@brand_path}
+              href={Vutuv.SiteThemes.origin(@site_theme) || @brand_path}
               data-brand
-              class="shrink-0 text-brand-800 dark:text-white"
+              class="flex shrink-0 items-center gap-2 text-brand-800 dark:text-white"
             >
-              <.brand_logo />
-              <span class="sr-only">vutuv</span>
+              <.brand_logo theme={@site_theme} />
             </.link>
+            <%= if @site_theme.id != "vutuv" do %>
+              <span class="hidden max-w-40 truncate text-xs font-medium text-slate-600 lg:block dark:text-slate-300">
+                {@site_theme.tagline}
+              </span>
+            <% end %>
 
             <%!-- `data-nav-bar` + `data-nav-item`: these are plain links, so a
             press here is a full page load that nothing in THIS document ever

@@ -1,0 +1,9 @@
+<%!-- Phase 4c: the member's CV categories. Built-ins (seeded) and custom
+kinds: rename, hide/show, reorder and (custom only) delete. Entries keep
+storing the slug, so renaming or hiding never rewrites existing rows. --%>
+<.settings_shell user={@user} active={:section_kinds} title={gettext("CV categories")}>
+  <div class="space-y-6">
+    <%= render "group.html", Map.merge(assigns, %{scope: "work", title: gettext("Experience"), kinds: @work_kinds, default_label: &VutuvWeb.WorkExperienceHTML.kind_name/1}) %>
+    <%= render "group.html", Map.merge(assigns, %{scope: "education", title: gettext("Education"), kinds: @education_kinds, default_label: &VutuvWeb.EducationHTML.kind_label/1}) %>
+  </div>
+</.settings_shell>

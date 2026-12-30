@@ -49,6 +49,28 @@ defmodule Vutuv.Ordering do
   def ordered_ids(schema, user_id), do: ordered_ids(scoped(schema, user_id))
 
   @doc """
+  The ids of an already ordered, already scoped queryable. Used by sections
+  whose natural order is date-based rather than `position`-first; the query
+  itself carries the fallback ordering, and this only names the next state.
+  """
+  def ordered_ids_from_ordered(query), do: query |> select([x], x.id) |> Repo.all()
+
+  @doc """
+  Nudge `id` a step in an explicit ordered id list, then persist the result as
+  1..n over `query`. The caller's query defines both the ownership scope and
+  the fallback ordering.
+  """
+  def move_ordered(query, id, direction) when direction in [:up, :down] do
+    ids = ordered_ids_from_ordered(query)
+    swapped = swap(ids, id, direction)
+
+    # An out-of-range move (or a stray id) leaves the order unchanged; writing
+    # positions then would still renumber, and the first click on an arrow at
+    # the edge should not convert a date-ordered section into positions.
+    if swapped == ids, do: :ok, else: persist_order(query, swapped, 1)
+  end
+
+  @doc """
   Persist `submitted_ids` (a drag-and-drop order) as positions 1..n. Only the
   owner's own ids count: a forged or stale foreign id is dropped, and any id the
   client did not mention is appended in its current order, so positions stay a
@@ -75,6 +97,11 @@ defmodule Vutuv.Ordering do
   1 would rename the hero's file.
   """
   def persist_order(query, ordered_ids, start) when is_integer(start) do
+    # `update_all` refuses queries carrying an `order_by` (or `select`), and
+    # the date-ordered sections' queries do carry one. Only the ownership scope
+    # and the id condition matter for the write.
+    query = query |> exclude(:order_by) |> exclude(:select)
+
     Repo.transaction(fn ->
       ordered_ids
       |> Enum.with_index(start)

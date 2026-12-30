@@ -1,0 +1,74 @@
+name: Compile offload
+
+# Runs `mix compile` off-box with the SAME nix toolchain the dev box uses
+# (flake.nix runtimePackages: beamPackages.elixir_1_20 -> Elixir 1.20.5 /
+# OTP 28). This makes the compile.elixir_scm records match the local box
+# natively -- no more SCM-version patching after artifact extraction.
+#
+# Triggers: manual (Actions tab, or `gh workflow run compile-offload.yml`)
+# and every push to `dev`. Concurrency cancels a superseded compile.
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: compile-offload-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v12
+
+      - name: Enable nix binary cache
+        uses: DeterminateSystems/magic-nix-cache-action@v2
+
+      - name: Cache deps and _build
+        uses: actions/cache@v5
+        with:
+          path: |
+            deps
+            _build
+            .nix-mix
+            .nix-hex
+          key: ${{ runner.os }}-nix-offload-${{ hashFiles('mix.lock', 'config/*.exs', 'flake.lock') }}
+
+      # One `nix develop` entry so the bootstrap (MIX_HOME, HEX_HOME, PATH)
+      # runs once. The shellHook's `mix()` guard is bypassed because
+      # `bash -c` spawns a fresh process that does not inherit shell
+      # functions -- only the exported environment.
+      - name: Fetch dependencies and compile
+        run: nix develop --command bash -c 'mix deps.get && mix compile'
+
+      # The compiled dev build as a downloadable artifact -- the plan's "pull
+      # the beams back from Actions" idea. The 2 GiB dev box cannot compile
+      # this tree, but it can RUN it: extract the artifact over the repo's
+      # `_build/dev` and `deps`, and the start script (`nix run .`) finds a
+      # fresh manifest and skips compilation entirely.
+      #   gh run download <run-id> -n dev-build -D /tmp/dev-build
+      #   tar -xf /tmp/dev-build/dev-build.tar    (from the repo root)
+      # Only build artifacts travel; config, secrets and the repo stay put.
+      #
+      # The tar is deliberate: actions/cache and actions/upload-artifact both
+      # glob their paths, and the glob skips hidden directories -- the compile
+      # manifests live in `_build/dev/lib/*/.mix/`, so a plain directory
+      # upload shipped every beam but dropped every manifest (2026-12-25:
+      # 985 beams arrived, zero compile.elixir files). tar keeps the
+      # dot-directories whole.
+      - name: Package dev build
+        run: tar -cf dev-build.tar _build/dev deps
+
+      - name: Upload dev build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-build
+          path: dev-build.tar
+          retention-days: 14
+          if-no-files-found: error

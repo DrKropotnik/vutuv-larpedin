@@ -11,10 +11,18 @@ defmodule Vutuv.Profiles.SocialMediaAccount do
   schema "social_media_accounts" do
     field(:provider, :string)
     field(:value, :string)
+    # The member's own name for the network/provider shown to visitors ("Vutuv"
+    # instead of "Mastodon"). Optional presentation only: the handle stays in
+    # `value`, and `provider` keeps driving URL parsing, verification and the
+    # feed-capable provider logic (phase 7).
+    field(:label, :string)
     # The owner's chosen display order. Set programmatically (on create and via
     # the reorder/move actions), never cast from user params. NULLs sort last so
     # legacy rows fall back to creation order until reordered. See Vutuv.Ordering.
     field(:position, :integer)
+    # CV visibility: the universal "is this account in the CV at all" flag the
+    # builder writes on an explicit save. See Vutuv.CvVisibility.
+    field(:auto_hide?, :boolean, default: false)
     # Remote-fetch health for the inline social feeds (Vutuv.SocialFeed);
     # only meaningful for the feed-capable providers (Mastodon, Bluesky).
     # Managed by Vutuv.SocialFeed after each fetch, never cast from user
@@ -50,7 +58,7 @@ defmodule Vutuv.Profiles.SocialMediaAccount do
   def ordered(query \\ __MODULE__), do: Vutuv.Ordering.by_position(query)
 
   @required_fields ~w(provider value)a
-  @optional_fields ~w()a
+  @optional_fields ~w(label)a
 
   @accepted_providers ~w(Facebook Twitter Mastodon Friendica Bluesky Pixelfed BookWyrm Instagram Youtube Snapchat LinkedIn XING ORCID GitHub GitLab Codeberg Gitea Forgejo)
 
@@ -186,8 +194,9 @@ defmodule Vutuv.Profiles.SocialMediaAccount do
     |> cast(params, @required_fields ++ @optional_fields)
     # Before anything parses it: " octocat " was stored as typed and linked to
     # https://github.com/ octocat .
-    |> ChangesetHelpers.trim_fields([:value])
+    |> ChangesetHelpers.trim_fields([:value, :label])
     |> validate_required([:provider, :value])
+    |> validate_length(:label, max: 255)
     |> unique_constraint(:value_provider, message: "Someone has already claimed this account")
     # Run on the RAW input, before normalize_value/1 collapses a pasted URL to
     # its last path segment — that collapse is exactly what silently mangles a
@@ -502,6 +511,28 @@ defmodule Vutuv.Profiles.SocialMediaAccount do
   end
 
   def display(_), do: ""
+
+  @doc """
+  The network name shown to visitors: the member's own label when they set
+  one, else the provider name (`"Mastodon"` → `"Vutuv"` for one account).
+
+  Presentation only — `provider` still drives URL parsing, verification and
+  the feed-capable provider logic, and the handle (`display/1`) is unchanged.
+  """
+  def network_name(%__MODULE__{label: label, provider: provider}) when is_binary(label) do
+    case String.trim(label) do
+      "" -> provider
+      trimmed -> trimmed
+    end
+  end
+
+  def network_name(%__MODULE__{provider: provider}), do: provider
+
+  @doc "Whether the member gave this account a custom network name."
+  def custom_network?(%__MODULE__{label: label}) when is_binary(label),
+    do: String.trim(label) != ""
+
+  def custom_network?(_), do: false
 
   # The providers whose address is built from the value itself rather than from
   # a fixed base: the @instance_paths set, plus Bluesky. A value that lost its

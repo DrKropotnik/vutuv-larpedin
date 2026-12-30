@@ -8,11 +8,21 @@ actions. Entries arrive newest first (Publication.ordered). --%>
     :for={publication <- @publications}
     class="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
   >
-    <.publication_row user={@user} publication={publication} />
+    <.publication_row
+      user={@user}
+      publication={publication}
+      lie_mode={VutuvWeb.LieVisibility.profile_mode(@user, @current_user)}
+    />
+
+    <.resource_move_controls
+      :if={@as_owner?}
+      action={~p"/settings/publications/#{publication}/move"}
+      class="ml-auto shrink-0"
+    />
 
     <.row_actions
       :if={@as_owner?}
-      class="ml-auto shrink-0"
+      class="shrink-0"
       edit_to={~p"/settings/publications/#{publication}/edit"}
       delete_to={~p"/settings/publications/#{publication}"}
     />

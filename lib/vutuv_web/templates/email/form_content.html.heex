@@ -15,6 +15,23 @@
       <%= select f, :public?, [{gettext("Everyone"), true}, {gettext("Only you"), false}], err_attrs(f, :public?) %>
       <%= error_tag f, :public? %>
     </.editform_field>
+
+    <%!-- CV anti-scrape display modes (Vutuv.CvVisibility). Separate from the
+          profile "who can see it" flag above: these decide how the address
+          renders in CV exports. "Hidden" drops it from the CV; "encoded" and
+          "javascript" keep it readable and clickable but hide it from casual
+          scrapers. auto_hide? stays in sync with the member mode. --%>
+    <.editform_field form={f} field={:cv_member_display}>
+      <%= label f, :cv_member_display, gettext("On the CV — members") %>
+      <%= select f, :cv_member_display, Vutuv.CvVisibility.display_options(), err_attrs(f, :cv_member_display) %>
+      <%= error_tag f, :cv_member_display %>
+    </.editform_field>
+
+    <.editform_field form={f} field={:cv_anonymous_display}>
+      <%= label f, :cv_anonymous_display, gettext("On the CV — logged-out visitors") %>
+      <%= select f, :cv_anonymous_display, Vutuv.CvVisibility.display_options(), err_attrs(f, :cv_anonymous_display) %>
+      <%= error_tag f, :cv_anonymous_display %>
+    </.editform_field>
   <% else %>
     <.editform_field form={f} field={:value}>
       <%= label f, :value, gettext("Email Address") %>

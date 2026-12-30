@@ -1,0 +1,80 @@
+<%!-- Phase 9 first slice: the member's translations of their own profile
+content. Every translatable element, grouped by kind, with the original and
+the translation side by side; a blank translation falls back to the original,
+so nothing on this page can empty a section. Each element saves on its own. --%>
+<.settings_shell
+  user={@user}
+  active={:profile_translations}
+  title={gettext("Profile translations")}
+>
+  <div class="space-y-6">
+    <.card>
+      <.section_title>{gettext("How this works")}</.section_title>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+        {gettext(
+          "Readers whose language is French see your translations; every field without one falls back to your original text — and so does a field you leave blank here. Your profile never shows a gap."
+        )}
+      </p>
+      <% {done, total} = @completeness[:all] %>
+      <p
+        class="mt-2 text-sm font-medium text-slate-700 dark:text-slate-300"
+        data-completeness-all
+      >
+        {ngettext(
+          "%{done} of %{total} field translated",
+          "%{done} of %{total} fields translated",
+          total,
+          done: done,
+          total: total
+        )}
+      </p>
+    </.card>
+
+    <%= for group <- @groups do %>
+      <.card>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <.section_title>{group_title(group.kind)}</.section_title>
+          <% {done, total} = Map.get(@completeness, group.kind, {0, 0}) %>
+          <span
+            class="text-xs text-slate-600 dark:text-slate-400"
+            data-group-completeness={group.kind}
+          >
+            {gettext("%{done}/%{total} translated", done: done, total: total)}
+          </span>
+        </div>
+
+        <%= for element <- group.elements do %>
+          <.form for={%{}} action={~p"/settings/translations"} method="put" class="mt-5 space-y-3">
+            <input type="hidden" name="translation[subject_kind]" value={group.kind} />
+            <input type="hidden" name="translation[subject_id]" value={element.id} />
+
+            <p class="text-sm font-medium text-slate-900 dark:text-white">{element.label}</p>
+
+            <%= for field <- element.fields do %>
+              <label class="block">
+                <span class="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {field_title(field.field)}
+                </span>
+                <p
+                  :if={field.original not in [nil, ""]}
+                  class="mt-0.5 text-xs italic text-slate-500 dark:text-slate-400"
+                >
+                  {field.original}
+                </p>
+                <textarea
+                  name={"translation[texts][#{field.field}]"}
+                  rows="2"
+                  class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                ><%= field.translated %></textarea>
+              </label>
+            <% end %>
+
+            <div>
+              <.button type="submit" variant="secondary">{gettext("Save")}</.button>
+            </div>
+          </.form>
+        <% end %>
+      </.card>
+    <% end %>
+  </div>
+</.settings_shell>

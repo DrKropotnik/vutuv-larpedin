@@ -1,6 +1,8 @@
 defmodule VutuvWeb.WorkExperienceController do
   use VutuvWeb, :controller
 
+  import Ecto.Query
+
   alias Vutuv.Accounts
   alias Vutuv.Organizations
   alias Vutuv.Organizations.OrganizationImage
@@ -235,6 +237,26 @@ defmodule VutuvWeb.WorkExperienceController do
       redirect_to: ~p"/settings/work_experiences"
     )
   end
+
+  # Phase 4f: reorder within the profile's CV category.
+  def move(conn, %{"direction" => direction}) do
+    job = conn.assigns[:job]
+    user = conn.assigns[:user]
+
+    query =
+      from(w in WorkExperience,
+        where: w.user_id == ^user.id and w.kind == ^job.kind
+      )
+      |> WorkExperience.order_by_date()
+
+    Vutuv.Ordering.move_ordered(query, job.id, direction_atom(direction))
+
+    conn
+    |> redirect(to: ~p"/settings/work_experiences")
+  end
+
+  defp direction_atom("up"), do: :up
+  defp direction_atom(_), do: :down
 
   defp user_with_work_experiences(conn) do
     Repo.preload(conn.assigns[:user],

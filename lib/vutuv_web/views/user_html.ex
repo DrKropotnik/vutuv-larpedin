@@ -329,11 +329,18 @@ defmodule VutuvWeb.UserHTML do
   """
   attr(:user, :any, required: true)
   attr(:pending?, :boolean, default: false)
+  # The name the alt text and lightbox caption carry. Defaults to the full
+  # name; the profile page passes the hide-title-aware `display_name` so a
+  # logged-out visitor of a member who hid their title never receives it here.
+  attr(:display_name, :string, default: nil)
 
   def profile_avatar(assigns) do
+    name = assigns.display_name || full_name(assigns.user)
+
     assigns =
       assign(assigns,
-        alt: gettext("Profile picture of %{name}", name: full_name(assigns.user)),
+        alt: gettext("Profile picture of %{name}", name: name),
+        name: name,
         src: if(assigns.pending?, do: ~p"/settings/pending_image/avatar/medium"),
         zoom: avatar_zoom_url(assigns.user, assigns.pending?),
         zoom_label: gettext("Show the profile picture larger")
@@ -350,7 +357,7 @@ defmodule VutuvWeb.UserHTML do
         data-lightbox-photo="0"
         data-photo-src={@zoom}
         data-photo-alt={@alt}
-        data-photo-caption={full_name(@user)}
+        data-photo-caption={@name}
       >
         <.profile_avatar_image user={@user} src={@src} alt="" />
         <span class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-slate-900/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -1100,6 +1107,12 @@ defmodule VutuvWeb.UserHTML do
               provider={account.provider}
               class="h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-brand-600 dark:text-slate-500 dark:group-hover:text-brand-300"
             />
+            <span
+              :if={SocialMediaAccount.custom_network?(account)}
+              class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            >
+              {SocialMediaAccount.network_name(account)}
+            </span>
             <span class="truncate font-medium">{social_handle(account)}</span>
             <%!-- The member proved this account is theirs
             (Vutuv.Profiles.SocialAccountVerification) — same emerald mark a
@@ -1185,7 +1198,7 @@ defmodule VutuvWeb.UserHTML do
       href={@url}
       target="_blank"
       rel="me noopener"
-      aria-label={"#{@account.provider}: #{social_handle(@account)}"}
+      aria-label={"#{SocialMediaAccount.network_name(@account)}: #{social_handle(@account)}"}
       class={@class}
       {@rest}
     >

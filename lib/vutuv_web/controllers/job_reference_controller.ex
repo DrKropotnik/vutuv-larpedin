@@ -15,6 +15,8 @@ defmodule VutuvWeb.JobReferenceController do
 
   require Logger
 
+  import Ecto.Query
+
   alias Vutuv.AccountEvents
   alias Vutuv.JobReferenceDocument
   alias Vutuv.Moderation.ImageScans
@@ -35,7 +37,7 @@ defmodule VutuvWeb.JobReferenceController do
   # URL-safe, and an owner-scoped resolver casts the id safely.
   plug(
     :resolve_reference
-    when action in [:show, :show_own, :edit, :update, :delete, :create_check, :show_check]
+    when action in [:show, :show_own, :edit, :update, :delete, :create_check, :show_check, :move]
   )
 
   ## Public
@@ -123,6 +125,9 @@ defmodule VutuvWeb.JobReferenceController do
 
   def create(conn, %{"job_reference" => params}) do
     user = conn.assigns[:current_user]
+    # Server-computed admin flag; the changeset's document size check exempts
+    # admins from the cap. Map.put overwrites any client-supplied value.
+    params = Map.put(params, "uploader_admin?", user.admin? == true)
 
     case References.create_job_reference(user, params) do
       {:ok, reference} ->
@@ -166,6 +171,7 @@ defmodule VutuvWeb.JobReferenceController do
 
   def update(conn, %{"job_reference" => params}) do
     reference = conn.assigns[:job_reference]
+    params = Map.put(params, "uploader_admin?", conn.assigns[:current_user].admin? == true)
 
     case References.update_job_reference(reference, params) do
       {:ok, updated} ->
@@ -217,6 +223,26 @@ defmodule VutuvWeb.JobReferenceController do
     JobReferenceDocument.delete(reference.id)
     conn
   end
+
+  # Phase 4f: manual ordering over the issue-date default.
+  def move(conn, %{"direction" => direction}) do
+    reference = conn.assigns[:job_reference]
+    user = conn.assigns[:current_user]
+
+    query =
+      from(r in JobReference,
+        where: r.user_id == ^user.id,
+        order_by: [asc_nulls_last: r.position, desc_nulls_last: r.issued_on, desc: r.id]
+      )
+
+    Vutuv.Ordering.move_ordered(query, reference.id, direction_atom(direction))
+
+    conn
+    |> redirect(to: ~p"/settings/job_references")
+  end
+
+  defp direction_atom("up"), do: :up
+  defp direction_atom(_), do: :down
 
   # Queues the analysis. Every refusal names its own reason: a member who
   # presses a button and is told nothing assumes the feature is broken.
@@ -292,8 +318,8 @@ defmodule VutuvWeb.JobReferenceController do
   defp store_document_and_extract(%JobReference{document: nil} = reference, _params),
     do: reference
 
-  defp store_document_and_extract(reference, %{"document" => %Plug.Upload{} = upload}) do
-    case JobReferenceDocument.store(upload, reference.id) do
+  defp store_document_and_extract(reference, %{"document" => %Plug.Upload{} = upload} = params) do
+    case JobReferenceDocument.store(upload, reference.id, admin?: admin_upload?(params)) do
       {:ok, meta} ->
         ImageScans.enqueue(
           "job_reference_document",
@@ -319,6 +345,8 @@ defmodule VutuvWeb.JobReferenceController do
   end
 
   defp store_document_and_extract(reference, _params), do: reference
+
+  defp admin_upload?(params), do: params["uploader_admin?"] == true
 
   # Only fills the body when the member left it empty: their own text always
   # wins over anything a machine read, and an edit that re-uploads the file

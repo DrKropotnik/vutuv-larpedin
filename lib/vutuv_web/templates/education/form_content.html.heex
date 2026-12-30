@@ -10,13 +10,22 @@
   <.editform_field form={f} field={:degree}>
     <%= label f, :degree, gettext("Degree") %>
     <%= text_input f, :degree, err_attrs(f, :degree) %>
+    <p class="editform__hint">
+      {gettext("List multiple degrees separated by commas, e.g. \"B.Sc., M.Sc.\"")}
+    </p>
     <%= error_tag f, :degree %>
   </.editform_field>
 
   <.editform_field form={f} field={:kind}>
     <%= label f, :kind, gettext("Category") %>
-    <%= select f, :kind, kind_options(), err_attrs(f, :kind) %>
+    <%= select f, :kind, kind_options(@changeset.data.user_id), err_attrs(f, :kind) %>
     <%= error_tag f, :kind %>
+  </.editform_field>
+
+  <.editform_field form={f} field={:faculty}>
+    <%= label f, :faculty, gettext("Faculty or Department") %>
+    <%= text_input f, :faculty, err_attrs(f, :faculty) %>
+    <%= error_tag f, :faculty %>
   </.editform_field>
 
   <.editform_field form={f} field={:field_of_study}>
@@ -77,6 +86,9 @@
   <%!-- The author's "tell my followers" choice (issue #980). Only the new-entry
         form passes :followers, so an edit never re-announces an old entry. --%>
   <.announce_to_followers_field :if={assigns[:followers]} form={f} followers={@followers} />
+
+  <%!-- Phase 4g: the standing "leave this out of my CV downloads" flag. --%>
+  <.auto_hide_field form={f} />
 
   <.form_actions backlink={@backlink} delete_to={assigns[:delete_to]} />
 </.form>

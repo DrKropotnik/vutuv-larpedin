@@ -42,6 +42,10 @@ defmodule Vutuv.Profiles.Messenger do
   schema "messengers" do
     field(:provider, :string)
     field(:value, :string)
+    # An optional human-friendly name shown instead of the raw address/link
+    # (todo #14). Meaningful for a Signal contact link, which otherwise has no
+    # readable address; nullable and never required. See `label/1`.
+    field(:display_name, :string)
     # The owner's chosen display order. Set programmatically (on create and via
     # the reorder/move actions), never cast from user params. NULLs sort last so
     # legacy rows fall back to creation order until reordered. See Vutuv.Ordering.
@@ -96,15 +100,17 @@ defmodule Vutuv.Profiles.Messenger do
   """
   def changeset(model, params \\ %{}) do
     model
-    |> cast(params, [:provider, :value])
+    |> cast(params, [:provider, :value, :display_name])
     |> validate_required([:provider, :value])
     |> validate_inclusion(:provider, @providers)
     |> update_change(:value, &String.trim/1)
+    |> update_change(:display_name, &trim_display_name/1)
     |> normalize_value()
     # varchar(255) column: an overlong value must fail as a changeset error, not
     # a raised Postgres 22001. Checked after normalization, which can only
     # shorten a value here.
     |> validate_length(:value, max: 255)
+    |> validate_length(:display_name, max: 255)
     |> unique_constraint([:user_id, :provider, :value],
       name: :messengers_user_id_provider_value_index,
       message: "You have already added this messenger"
@@ -395,11 +401,42 @@ defmodule Vutuv.Profiles.Messenger do
   @doc """
   What a link to this contact says. A contact link has no address to show — its
   whole point is that it names neither the number nor the username, and its
-  64-character token means nothing to a reader — so it reads as an action.
-  Every other shape shows the address itself.
+  64-character token means nothing to a reader — so it reads as an action,
+  unless the member gave it a `display_name` (todo #14), which is then shown
+  instead while the link still opens the messenger. Every other shape shows the
+  address itself.
   """
   def label(%__MODULE__{} = messenger) do
-    if kind(messenger) == :link, do: gettext("Open chat"), else: display(messenger)
+    if kind(messenger) == :link do
+      case contact_display_name(messenger) do
+        nil -> gettext("Open chat")
+        name -> name
+      end
+    else
+      display(messenger)
+    end
+  end
+
+  # The member's chosen name for a contact link, trimmed; `nil` when they did
+  # not set one (or set a blank), so `label/1` falls back to "Open chat".
+  defp contact_display_name(%__MODULE__{display_name: name}) when is_binary(name) do
+    case String.trim(name) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp contact_display_name(_messenger), do: nil
+
+  # Trim the optional display name on cast; a blank becomes `nil` so an emptied
+  # field does not store an empty string (and `label/1` keeps its fallback).
+  defp trim_display_name(nil), do: nil
+
+  defp trim_display_name(name) when is_binary(name) do
+    case String.trim(name) do
+      "" -> nil
+      trimmed -> trimmed
+    end
   end
 
   @doc """

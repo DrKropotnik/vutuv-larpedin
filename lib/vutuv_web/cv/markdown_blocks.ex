@@ -17,18 +17,26 @@ defmodule VutuvWeb.CV.MarkdownBlocks do
   string is plain text.
   """
 
+  alias VutuvWeb.Markdown.Lie
+
   @type block :: {:p, String.t()} | {:ul, [String.t()]} | {:ol, [String.t()]}
 
   @doc """
   The description as a list of blocks: `{:p, text}` (inner line breaks as
   `\\n`), `{:ul, items}` and `{:ol, items}`. A description Earmark cannot
   parse falls back to one paragraph of the raw source.
+
+  An exaggeration mark (phase 4g, `VutuvWeb.Markdown.Lie`) is stripped to its
+  text first: these are the documents a member downloads, and a download
+  carries their facts, not their editing marks.
   """
   @spec blocks(String.t()) :: [block()]
   def blocks(markdown) when is_binary(markdown) do
-    case Earmark.Parser.as_ast(markdown, breaks: true) do
+    source = Lie.strip(markdown)
+
+    case Earmark.Parser.as_ast(source, breaks: true) do
       {:ok, ast, _messages} -> ast |> Enum.flat_map(&block/1) |> Enum.reject(&empty_block?/1)
-      {:error, _ast, _messages} -> [{:p, markdown}]
+      {:error, _ast, _messages} -> [{:p, source}]
     end
   end
 
@@ -38,9 +46,12 @@ defmodule VutuvWeb.CV.MarkdownBlocks do
   headline wherever a CV format carries it as text. Bullet items join with a
   middle dot, everything else with spaces.
   """
-  @spec plain(String.t()) :: String.t()
-  def plain(markdown) when is_binary(markdown) do
+  @spec plain(String.t(), keyword()) :: String.t()
+  def plain(markdown, opts \\ [])
+
+  def plain(markdown, opts) when is_binary(markdown) do
     markdown
+    |> Lie.export(Keyword.get(opts, :lie, :strip))
     |> blocks()
     |> Enum.map_join(" ", fn
       {:p, text} -> text

@@ -21,5 +21,14 @@
     <%= error_tag f, :value_provider %>
   </.editform_field>
 
+  <.editform_field form={f} field={:label}>
+    <%= label f, :label, gettext("Network name (optional)") %>
+    <%= text_input f, :label, err_attrs(f, :label) %>
+    <p :if={!f.errors[:label]} class="editform__hint">
+      {gettext("Shown instead of the provider name, e.g. Vutuv for a Mastodon account. Your handle stays unchanged.")}
+    </p>
+    <%= error_tag f, :label %>
+  </.editform_field>
+
   <.form_actions backlink={@backlink} delete_to={assigns[:delete_to]} />
 </.form>

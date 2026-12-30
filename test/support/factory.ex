@@ -193,7 +193,8 @@ defmodule Vutuv.Factory do
   def phone_number_factory do
     %Vutuv.Profiles.PhoneNumber{
       value: sequence(:phone_value, &"+49 30 #{&1}00000"),
-      number_type: "Cell"
+      number_type: "Cell",
+      public?: true
     }
   end
 

@@ -1,5 +1,21 @@
 @import "tailwindcss" source(none);
 
+/* Site themes (todo #13): LockedIn forces the dark palette wherever it is
+   selected; LarpedIn forces the light LinkedIn palette even on a dark OS;
+   vutuv keeps following the system. The block form lets one `dark:` variant
+   carry both the explicit theme and the media fallback. */
+@custom-variant dark {
+  &:where([data-site-theme="lockedin"], [data-site-theme="lockedin"] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-site-theme="larpedin"], [data-site-theme="larpedin"] *)) {
+      @slot;
+    }
+  }
+}
+
 /*
  * The single stylesheet for the shared legacy class names (.card, .editform,
  * .button, …) plus the Direction A look. Imported into the `components`
@@ -34,6 +50,44 @@
   --color-brand-900: #172554;
   --color-accent: #f97362;
   --color-accent-dark: #e2543f;
+}
+
+/* Site-theme palettes. The `@theme` tokens above are the vutuv default; these
+   override the same custom properties on the `<html data-site-theme>` element,
+   so every existing `brand-*` utility follows the chosen brand without a
+   second class vocabulary. LarpedIn uses LinkedIn's primary blue and its
+   darker hover blue; LockedIn keeps a blue accent but shifts the tints onto
+   dark surfaces. */
+html[data-site-theme="larpedin"] {
+  --color-brand-50: #f3f6f8;
+  --color-brand-100: #eef3f8;
+  --color-brand-200: #d0e3f4;
+  --color-brand-300: #a6c8e7;
+  --color-brand-400: #5c9bd5;
+  --color-brand-500: #0a66c2;
+  --color-brand-600: #0a66c2;
+  --color-brand-700: #004182;
+  --color-brand-800: #003b73;
+  --color-brand-900: #002f5e;
+  color-scheme: light;
+  background: #f4f2ee;
+  color: #1d2226;
+}
+
+html[data-site-theme="lockedin"] {
+  --color-brand-50: #111827;
+  --color-brand-100: #1e293b;
+  --color-brand-200: #334155;
+  --color-brand-300: #475569;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #3b82f6;
+  --color-brand-700: #60a5fa;
+  --color-brand-800: #1d4ed8;
+  --color-brand-900: #172554;
+  color-scheme: dark;
+  background: #020617;
+  color: #e2e8f0;
 }
 
 /* Native form controls, scrollbars and the default canvas follow the system

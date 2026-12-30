@@ -19,6 +19,14 @@ defmodule VutuvWeb.CV.MarkdownBlocksTest do
                [{:p, "Bold and italic and code"}]
     end
 
+    test "strips an exaggeration mark to its text (phase 4g)" do
+      assert MarkdownBlocks.blocks("Ein Satz mit !!übertriebenen Angaben!!") ==
+               [{:p, "Ein Satz mit übertriebenen Angaben"}]
+
+      assert MarkdownBlocks.blocks("<lie>gesagt</lie> und !!echt!!") ==
+               [{:p, "gesagt und echt"}]
+    end
+
     test "keeps a labelled link's URL beside its text" do
       assert MarkdownBlocks.blocks("See [the docs](https://example.org/docs)") ==
                [{:p, "See the docs (https://example.org/docs)"}]

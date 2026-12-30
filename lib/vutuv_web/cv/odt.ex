@@ -16,11 +16,15 @@ defmodule VutuvWeb.CV.Odt do
 
   use Gettext, backend: VutuvWeb.Gettext
 
+  alias Vutuv.Phone
+  alias VutuvWeb.CV.LieExport
   alias VutuvWeb.CV.MarkdownBlocks
 
   @mimetype "application/vnd.oasis.opendocument.text"
 
   def render(cv) do
+    cv = LieExport.prepare(cv)
+
     files = [
       {~c"mimetype", @mimetype},
       {~c"META-INF/manifest.xml", manifest()},
@@ -76,7 +80,7 @@ defmodule VutuvWeb.CV.Odt do
 
     """
     <?xml version="1.0" encoding="UTF-8"?>
-    <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+    <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2">
     <office:automatic-styles>
     <style:style style:name="CVTitle" style:family="paragraph"><style:text-properties fo:font-size="22pt" fo:font-weight="bold"/></style:style>
     <style:style style:name="CVHeadline" style:family="paragraph"><style:text-properties fo:font-size="12pt" fo:color="#334155"/></style:style>
@@ -94,16 +98,54 @@ defmodule VutuvWeb.CV.Odt do
   end
 
   defp contact(cv) do
-    line =
-      [cv.email, cv.phone, cv.profile_url]
-      |> Enum.filter(& &1)
-      |> Enum.join(" | ")
+    parts =
+      Enum.flat_map(contact_values(cv, :emails, :email), fn email ->
+        [link("mailto:" <> email, email)]
+      end) ++
+        Enum.flat_map(contact_values(cv, :phones, :phone), fn phone ->
+          [link("tel:" <> Phone.tel(phone), phone)]
+        end) ++
+        if(cv.profile_url, do: [link(cv.profile_url, cv.profile_url)], else: [])
 
-    if line != "", do: p(line, "CVMuted")
+    if parts != [],
+      do: ~s(<text:p text:style-name="CVMuted">#{Enum.join(parts, " | ")}</text:p>)
   end
 
-  defp address(%{address_lines: []}), do: nil
-  defp address(cv), do: p(Enum.join(cv.address_lines, ", "), "CVMuted")
+  defp contact_values(cv, list_key, value_key) do
+    values =
+      case Map.get(cv, list_key) do
+        list when is_list(list) -> Enum.map(list, & &1[:value])
+        _ -> [Map.get(cv, value_key)]
+      end
+
+    values |> Enum.filter(&is_binary/1) |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+  end
+
+  defp link(href, text), do: ~s(<text:a xlink:href="#{esc(href)}">#{esc(text)}</text:a>)
+
+  defp address(cv) do
+    case address_entries(cv) do
+      [] -> nil
+      entries -> p(Enum.map_join(entries, " | ", &Enum.join(&1, ", ")), "CVMuted")
+    end
+  end
+
+  defp address_entries(cv) do
+    case Map.get(cv, :addresses) do
+      entries when is_list(entries) ->
+        for entry <- entries,
+            lines = entry[:lines] || [],
+            lines != [] do
+          lines
+        end
+
+      _ ->
+        case Map.get(cv, :address_lines) do
+          lines when is_list(lines) and lines != [] -> [lines]
+          _ -> []
+        end
+    end
+  end
 
   defp details(cv) do
     line =
@@ -117,8 +159,50 @@ defmodule VutuvWeb.CV.Odt do
   defp detail(_label, nil), do: nil
   defp detail(label, value), do: "#{label}: #{value}"
 
+  defp section(%{heading: heading, entries: entries, listing_mode: mode})
+       when mode in ["bullets", "inline", "comma"] do
+    [heading(heading), concise_section(mode, entries)]
+  end
+
   defp section(%{heading: heading, entries: entries}) do
     [heading(heading) | Enum.map(entries, &entry/1)]
+  end
+
+  defp concise_section("bullets", entries) do
+    Enum.map(entries, &p("• " <> listing_label(&1, "bullets")))
+  end
+
+  defp concise_section(mode, entries) do
+    separator = if mode == "comma", do: ", ", else: " | "
+    p(Enum.map_join(entries, separator, &listing_label(&1, mode)))
+  end
+
+  # The concise label: title + organization, plus the description so a
+  # non-detailed section still carries the substance — comma mode follows it
+  # with a comma, inline/bullets set it off in parentheses.
+  defp listing_label(entry, mode) do
+    base =
+      [entry.title, entry.organization]
+      |> Enum.filter(& &1)
+      |> Enum.join(", ")
+
+    case plain_description(entry) do
+      nil ->
+        base
+
+      "" ->
+        base
+
+      description ->
+        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+    end
+  end
+
+  defp plain_description(entry) do
+    case Map.get(entry, :description) do
+      nil -> nil
+      description -> MarkdownBlocks.plain(description)
+    end
   end
 
   defp entry(entry) do
@@ -126,11 +210,26 @@ defmodule VutuvWeb.CV.Odt do
 
     role_p = ~s(<text:p><text:span text:style-name="CVBold">#{esc(role)}</text:span></text:p>)
 
+    # The below-the-title line: the member's workplace choice (organization on
+    # its own line under the title) or, for education, the faculty/school —
+    # both bold like the role title.
+    sub = sub_line(entry)
+
     [
       role_p,
+      sub && bold_p(sub),
       entry.period && p(entry.period, "CVMuted"),
       entry.description && description_paragraphs(entry.description)
     ]
+  end
+
+  defp sub_line(entry) do
+    value =
+      if Map.get(entry, :workplace_below_title?),
+        do: Map.get(entry, :organization),
+        else: Map.get(entry, :faculty)
+
+    if is_binary(value) and value != "", do: value, else: nil
   end
 
   defp description_paragraphs(markdown) do
@@ -152,7 +251,7 @@ defmodule VutuvWeb.CV.Odt do
 
   defp qualifications(qualifications) do
     [
-      heading(gettext("Certificates & licenses")),
+      heading(gettext("Certificates & Licenses")),
       p(Enum.map_join(qualifications, " | ", & &1.label))
     ]
   end
@@ -188,13 +287,18 @@ defmodule VutuvWeb.CV.Odt do
 
   defp social_media(accounts) do
     lines =
-      for account <- accounts, do: p("#{account.provider}: #{account.url || account.handle}")
+      for account <- accounts,
+          do: p("#{account[:network] || account.provider}: #{account.url || account.handle}")
 
     [heading(gettext("Profiles")) | lines]
   end
 
   defp heading(text) do
     ~s(<text:h text:style-name="CVHeading" text:outline-level="1">#{esc(text)}</text:h>)
+  end
+
+  defp bold_p(text) do
+    ~s(<text:p><text:span text:style-name="CVBold">#{esc(text)}</text:span></text:p>)
   end
 
   defp p(text, style \\ nil) do

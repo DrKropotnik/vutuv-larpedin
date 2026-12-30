@@ -1,0 +1,13 @@
+<.form_page
+  user={@user}
+  active={:cv_templates}
+  section={{gettext("Export templates"), ~p"/settings/cv_templates"}}
+  title={@page_title}
+>
+  <%= render "form_content.html",
+    backlink: ~p"/settings/cv_templates",
+    changeset: @changeset,
+    action: ~p"/settings/cv_templates",
+    formats: @formats
+  %>
+</.form_page>

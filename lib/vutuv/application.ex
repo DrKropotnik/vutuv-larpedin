@@ -120,6 +120,7 @@ defmodule Vutuv.Application do
         optional_child(:linkable_tag_cache, Vutuv.Tags.LinkableCache) ++
         optional_child(:markdown_cache, VutuvWeb.Markdown.Cache) ++
         optional_child(:prefs_defaults_cache, Vutuv.Prefs.Cache) ++
+        optional_child(:wkd_key_cache, Vutuv.Outbound.Wkd.Cache) ++
         optional_child(:screenshot_blocklist_cache, Vutuv.ScreenshotBlocklist.Cache) ++
         optional_child(:sweep_pending_images, Vutuv.Posts.PendingImageSweeper) ++
         optional_child(:sweep_post_drafts, Vutuv.Posts.DraftSweeper) ++

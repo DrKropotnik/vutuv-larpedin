@@ -70,11 +70,11 @@ installation that is not vutuv.de shows its own. --%>
           {gettext("The address to type into the app")}
         </p>
         <p class="mt-1 select-all font-mono text-base text-slate-900 dark:text-white">
-          {VutuvWeb.Endpoint.host()}
+          {VutuvWeb.PublicHost.host()}
         </p>
         <p class="mt-2 text-slate-600 dark:text-slate-400">
           {gettext("Your account is then %{handle}.",
-            handle: "@" <> @user.username <> "@" <> VutuvWeb.Endpoint.host()
+            handle: "@" <> @user.username <> "@" <> VutuvWeb.PublicHost.host()
           )}
         </p>
         <p class="mt-3">

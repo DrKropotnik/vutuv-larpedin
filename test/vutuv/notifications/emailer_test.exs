@@ -8,6 +8,7 @@ defmodule Vutuv.Notifications.EmailerTest do
   use Vutuv.DataCase, async: false
   import Swoosh.TestAssertions
 
+  alias Vutuv.Notifications.DevMailbox
   alias Vutuv.Notifications.Emailer
 
   @pin "123456"
@@ -164,6 +165,92 @@ defmodule Vutuv.Notifications.EmailerTest do
       Emailer.deliver(email)
 
       assert_email_sent(fn sent -> assert sent.headers["Message-ID"] == original end)
+    end
+  end
+
+  # The dev mailbox at /sent_emails (batch 5: Vutuv.Notifications.DevMailbox)
+  # is a persistent archive the chokepoint writes to for **every** adapter —
+  # the archive is its only reader now, so there is no store to double into.
+  # The copy lands before delivery, so a send the relay refuses is still
+  # visible, and it survives restarts (the in-memory MailboxPreview did not).
+  describe "dev mailbox capture" do
+    setup do
+      prev_mailbox = Application.get_env(:vutuv, :dev_mailbox)
+      prev_mailer = Application.get_env(:vutuv, Vutuv.Mailer)
+      prev_dir = Application.get_env(:vutuv, :dev_mailbox_dir)
+      dir = Path.join(System.tmp_dir!(), "dev_mailbox_test_#{System.unique_integer([:positive])}")
+
+      on_exit(fn ->
+        if prev_mailbox,
+          do: Application.put_env(:vutuv, :dev_mailbox, prev_mailbox),
+          else: Application.delete_env(:vutuv, :dev_mailbox)
+
+        if prev_mailer,
+          do: Application.put_env(:vutuv, Vutuv.Mailer, prev_mailer),
+          else: Application.delete_env(:vutuv, Vutuv.Mailer)
+
+        if prev_dir,
+          do: Application.put_env(:vutuv, :dev_mailbox_dir, prev_dir),
+          else: Application.delete_env(:vutuv, :dev_mailbox_dir)
+
+        File.rm_rf!(dir)
+      end)
+
+      Application.put_env(:vutuv, :dev_mailbox_dir, dir)
+      :ok
+    end
+
+    defp deliver_captured(subject) do
+      email =
+        Emailer.base_email()
+        |> Swoosh.Email.to("nobody@example.com")
+        |> Swoosh.Email.subject(subject)
+        |> Swoosh.Email.text_body("hi")
+
+      Emailer.deliver(email)
+    end
+
+    test "a real adapter's mail is captured into the persistent archive" do
+      Application.put_env(:vutuv, :dev_mailbox, true)
+      Application.put_env(:vutuv, Vutuv.Mailer, adapter: Swoosh.Adapters.Logger)
+
+      assert {:ok, _} = deliver_captured("Captured in dev")
+
+      assert [%{"subject" => "Captured in dev", "to" => [[_name, "nobody@example.com"]]}] =
+               DevMailbox.list()
+    end
+
+    test "every adapter is captured — the archive is the only reader" do
+      Application.put_env(:vutuv, :dev_mailbox, true)
+      # config/test.exs leaves the adapter at Swoosh.Adapters.Test; the old
+      # preview skipped it to avoid a double copy, the archive does not.
+
+      deliver_captured("Captured from the Test adapter too")
+
+      assert [%{"subject" => "Captured from the Test adapter too"}] = DevMailbox.list()
+    end
+
+    test "a captured message rehydrates into a Swoosh email" do
+      Application.put_env(:vutuv, :dev_mailbox, true)
+      Application.put_env(:vutuv, Vutuv.Mailer, adapter: Swoosh.Adapters.Logger)
+
+      deliver_captured("Rehydrate me")
+
+      [%{"id" => id}] = DevMailbox.list()
+      email = DevMailbox.rehydrate(DevMailbox.fetch(id))
+
+      assert %Swoosh.Email{subject: "Rehydrate me", to: [{_name, "nobody@example.com"}]} = email
+      assert email.text_body == "hi"
+      assert email.headers["Auto-Submitted"] == "auto-generated"
+    end
+
+    test "the flag off means no capture, whatever the adapter" do
+      Application.put_env(:vutuv, :dev_mailbox, false)
+      Application.put_env(:vutuv, Vutuv.Mailer, adapter: Swoosh.Adapters.Logger)
+
+      deliver_captured("Not captured either")
+
+      assert DevMailbox.list() == []
     end
   end
 

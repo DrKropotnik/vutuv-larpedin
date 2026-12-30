@@ -4,6 +4,7 @@
     <tr>
       <th><%= gettext "Number type" %></th>
       <th><%= gettext "Phone number" %></th>
+      <th><%= gettext "Visibility" %></th>
       <th></th>
     </tr>
   </thead>
@@ -14,6 +15,7 @@
       <%= link phone_type_label(number.number_type), to: ~p"/#{@user}/phone_numbers/#{number}" %>
       </td>
       <td><%= display_number(number.value) %></td>
+      <td><%= if number.public?, do: gettext("Public"), else: gettext("Private") %></td>
       <td class="text-right">
         <.row_actions
           :if={@as_owner?}

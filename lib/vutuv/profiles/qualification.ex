@@ -52,6 +52,11 @@ defmodule Vutuv.Profiles.Qualification do
     field(:document_moderation, :string)
     field(:document_consented_at, :utc_datetime)
     field(:document_consent, :boolean, virtual: true)
+    # Phase 4f: the member's manual order; NULL keeps the date ordering.
+    field(:position, :integer)
+    # Phase 4g: pre-hide this credential in CV downloads by default (see
+    # `Vutuv.Profiles.WorkExperience` for the same flag).
+    field(:auto_hide?, :boolean, default: false)
 
     belongs_to(:user, Vutuv.Accounts.User)
     # Reserved for issue #857; always nil now, so it is not cast.
@@ -63,7 +68,7 @@ defmodule Vutuv.Profiles.Qualification do
     timestamps()
   end
 
-  @cast_fields ~w(name kind issuer awarded_month awarded_year expires_month expires_year credential_id url)a
+  @cast_fields ~w(name kind issuer awarded_month awarded_year expires_month expires_year credential_id url auto_hide?)a
 
   @doc "The known kinds (certification | license)."
   def kinds, do: @kinds
@@ -114,7 +119,7 @@ defmodule Vutuv.Profiles.Qualification do
     consented? = (params["document_consent"] || params[:document_consent]) in [true, "true"]
 
     if consented? do
-      case QualificationDocument.validate(upload) do
+      case QualificationDocument.validate(upload, admin?: admin_upload?(params)) do
         :ok -> put_document_meta(changeset, upload)
         {:error, reason} -> add_error(changeset, :document, document_error(reason))
       end
@@ -147,6 +152,10 @@ defmodule Vutuv.Profiles.Qualification do
       _other -> MIME.from_path(upload.filename)
     end
   end
+
+  # The controller injects this server-side (never trusted from the request);
+  # absent (API clients, imports) it defaults to the member size cap.
+  defp admin_upload?(params), do: params["uploader_admin?"] == true
 
   defp document_error(:too_large),
     do: "is larger than 10 MB. Please upload a smaller file."
@@ -257,6 +266,7 @@ defmodule Vutuv.Profiles.Qualification do
   """
   def ordered(query \\ __MODULE__) do
     order_by(query, [q],
+      asc_nulls_last: q.position,
       desc_nulls_last: q.awarded_year,
       desc_nulls_last: q.awarded_month,
       asc: q.name

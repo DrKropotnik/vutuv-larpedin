@@ -44,6 +44,7 @@ defmodule VutuvWeb.Markdown do
   alias VutuvWeb.CodeHighlight.Fences
   alias VutuvWeb.Markdown.Cache
   alias VutuvWeb.Markdown.Footnotes
+  alias VutuvWeb.Markdown.Lie
   alias VutuvWeb.UserHelpers
 
   @url_display_max 40
@@ -94,10 +95,18 @@ defmodule VutuvWeb.Markdown do
   descriptions of a job or a degree), so every link that leaves the site is
   marked `ugc nofollow` (`mark_foreign_links/1`): a followed link in a headline
   is what a throwaway account is registered for.
+
+  `:lie` (opts) decides what an exaggeration mark (`!!text!!` /
+  `<lie>text</lie>`, see `VutuvWeb.Markdown.Lie`) becomes: `:mark` (the
+  default, and what every on-site surface wants) renders it visibly marked,
+  `:strip` renders the plain text — what the CV downloads and the agent
+  documents want, because a exported Lebenslauf carries no marks.
   """
-  def render(text) when is_binary(text) do
+  def render(text, opts \\ [])
+
+  def render(text, opts) when is_binary(text) do
     text
-    |> render_pipeline()
+    |> render_pipeline(opts)
     |> open_links_in_new_tab()
     |> linkify_entities()
     |> linkify_emails()
@@ -105,7 +114,7 @@ defmodule VutuvWeb.Markdown do
     |> Phoenix.HTML.raw()
   end
 
-  def render(_), do: Phoenix.HTML.raw("")
+  def render(_text, _opts), do: Phoenix.HTML.raw("")
 
   @doc """
   Whether Markdown `text` renders a link that leaves the site, a pasted
@@ -747,6 +756,10 @@ defmodule VutuvWeb.Markdown do
       |> normalize_editor_source()
       |> Footnotes.prepare()
 
+    # The exaggeration mark rides the same deal a step later: plain-text
+    # markers before Earmark, the real markup after the scrubber — see `Lie`.
+    {prepared, lies} = Lie.prepare(prepared)
+
     prepared
     |> String.replace("<", "&lt;")
     |> autolink_bare_urls()
@@ -764,6 +777,7 @@ defmodule VutuvWeb.Markdown do
     |> Diff.render()
     |> scope_table_headers()
     |> Footnotes.inject(footnotes)
+    |> Lie.expand(lies, Keyword.get(opts, :lie, :mark))
   end
 
   # Name each header cell as a **column** header (WCAG technique H63). A screen
@@ -1523,7 +1537,7 @@ defmodule VutuvWeb.Markdown do
   end
 
   defp mention_label(handle, :local), do: handle
-  defp mention_label(handle, :address), do: handle <> "@" <> VutuvWeb.Endpoint.host()
+  defp mention_label(handle, :address), do: handle <> "@" <> VutuvWeb.PublicHost.host()
 
   # Who a handle names, in two batched queries per rendered body — never one per
   # mention. The resolution itself lives in `Vutuv.Mentions` (which is also

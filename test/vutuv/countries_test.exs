@@ -79,6 +79,20 @@ defmodule Vutuv.CountriesTest do
     end
   end
 
+  describe "code_for_english_name/1" do
+    test "resolves an ISO country stored by its English name" do
+      assert Countries.code_for_english_name("Germany") == "DE"
+      assert Countries.code_for_english_name("Canada") == "CA"
+    end
+
+    test "matches case and accents without guessing unknown names" do
+      assert Countries.code_for_english_name("germany") == "DE"
+      assert Countries.code_for_english_name("Côte d'Ivoire") == "CI"
+      assert Countries.code_for_english_name("Burma") == nil
+      assert Countries.code_for_english_name(nil) == nil
+    end
+  end
+
   describe "select_options/1" do
     test "returns {name, code} tuples and contains the German name for de" do
       options = Countries.select_options(:de)

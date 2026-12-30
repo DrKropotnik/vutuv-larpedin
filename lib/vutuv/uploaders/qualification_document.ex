@@ -40,7 +40,8 @@ defmodule Vutuv.QualificationDocument do
   @pdf_extensions ~w(.pdf)
 
   # 10 MB — generous for a scanned certificate, small enough that a profile
-  # page of thumbnails stays cheap to build.
+  # page of thumbnails stays cheap to build. Admins are exempt (see
+  # `size_allowed?/2`).
   @max_size 10_000_000
 
   @doc "The maximum accepted upload size in bytes."
@@ -79,18 +80,25 @@ defmodule Vutuv.QualificationDocument do
   `{:error, :pdf_unsupported}` (this installation cannot take PDFs) from
   `{:error, :invalid_file}` / `{:error, :too_large}` so the form can say why.
   """
-  def validate(%Plug.Upload{} = upload) do
+  def validate(upload, opts \\ [])
+
+  def validate(%Plug.Upload{} = upload, opts) do
     ext = extension(upload.filename)
 
     cond do
       ext == ".pdf" and not pdf_supported?() -> {:error, :pdf_unsupported}
       ext not in extension_whitelist() -> {:error, :invalid_file}
-      File.stat!(upload.path).size > @max_size -> {:error, :too_large}
+      not size_allowed?(upload, opts) -> {:error, :too_large}
       true -> validate_decodes(upload.path, ext)
     end
   end
 
-  def validate(_other), do: {:error, :invalid_file}
+  def validate(_other, _opts), do: {:error, :invalid_file}
+
+  # Admins are exempt from the size cap (they upload multi-page scans the
+  # profile-page thumbnail budget is not sized for); everyone else keeps it.
+  defp size_allowed?(%Plug.Upload{path: path}, opts),
+    do: Keyword.get(opts, :admin?, false) or File.stat!(path).size <= @max_size
 
   defp validate_decodes(path, ".pdf") do
     with_rendered_page(path, fn _page -> :ok end)
@@ -110,13 +118,15 @@ defmodule Vutuv.QualificationDocument do
   bytes; `content_type`/`size` describe the public copy the download serves
   (they differ from the original only for a HEIC, which is served as JPEG).
   """
-  def store(%Plug.Upload{} = upload, qualification_id) do
+  def store(upload, qualification_id, opts \\ [])
+
+  def store(%Plug.Upload{} = upload, qualification_id, opts) do
     ext = extension(upload.filename)
 
     cond do
       ext == ".pdf" and not pdf_supported?() -> {:error, :pdf_unsupported}
       ext not in extension_whitelist() -> {:error, :invalid_file}
-      File.stat!(upload.path).size > @max_size -> {:error, :too_large}
+      not size_allowed?(upload, opts) -> {:error, :too_large}
       true -> write_all(upload, ext, qualification_id)
     end
   end

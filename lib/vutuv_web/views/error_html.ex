@@ -25,7 +25,6 @@ defmodule VutuvWeb.ErrorHTML do
 
   alias Vutuv.Operator
   alias Vutuv.SourceRepo
-  alias VutuvWeb.Endpoint
   alias VutuvWeb.PageHTML
 
   # A request the server could not read (issue #1227): a mangled multipart
@@ -139,19 +138,30 @@ defmodule VutuvWeb.ErrorHTML do
   end
 
   # A withheld profile (issue #812): the account exists but is currently hidden
-  # (frozen / suspended → 403, permanently deactivated → 410). Deliberately
-  # vague — it does not reveal *why* — and distinct from the generic 403
-  # ("you are not allowed to view this page"), which is about the viewer's
-  # permissions, not the resource's state. `@code` is the status the caller
-  # (`EnsureActivated`) chose.
+  # (frozen / suspended / awaiting registration approval → 403, permanently
+  # deactivated → 410). Deliberately vague — it does not reveal *why* — and
+  # distinct from the generic 403 ("you are not allowed to view this page"),
+  # which is about the viewer's permissions, not the resource's state. `@code`
+  # is the status the caller (`EnsureActivated` / `EnsurePrivate`) chose.
+  # `@private?` marks the one caller state that is about the installation
+  # rather than the account: the members-only hint and login link, which read
+  # the same on every profile and so leak nothing about this one.
   def render("profile_unavailable.html", assigns) do
-    assigns = assigns |> Map.new() |> Map.put_new(:code, 403)
+    assigns =
+      assigns
+      |> Map.new()
+      |> Map.put_new(:code, 403)
+      |> Map.put_new(:private?, false)
 
     ~H"""
     <div class="error-page">
       <p class="error-page__code">{@code}</p>
       <h1 class="error-page__title">{gettext("This profile is currently unavailable.")}</h1>
+      <p :if={@private?} class="error-page__hint">
+        {gettext("On this installation, profiles are only visible to logged-in members.")}
+      </p>
       <p class="error-page__actions">
+        <a :if={@private?} href="/login" class="button">{gettext("Log in")}</a>
         <a href="/" class="button">{gettext("Back to the start page")}</a>
       </p>
     </div>
@@ -295,17 +305,14 @@ defmodule VutuvWeb.ErrorHTML do
   defp mail_subject(code, stamp),
     do: gettext("Error %{code} on %{host}, %{time}", code: code, host: host(), time: stamp)
 
-  # From config rather than `VutuvWeb.Endpoint.host/0`, whose persistent term
-  # **raises** when the endpoint is not up. That is exactly the state this page
-  # is the fallback for, and a raise inside `render_errors` drops Plug back to
-  # the bare "Internal Server Error" text — the page this card exists to
-  # replace. Every environment sets the key; reading it defensively costs
-  # nothing.
+  # `PublicHost` reads the endpoint URL config rather than the endpoint's
+  # persistent term, which **raises** when the endpoint is not up. That is
+  # exactly the state this page is the fallback for, and a raise inside
+  # `render_errors` drops Plug back to the bare "Internal Server Error" text —
+  # the page this card exists to replace. Every environment sets the key;
+  # reading it defensively costs nothing.
   defp host do
-    :vutuv
-    |> Application.get_env(Endpoint, [])
-    |> Keyword.get(:url, [])
-    |> Keyword.get(:host)
+    VutuvWeb.PublicHost.host()
   end
 
   # How long a deploy takes here. A per-installation value with a default of

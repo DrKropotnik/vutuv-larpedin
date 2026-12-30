@@ -21,6 +21,7 @@ defmodule Vutuv.Moderation.ImageSubjects do
 
   alias Vutuv.Accounts.User
   alias Vutuv.Attachments.Pages
+  alias Vutuv.EducationDocument, as: EducationDocumentStore
   alias Vutuv.Fediverse
   alias Vutuv.Fediverse.RemoteAccount
   alias Vutuv.Fediverse.RemoteImage
@@ -42,6 +43,7 @@ defmodule Vutuv.Moderation.ImageSubjects do
   alias Vutuv.PostVideoStore
   alias Vutuv.PressKit
   alias Vutuv.PressKitStore
+  alias Vutuv.Profiles.EducationDocument
   alias Vutuv.Profiles.Qualification
   alias Vutuv.Profiles.Url
   alias Vutuv.QualificationDocument
@@ -108,6 +110,14 @@ defmodule Vutuv.Moderation.ImageSubjects do
       moderation: :document_moderation,
       owner: :user_id,
       fingerprint: :document_fingerprint
+    },
+    # An education document is its own row (1:N), so the subject carries its
+    # moderation state and (denormalized) owner directly.
+    "education_document" => %{
+      schema: EducationDocument,
+      moderation: :moderation,
+      owner: :user_id,
+      fingerprint: :fingerprint
     },
     "job_reference_document" => %{
       schema: JobReference,
@@ -287,6 +297,19 @@ defmodule Vutuv.Moderation.ImageSubjects do
            qualification.document_fingerprint != nil and
              qualification.document_fingerprint == scan.fingerprint,
          path when is_binary(path) <- QualificationDocument.scan_source_path(qualification.id) do
+      {:ok, path}
+    else
+      _ -> :gone
+    end
+  end
+
+  # An education document: the upload-time rendered PDF page when one exists (the
+  # vision model cannot decode a PDF), else the verbatim original image.
+  # Fingerprint-guarded like the other in-place assets.
+  def source(%ImageScan{kind: "education_document"} = scan) do
+    with %EducationDocument{} = document <- Repo.get(EducationDocument, scan.subject_id),
+         true <- document.fingerprint != nil and document.fingerprint == scan.fingerprint,
+         path when is_binary(path) <- EducationDocumentStore.scan_source_path(document.id) do
       {:ok, path}
     else
       _ -> :gone
@@ -533,6 +556,27 @@ defmodule Vutuv.Moderation.ImageSubjects do
       {1, _} ->
         # No quarantine move: the files are served through the authorizing
         # proxy, which checks this state (the review-cover pattern).
+        broadcast(scan, :approved)
+        :ok
+
+      _ ->
+        :stale
+    end
+  end
+
+  def apply_approved(%ImageScan{kind: "education_document"} = scan) do
+    flipped =
+      from(d in EducationDocument,
+        where:
+          d.id == ^scan.subject_id and d.fingerprint == ^scan.fingerprint and
+            d.moderation == "pending"
+      )
+      |> Repo.update_all(set: [moderation: "approved"])
+
+    case flipped do
+      {1, _} ->
+        # No quarantine move: the owner-only proxy serves the bytes and reads
+        # this state (the review-cover pattern).
         broadcast(scan, :approved)
         :ok
 
@@ -809,6 +853,23 @@ defmodule Vutuv.Moderation.ImageSubjects do
 
       _ ->
         :stale
+    end
+  end
+
+  def apply_rejected(%ImageScan{kind: "education_document"} = scan) do
+    # The row IS the document: a rejected document ceases to exist — files and
+    # row together, since the owner-only surface has nothing left to point at.
+    # Fetched guarded on the fingerprint first, so a verdict that lost a race
+    # against a re-upload never deletes the newer bytes.
+    case Repo.get_by(EducationDocument, id: scan.subject_id, fingerprint: scan.fingerprint) do
+      nil ->
+        :stale
+
+      document ->
+        EducationDocumentStore.delete(document.id)
+        Repo.delete(document)
+        broadcast(scan, :rejected)
+        :ok
     end
   end
 

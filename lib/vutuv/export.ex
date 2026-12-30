@@ -131,6 +131,7 @@ defmodule Vutuv.Export do
           &Map.take(&1, [
             :school,
             :degree,
+            :faculty,
             :field_of_study,
             :description,
             :kind,

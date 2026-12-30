@@ -17,8 +17,17 @@ defmodule Vutuv.Profiles.CvSection do
   """
   def group_by_kind(entries, kinds) do
     groups = Enum.group_by(entries, & &1.kind)
+    # Entries filed under a category the member later hid, renamed or deleted
+    # still show: append their kinds so grouping never silently drops a row.
+    extras =
+      groups
+      |> Map.keys()
+      |> Enum.reject(&(&1 in kinds))
+      |> Enum.sort()
 
-    for kind <- kinds, entries = groups[kind], do: {kind, entries}
+    for kind <- kinds ++ extras, entries = groups[kind], is_list(entries) and entries != [] do
+      {kind, entries}
+    end
   end
 
   @doc """
@@ -28,6 +37,7 @@ defmodule Vutuv.Profiles.CvSection do
   """
   def order_by_date(query) do
     order_by(query, [x],
+      asc_nulls_last: x.position,
       desc: x.end_year,
       desc: x.end_month,
       desc: x.start_year,

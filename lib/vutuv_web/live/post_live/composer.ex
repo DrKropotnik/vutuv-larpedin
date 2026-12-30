@@ -2788,6 +2788,9 @@ defmodule VutuvWeb.PostLive.Composer do
   defp body_editor(assigns) do
     ~H"""
     <div>
+      <%!-- LarpedIn advertises the larp mark right beside the field it applies
+      to (todo #13), not in the site header. Invisible on the other themes. --%>
+      <.larp_mark_hint theme={Vutuv.SiteThemes.for_user(@user)} class="mb-2" />
       <.markdown_editor
         id={"#{@id}-body"}
         name="post[body]"

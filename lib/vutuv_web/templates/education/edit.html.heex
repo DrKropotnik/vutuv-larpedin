@@ -5,4 +5,7 @@
   title={gettext("Edit education")}
 >
   <%= render "form_content.html", backlink: ~p"/settings/educations", changeset: @changeset, action: ~p"/settings/educations/#{@education}", delete_to: ~p"/settings/educations/#{@education}", current_year: @current_year %>
+  <%!-- Phase 6: the owner-only documents, in their own section (a separate
+        multipart form — HTML forbids nesting it inside the education form). --%>
+  <%= render "documents.html", education: @education, documents: @documents %>
 </.form_page>

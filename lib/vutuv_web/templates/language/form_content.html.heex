@@ -7,6 +7,15 @@
     <%= error_tag f, :language_code %>
   </.editform_field>
 
+  <.editform_field form={f} field={:custom_name}>
+    <%= label f, :custom_name, gettext("Or name another language") %>
+    <%= text_input f, :custom_name, err_attrs(f, :custom_name) %>
+    <p :if={!f.errors[:custom_name]} class="editform__hint">
+      {gettext("Use this for a language that is not in the list. It replaces the selection above.")}
+    </p>
+    <%= error_tag f, :custom_name %>
+  </.editform_field>
+
   <%!-- One radio per level with its can-do sentence, so the choice is a
   self-assessment the member can read off rather than an exam grade they have
   to claim. --%>

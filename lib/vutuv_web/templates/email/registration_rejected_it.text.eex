@@ -1,0 +1,9 @@
+<%= email_greeting(@user) %>,
+
+un amministratore ha esaminato la tua registrazione e ha deciso di non approvarla. Il tuo account su questa installazione vutuv è stato chiuso.
+
+Non è richiesto nient'altro da parte tua. Se ritieni che si tratti di un errore, puoi rispondere a questa e-mail.
+
+<%= render "_signature_it.text" %>
+
+<%= render "_footer.text" %>

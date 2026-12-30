@@ -89,7 +89,7 @@ defmodule VutuvWeb.PostJSON do
 
   # The clip (issue #1906), or nil. Only a ready one ever hangs off a post.
   defp video(%Post{video: %PostVideo{} = video}) do
-    base = VutuvWeb.Endpoint.url()
+    base = VutuvWeb.PublicHost.url()
 
     %{
       id: video.id,

@@ -626,6 +626,68 @@ defmodule Vutuv.Profiles.SocialMediaAccountTest do
     end
   end
 
+  describe "network_name/1 and display/1 (phase 7)" do
+    test "network_name falls back to the provider when no label is set" do
+      account = %SocialMediaAccount{provider: "Mastodon", value: "user@example.social"}
+
+      assert SocialMediaAccount.network_name(account) == "Mastodon"
+    end
+
+    test "network_name shows the member's label when set, trimmed" do
+      account = %SocialMediaAccount{
+        provider: "Mastodon",
+        value: "user@example.social",
+        label: " Vutuv "
+      }
+
+      assert SocialMediaAccount.network_name(account) == "Vutuv"
+      assert SocialMediaAccount.custom_network?(account)
+    end
+
+    test "a blank label falls back to the provider" do
+      account = %SocialMediaAccount{provider: "GitHub", value: "octocat", label: "   "}
+
+      assert SocialMediaAccount.network_name(account) == "GitHub"
+      refute SocialMediaAccount.custom_network?(account)
+    end
+
+    test "a network label never replaces the handle" do
+      account = %SocialMediaAccount{
+        provider: "Mastodon",
+        value: "user@example.social",
+        label: "Vutuv"
+      }
+
+      assert SocialMediaAccount.display(account) == "@user@example.social"
+
+      link = SocialMediaAccount.social_media_link(account) |> Phoenix.HTML.safe_to_string()
+      assert link =~ "@user@example.social"
+      refute link =~ "Vutuv"
+    end
+
+    test "a renamed provider still parses and links as its original provider" do
+      account = %SocialMediaAccount{
+        provider: "Mastodon",
+        value: "user@example.social",
+        label: "Vutuv"
+      }
+
+      assert SocialMediaAccount.url(account) == "https://example.social/@user"
+    end
+
+    test "changeset/2 casts and trims the label" do
+      changeset =
+        SocialMediaAccount.changeset(%SocialMediaAccount{}, %{
+          provider: "GitHub",
+          value: "octocat",
+          label: " Vutuv "
+        })
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_change(changeset, :label) == "Vutuv"
+    end
+  end
+
   describe "verification state" do
     test "changeset/2 never casts it — a member cannot set their own mark" do
       changeset =

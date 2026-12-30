@@ -80,7 +80,7 @@ defmodule VutuvWeb.LanguageController do
           page_title:
             VutuvWeb.UserHelpers.member_page_title(
               conn.assigns[:user],
-              Vutuv.Languages.name(conn.assigns[:language].language_code)
+              Language.display_name(conn.assigns[:language])
             )
         ),
       doc: fn ->

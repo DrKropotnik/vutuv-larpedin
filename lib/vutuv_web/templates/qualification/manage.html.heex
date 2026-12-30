@@ -1,7 +1,7 @@
 <%!-- The owner's editor for this section — the user-agnostic /settings URL
 (whoever opens it edits their own data). The public twin at /:slug/qualifications
 shows the plain showcase view. --%>
-<.settings_shell user={@user} active={:qualifications} title={gettext("Certificates & licenses")}>
+<.settings_shell user={@user} active={:qualifications} title={gettext("Certificates & Licenses")}>
   <.card_section
     empty={Enum.empty?(@qualifications)}
     add_href={~p"/settings/qualifications/new"}

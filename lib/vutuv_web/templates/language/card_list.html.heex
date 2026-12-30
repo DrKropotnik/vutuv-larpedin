@@ -14,7 +14,7 @@ preferred contact language (issue #894). --%>
       href={~p"/#{@user}/languages/#{language}"}
       class="font-medium text-slate-900 hover:text-brand-700 dark:hover:text-brand-300 dark:text-white"
     >
-      {language_name(language.language_code)}
+      {language_name(language)}
     </.link>
     <.proficiency_pill proficiency={language.proficiency} class="shrink-0" />
     <.language_preferred_badge :if={idx == 0 and length(@languages) > 1} />

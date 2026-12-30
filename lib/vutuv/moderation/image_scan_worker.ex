@@ -15,7 +15,9 @@ defmodule Vutuv.Moderation.ImageScanWorker do
 
   Gated by the `:image_scan_worker` config flag (off in tests, which call
   `ImageScans.deliver_due/1` directly with a stubbed judge); the actual
-  Ollama call is additionally gated by `:moderate_images`.
+  Ollama call is additionally gated by `:moderate_images`. When that flag is
+  off, boot and the hourly repair pass release anything still queued as
+  approved (`ImageScans.auto_approve_pending/0`) instead of scanning.
   """
 
   use GenServer
@@ -36,7 +38,7 @@ defmodule Vutuv.Moderation.ImageScanWorker do
 
   @impl GenServer
   def init(_opts) do
-    ImageScans.resume_stuck()
+    if ImageScans.enabled?(), do: ImageScans.resume_stuck()
     repair()
     schedule()
     {:ok, %{polls: 0}}
@@ -74,13 +76,27 @@ defmodule Vutuv.Moderation.ImageScanWorker do
   end
 
   defp repair do
+    if ImageScans.enabled?() do
+      repair_drift()
+    else
+      auto_approve_pending()
+    end
+
+    settle_stranded_quarantine()
+  rescue
+    error -> Logger.error("image moderation drift repair failed: #{inspect(error)}")
+  end
+
+  defp repair_drift do
     case ImageScans.repair_drift() do
       0 -> :ok
       count -> Logger.info("image moderation drift repair re-enqueued #{count} scan(s)")
     end
+  end
 
-    # The opposite drift (issue #1443): a subject that already left `pending`
-    # while its bytes stayed in quarantine, which `repair_drift/0` cannot see.
+  # The opposite drift (issue #1443): a subject that already left `pending`
+  # while its bytes stayed in quarantine, which `repair_drift/0` cannot see.
+  defp settle_stranded_quarantine do
     case ImageSubjects.settle_stranded_quarantine() do
       %{promoted: 0, dropped: 0} ->
         :ok
@@ -90,8 +106,13 @@ defmodule Vutuv.Moderation.ImageScanWorker do
           "image moderation settled stranded quarantine: #{promoted} promoted, #{dropped} dropped"
         )
     end
-  rescue
-    error -> Logger.error("image moderation drift repair failed: #{inspect(error)}")
+  end
+
+  defp auto_approve_pending do
+    case ImageScans.auto_approve_pending() do
+      0 -> :ok
+      count -> Logger.info("image moderation disabled: auto-approved #{count} queued image(s)")
+    end
   end
 
   defp schedule do

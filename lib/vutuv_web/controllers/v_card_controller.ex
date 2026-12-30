@@ -4,9 +4,10 @@ defmodule VutuvWeb.VCardController do
   canonical, cache-safe vCard lives at `/:slug.vcf` (see
   `VutuvWeb.AgentDocs`); this route keeps the one historical extra the
   profile's download link relies on: the member themselves gets **all** their
-  email addresses (private ones included), not just the public ones. A private
-  address is owner-only, so any other viewer gets none here (the public ones are
-  on `/:slug.vcf`). Ported from the deleted `/api/1.0` namespace.
+  email addresses and phone numbers (private ones included), not just the
+  public ones. A private address or number is owner-only, so any other viewer
+  gets none here (the public ones are on `/:slug.vcf`). Ported from the deleted
+  `/api/1.0` namespace.
   """
 
   use VutuvWeb, :controller
@@ -19,8 +20,14 @@ defmodule VutuvWeb.VCardController do
 
     doc =
       ProfileDoc.build(user,
+        # The session route is viewer-scoped: the owner (and any signed-in
+        # member, who may see the title per `profile_title_visible?/2`) gets
+        # the same name the profile shows them. Only the canonical, cache-safe
+        # `/:slug.vcf` stays the anonymous view.
+        viewer: conn.assigns[:current_user],
         include_photo: true,
-        emails: visible_emails(user, conn.assigns[:current_user])
+        emails: visible_emails(user, conn.assigns[:current_user]),
+        phones: visible_phones(user, conn.assigns[:current_user])
       )
 
     # Plain text/vcard, sent directly: Phoenix format/view resolution only
@@ -39,6 +46,16 @@ defmodule VutuvWeb.VCardController do
   defp visible_emails(user, requester) do
     if VutuvWeb.UserHelpers.user_has_permissions?(user, requester) do
       user |> Ecto.assoc(:emails) |> Repo.all()
+    else
+      []
+    end
+  end
+
+  # Same owner-only rule for phone numbers: all for the owner, none for anyone
+  # else (public ones are on /:slug.vcf).
+  defp visible_phones(user, requester) do
+    if VutuvWeb.UserHelpers.user_has_permissions?(user, requester) do
+      user |> Ecto.assoc(:phone_numbers) |> Repo.all()
     else
       []
     end

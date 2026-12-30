@@ -88,7 +88,7 @@ defmodule VutuvWeb.OpenGraph do
     ca = conn_assigns(assigns)
 
     [
-      {"og:site_name", SiteName.get()},
+      {"og:site_name", site_name(assigns)},
       {"og:type", type(ca)},
       {"og:title", title(assigns)},
       {"og:description", description(assigns)},
@@ -107,7 +107,7 @@ defmodule VutuvWeb.OpenGraph do
   def title(assigns) do
     assigns[:open_graph_title] || post_title(conn_assigns(assigns)) ||
       VutuvWeb.LayoutHTML.page_title(assigns) ||
-      SiteName.get()
+      site_name(assigns)
   end
 
   # The first line of a quotable post, cut on a word boundary at @title_excerpt
@@ -129,7 +129,14 @@ defmodule VutuvWeb.OpenGraph do
 
   # The page's own subject, which for a post is its author (the controller
   # and the embedding LiveViews name it beside the post; see the moduledoc).
-  defp author_name(%{user: %User{} = user}), do: UserHelpers.full_name(user)
+  # A member who hid their title from logged-out visitors is named by their
+  # handle in the preview instead, matching the profile page's gate.
+  defp author_name(%{user: %User{} = user} = ca) do
+    if User.profile_title_visible?(user, viewer(ca)),
+      do: UserHelpers.full_name(user),
+      else: user.username
+  end
+
   defp author_name(%{organization: %Organization{name: name}}), do: name
   defp author_name(_ca), do: nil
 
@@ -152,13 +159,17 @@ defmodule VutuvWeb.OpenGraph do
   # describe the post, not the member, so they carry none.
   defp profile_tags(%{post: %Post{}}), do: []
 
-  defp profile_tags(%{user: %User{} = user}) do
-    [
-      {"profile:first_name", user.first_name},
-      {"profile:last_name", user.last_name},
-      {"profile:username", user.username}
-    ]
-    |> Enum.reject(fn {_property, value} -> value in [nil, ""] end)
+  defp profile_tags(%{user: %User{} = user} = assigns) do
+    if User.profile_title_visible?(user, viewer(assigns)) do
+      [
+        {"profile:first_name", user.first_name},
+        {"profile:last_name", user.last_name},
+        {"profile:username", user.username}
+      ]
+      |> Enum.reject(fn {_property, value} -> value in [nil, ""] end)
+    else
+      []
+    end
   end
 
   # An organization page is an account too, but only one of the `profile:*`
@@ -349,6 +360,22 @@ defmodule VutuvWeb.OpenGraph do
   defp conn_assigns(%{conn: %Plug.Conn{} = conn}), do: conn.assigns
   defp conn_assigns(_assigns), do: %{}
 
+  # The viewer whose eyes the page is rendered through: the socket assign when
+  # a LiveView rendered the page, else the conn's authenticated member. nil is
+  # the logged-out visitor the hide-title toggle is written for.
+  defp viewer(assigns) do
+    assigns[:current_user] || conn_assigns(assigns)[:current_user]
+  end
+
+  # The site theme's brand name when this page has one (the root layout and
+  # LiveViews assign it); the installation's configured name otherwise.
+  defp site_name(%{site_theme: %{} = theme}), do: Vutuv.SiteThemes.name(theme)
+
+  defp site_name(%{conn: %Plug.Conn{assigns: %{site_theme: %{} = theme}}}),
+    do: Vutuv.SiteThemes.name(theme)
+
+  defp site_name(_assigns), do: SiteName.get()
+
   defp type(%{post: %Post{}}), do: "article"
   defp type(%{user: %User{}}), do: "profile"
   defp type(%{organization: %Organization{}}), do: "profile"
@@ -380,11 +407,13 @@ defmodule VutuvWeb.OpenGraph do
   defp quotable?(%Post{} = post), do: not Posts.restricted?(post)
 
   defp member_info(%{user: %User{} = user} = ca) do
-    case user
-         |> UserHelpers.meta_description(follower_detail(ca[:follower_count]), ca[:header_job])
-         |> IO.iodata_to_binary() do
-      "" -> nil
-      text -> text
+    if User.profile_title_visible?(user, viewer(ca)) do
+      case user
+           |> UserHelpers.meta_description(follower_detail(ca[:follower_count]), ca[:header_job])
+           |> IO.iodata_to_binary() do
+        "" -> nil
+        text -> text
+      end
     end
   end
 
@@ -466,7 +495,7 @@ defmodule VutuvWeb.OpenGraph do
   def canonical_url(%{canonical_url: url}) when is_binary(url), do: url
 
   def canonical_url(%{conn: %Plug.Conn{} = conn}),
-    do: VutuvWeb.Endpoint.url() <> canonical_path(conn.request_path)
+    do: VutuvWeb.PublicHost.url() <> canonical_path(conn.request_path)
 
   def canonical_url(_assigns), do: nil
 
@@ -519,7 +548,11 @@ defmodule VutuvWeb.OpenGraph do
   # whatever it is given, and a square drawn as one carries the face and the
   # first lines where the middle of the wide card is a strip of headline.
   defp post_card(%Post{organization_id: nil} = post, %{user: %User{} = user} = ca) do
-    if Moderation.profile_visible_to?(user, nil) do
+    # The generated post card is always the anonymous view (the endpoint never
+    # sees a session), so a member who hid their title from logged-out visitors
+    # gets no card here either; the preview falls back to the post's own
+    # pictures or the brand card.
+    if Moderation.profile_visible_to?(user, nil) and User.profile_title_visible?(user, nil) do
       name = UserHelpers.full_name(user)
 
       if ca[:square_preview?],
@@ -610,7 +643,13 @@ defmodule VutuvWeb.OpenGraph do
   defp video_alt(_video, ca), do: image_alt(%{alt: nil}, ca)
 
   defp image_alt(%{alt: alt}, _ca) when alt not in [nil, ""], do: alt
-  defp image_alt(_post_image, %{user: %User{} = user}), do: UserHelpers.full_name(user)
+
+  defp image_alt(_post_image, %{user: %User{} = user} = ca) do
+    if User.profile_title_visible?(user, viewer(ca)),
+      do: UserHelpers.full_name(user),
+      else: user.username
+  end
+
   defp image_alt(_post_image, %{organization: %Organization{name: name}}), do: name
   defp image_alt(_post_image, _ca), do: SiteName.get()
 
@@ -625,6 +664,9 @@ defmodule VutuvWeb.OpenGraph do
   defp member_image(%{user: %User{} = user} = ca) do
     cond do
       not Moderation.profile_visible_to?(user, nil) ->
+        nil
+
+      not User.profile_title_visible?(user, viewer(ca)) ->
         nil
 
       ca[:square_preview?] ->
@@ -720,5 +762,5 @@ defmodule VutuvWeb.OpenGraph do
     ]
   end
 
-  defp abs_url(path), do: VutuvWeb.Endpoint.url() <> path
+  defp abs_url(path), do: VutuvWeb.PublicHost.url() <> path
 end

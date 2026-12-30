@@ -1,0 +1,31 @@
+<.form :let={f} for={@changeset} action={@action} class="editform" multipart>
+  <.form_error changeset={@changeset} />
+
+  <.editform_field form={f} field={:name}>
+    <%= label f, :name, gettext("Name") %>
+    <%= text_input f, :name, [autofocus: true] ++ err_attrs(f, :name) %>
+    <%= error_tag f, :name %>
+  </.editform_field>
+
+  <.editform_field form={f} field={:format}>
+    <%= label f, :format, gettext("Format") %>
+    <%= select f, :format, Enum.map(@formats, &{format_label(&1), &1}) ++ err_attrs(f, :format) %>
+    <%= error_tag f, :format %>
+  </.editform_field>
+
+  <.editform_field form={f} field={:body}>
+    <%= label f, :body, gettext("Body") %>
+    <%= textarea f, :body, rows: 18, class: "font-mono text-xs" %>
+    <%= error_tag f, :body %>
+    <input type="file" name="file" accept=".tex,.html,.htm" class="mt-1 block text-sm" />
+    <div class="mt-2 rounded-md bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+      <p class="mb-1 font-semibold">{gettext("Placeholders")}</p>
+      <pre class="whitespace-pre-wrap">{placeholder_help()}</pre>
+    </div>
+  </.editform_field>
+
+  <div class="mt-4 flex items-center gap-3">
+    <.button type="submit" id="cv-template-submit">{gettext("Save template")}</.button>
+    <.button variant="secondary" href={@backlink}>{gettext("Cancel")}</.button>
+  </div>
+</.form>

@@ -37,6 +37,7 @@ defmodule VutuvWeb.UserProfileLive do
   alias Vutuv.Organizations.Organization
   alias Vutuv.PressKit
   alias Vutuv.Profiles.Address
+  alias Vutuv.Profiles.CustomSections
   alias Vutuv.Profiles.Education
   alias Vutuv.Profiles.Language
   alias Vutuv.Profiles.Messenger
@@ -46,6 +47,7 @@ defmodule VutuvWeb.UserProfileLive do
   alias Vutuv.Profiles.SocialMediaAccount
   alias Vutuv.Profiles.Url
   alias Vutuv.Profiles.WorkExperience
+  alias Vutuv.ProfileTranslations
   alias Vutuv.References.JobReference
   alias Vutuv.Repo
   alias Vutuv.Social
@@ -92,7 +94,7 @@ defmodule VutuvWeb.UserProfileLive do
     socket =
       socket
       |> assign(:profile_user_id, profile_user_id)
-      # The Certificates & licenses card's All / Certificates / Licenses tab
+      # The Certificates & Licenses card's All / Certificates / Licenses tab
       # (issue #859), one of "all" / "certification" / "license". Set once here
       # so it survives the PubSub re-renders that rebuild the profile assigns.
       |> assign(:qualifications_tab, "all")
@@ -255,7 +257,7 @@ defmodule VutuvWeb.UserProfileLive do
     end
   end
 
-  # Filter the Certificates & licenses card to one kind (issue #859). Pure view
+  # Filter the Certificates & Licenses card to one kind (issue #859). Pure view
   # state — no query — so an unknown value simply falls back to :all.
   def handle_event("qualifications_tab", %{"tab" => tab}, socket) do
     tab = if tab in ~w(certification license), do: tab, else: "all"
@@ -886,10 +888,18 @@ defmodule VutuvWeb.UserProfileLive do
         # The CV card's thumbnail. Built from the bare row with the CV's own
         # preloads, not from the profile's: those cap languages, links and
         # certificates for their cards, and the thumbnail has to show the page
-        # the download prints.
-        fn -> CV.first_page_document(base_user, current_user) end
+        # the download prints. The reader's locale (phase 9) overlays the
+        # member's profile translations into it, like the page itself.
+        fn -> CV.first_page_document(base_user, current_user, socket.assigns.locale) end
         | count_loads(base_user, current_user)
       ])
+
+    # Phase 9: the reader's locale overlays the member's profile translations
+    # (English fallback per field) onto every section the page renders, the
+    # JSON-LD and the CV thumbnail included. The manage pages still read the
+    # originals — this is the display seam only, and an English (or nil)
+    # locale is a no-op.
+    user = ProfileTranslations.overlay(user, socket.assigns.locale)
 
     {post_entries, pinned_engagement} =
       entries
@@ -950,12 +960,22 @@ defmodule VutuvWeb.UserProfileLive do
     # same empty context.
     preview_users = preview_users(user, recommended_users)
 
-    [suggested_posts_by_id, viewer_block, user_saved, emails, relationship, work_info, draft] =
+    [
+      suggested_posts_by_id,
+      viewer_block,
+      user_saved,
+      emails,
+      phones,
+      relationship,
+      work_info,
+      draft
+    ] =
       Concurrent.run([
         fn -> Vutuv.Posts.recent_posts_by_authors(recommended_users, current_user) end,
         fn -> viewer_block(current_user, user) end,
         fn -> header_user_saved(current_user, user) end,
         fn -> profile_emails(private_emails?, current_user, user) end,
+        fn -> profile_phones(private_emails?, current_user, user) end,
         fn -> header_relationship(current_user, user) end,
         fn -> work_information_map(preview_users, 24) end,
         fn -> owner? && Vutuv.Posts.get_draft(current_user) end
@@ -977,6 +997,7 @@ defmodule VutuvWeb.UserProfileLive do
     |> assign(:viewer_block, viewer_block)
     |> assign(:user_saved, user_saved)
     |> assign(:emails, emails)
+    |> assign(:phones, phones)
     |> assign(:pinned_post, pinned_post)
     |> assign(:pinned_engagement, pinned_engagement)
     |> assign(:posts, post_entries)
@@ -1000,6 +1021,7 @@ defmodule VutuvWeb.UserProfileLive do
     |> assign(:education, user.educations)
     |> assign(:education_groups, EducationHTML.profile_groups(user.educations))
     |> assign(:languages, user.languages)
+    |> assign(:custom_sections, user.custom_sections)
     |> assign(:publications, user.publications)
     # The preload put the valid entries first; the card shows the expired ones folded away under
     # "Previously held". JSON-LD reads :qualifications alone, so a search
@@ -1150,16 +1172,24 @@ defmodule VutuvWeb.UserProfileLive do
   # both networks) collapse into one row whose `sources` carry every network
   # badge; a lone post's `sources` is just its own network.
   defp assign_social_feed_entries(socket) do
+    networks =
+      Map.new(socket.assigns.social_feed_accounts, fn account ->
+        {{account.provider, account.value}, SocialMediaAccount.network_name(account)}
+      end)
+
     entries =
       socket.assigns.social_feeds
-      |> Enum.flat_map(fn {{provider, _handle}, feed} ->
+      |> Enum.flat_map(fn {{provider, handle}, feed} ->
+        network = Map.get(networks, {provider, handle}, provider)
+
         for post <- feed.posts, !review?(post) do
           %{
             provider: provider,
+            network: network,
             feed: feed,
             post: post,
             key: cross_post_key(post.text),
-            sources: [%{provider: provider, feed: feed}]
+            sources: [%{provider: provider, network: network, feed: feed}]
           }
         end
       end)
@@ -1304,15 +1334,17 @@ defmodule VutuvWeb.UserProfileLive do
 
   # ── Viewer-scoping helpers ──
 
-  # A private address is owner-only: only the owner's own view (resolved through
-  # user_has_permissions?/2, which is now same_user?/2) reveals it.
+  # A private address or phone number is owner-only: only the owner's own view
+  # (resolved through user_has_permissions?/2, which is now same_user?/2)
+  # reveals it.
   defp private_emails?(current_user, user),
     do: !!user_has_permissions?(user, current_user)
 
   # private_emails? already resolved whether the viewer may see private
-  # addresses, so hand that verdict straight to the loader instead of having
-  # emails_for_display/2 re-run the follow permission check.
+  # contacts, so hand that verdict straight to the loaders instead of having
+  # emails_for_display/2 and phones_for_display/2 re-run the permission check.
   defp profile_emails(allowed?, _current_user, user), do: emails_for_permission(user, allowed?)
+  defp profile_phones(allowed?, _current_user, user), do: phones_for_permission(user, allowed?)
 
   # The viewer's header follow relationship, resolved from at most the two
   # directional follow edges — the viewer's outbound edge to the owner and the
@@ -1413,6 +1445,7 @@ defmodule VutuvWeb.UserProfileLive do
       # its own in memory — a cut before the grouping drops whole categories.
       educations: Education.order_by_date(Education),
       languages: Language.ordered() |> limit(^preview_limit(:languages)),
+      custom_sections: CustomSections.preload(),
       publications: Publication.ordered() |> limit(^preview_limit(:publications)),
       # valid_first keeps the valid ones inside the preview cut (the same
       # order the section page, CV and agent docs use). citing_jobs_preload:
@@ -1428,7 +1461,6 @@ defmodule VutuvWeb.UserProfileLive do
       # Zeugnis documents — and so the CV entries can name their Zeugnis back,
       # from the same rows, without a query per entry.
       job_references: {JobReference.public_scope(), :links},
-      phone_numbers: PhoneNumber.ordered() |> limit(^preview_limit(:phone_numbers)),
       urls: links_query(),
       addresses: Address.ordered() |> limit(^preview_limit(:addresses)),
       inbound_follows: {Follow.latest(preview_limit(:followers), :follower), [:follower]},

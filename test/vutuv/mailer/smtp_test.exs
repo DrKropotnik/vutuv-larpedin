@@ -7,8 +7,12 @@ defmodule Vutuv.Mailer.SMTPTest do
   Both halves are only observable on the wire, so these tests deliver through a
   real (throwaway) SMTP server and read the transcript back. `Vutuv.SMTPSink`
   is that server.
+
+  DataCase, not plain ExUnit: the adapter reads the `wkd_email_encryption`
+  installation flag (a DB read) before the message goes on the wire, and the
+  sandbox must own a connection for that.
   """
-  use ExUnit.Case, async: true
+  use Vutuv.DataCase, async: true
 
   alias Vutuv.Mailer.SMTP
   alias Vutuv.Notifications.Emailer

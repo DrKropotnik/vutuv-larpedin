@@ -100,6 +100,54 @@ defmodule VutuvWeb.Admin.UserLive do
     end
   end
 
+  # The registration-approval decision (installation setting
+  # `registration_requires_approval`): approving lifts the pending flag — the
+  # profile and everything it owns becomes visible, and the member is emailed;
+  # rejecting deactivates the account for good (restorable like any
+  # deactivated one) and says so by email. Both land in the member's activity
+  # log naming the deciding admin, like every other admin act here.
+  def handle_event("approve", %{"id" => id}, socket) do
+    user = Enum.find(socket.assigns.users, &(&1.id == id))
+
+    case user && Accounts.approve_registration(user) do
+      {:ok, approved} ->
+        record_admin_action(socket, approved, "registration_approved")
+
+        {:noreply,
+         socket
+         |> assign(:users, mark_approved(socket.assigns.users, id))
+         |> put_flash(
+           :info,
+           gettext("Registration approved. The member is visible now and has been emailed.")
+         )}
+
+      _other ->
+        {:noreply, put_flash(socket, :error, gettext("Could not approve this registration."))}
+    end
+  end
+
+  def handle_event("reject", %{"id" => id}, socket) do
+    user = Enum.find(socket.assigns.users, &(&1.id == id))
+
+    case user && Accounts.reject_registration(user) do
+      {:ok, rejected} ->
+        record_admin_action(socket, rejected, "registration_rejected")
+
+        {:noreply,
+         socket
+         |> assign(:users, mark_rejected(socket.assigns.users, id))
+         |> put_flash(
+           :info,
+           gettext(
+             "Registration rejected. The account is deactivated and the member has been emailed."
+           )
+         )}
+
+      _other ->
+        {:noreply, put_flash(socket, :error, gettext("Could not reject this registration."))}
+    end
+  end
+
   # An admin acting on somebody else's account writes into THAT member's
   # activity log, naming the admin (issue #1087) — so the member can see that
   # the change was made for them and by whom. No request IP: this is a socket,
@@ -122,6 +170,24 @@ defmodule VutuvWeb.Admin.UserLive do
       if user.id == id,
         do: %{user | deactivated_at: nil, frozen_at: nil, moderation_reason: nil},
         else: user
+    end)
+  end
+
+  # Drop just the approved row's pending flag, so its badge and the two
+  # decision buttons drop without a reload.
+  defp mark_approved(users, id) do
+    Enum.map(users, fn user ->
+      if user.id == id, do: %{user | approval_pending?: false}, else: user
+    end)
+  end
+
+  # The rejected row leaves the pending state the way a deactivation leaves it:
+  # deactivated, so the Deactivated badge and the Restore button appear.
+  defp mark_rejected(users, id) do
+    now = NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)
+
+    Enum.map(users, fn user ->
+      if user.id == id, do: %{user | approval_pending?: false, deactivated_at: now}, else: user
     end)
   end
 
@@ -241,6 +307,9 @@ defmodule VutuvWeb.Admin.UserLive do
               <option value="unconfirmed" selected={@filters.reg == "unconfirmed"}>
                 {gettext("Not confirmed")}
               </option>
+              <option value="pending" selected={@filters.reg == "pending"}>
+                {gettext("Awaiting approval")}
+              </option>
               <option value="all" selected={@filters.reg == "all"}>
                 {gettext("All registrations")}
               </option>
@@ -343,6 +412,29 @@ defmodule VutuvWeb.Admin.UserLive do
                       data-confirm={gettext("Mark this member's identity as verified? They will be emailed.")}
                     >
                       {gettext("Verify")}
+                    </.button>
+                    <.button
+                      :if={user.approval_pending?}
+                      id={"approve-#{user.id}"}
+                      phx-click="approve"
+                      phx-value-id={user.id}
+                      data-confirm={gettext(
+                        "Approve this registration? The member's profile becomes visible and they are emailed."
+                      )}
+                    >
+                      {gettext("Approve")}
+                    </.button>
+                    <.button
+                      :if={user.approval_pending?}
+                      id={"reject-#{user.id}"}
+                      variant="secondary"
+                      phx-click="reject"
+                      phx-value-id={user.id}
+                      data-confirm={gettext(
+                        "Reject this registration? The account is deactivated and the member is emailed."
+                      )}
+                    >
+                      {gettext("Reject")}
                     </.button>
                     <.button
                       :if={user.deactivated_at || user.moderation_reason}

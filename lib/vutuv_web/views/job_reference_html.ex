@@ -263,7 +263,7 @@ defmodule VutuvWeb.JobReferenceHTML do
   @doc "The heading for one group of CV entries in the link picker."
   def entries_heading(:work_experience), do: gettext("Experience")
   def entries_heading(:education), do: gettext("Education")
-  def entries_heading(:qualification), do: gettext("Certificates & licenses")
+  def entries_heading(:qualification), do: gettext("Certificates & Licenses")
 
   @doc "The form value for one CV entry, as the controller parses it back."
   def link_value(kind, entry), do: "#{kind}:#{entry.id}"

@@ -18,15 +18,19 @@ defmodule VutuvWeb.CV.Docx do
 
   use Gettext, backend: VutuvWeb.Gettext
 
+  alias Vutuv.Phone
+  alias VutuvWeb.CV.LieExport
   alias VutuvWeb.CV.MarkdownBlocks
 
   @word_ns "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
   def render(cv) do
+    cv = LieExport.prepare(cv)
+
     files = [
       {~c"[Content_Types].xml", content_types()},
       {~c"_rels/.rels", package_rels()},
-      {~c"word/_rels/document.xml.rels", document_rels()},
+      {~c"word/_rels/document.xml.rels", document_rels(cv)},
       {~c"word/styles.xml", styles()},
       {~c"word/document.xml", document(cv)}
     ]
@@ -56,13 +60,26 @@ defmodule VutuvWeb.CV.Docx do
     """
   end
 
-  defp document_rels do
+  defp document_rels(cv) do
+    links =
+      cv
+      |> contact_links()
+      |> Enum.with_index(2)
+      |> Enum.map_join("\n", fn {{target, _text}, index} ->
+        hyperlink_rel("rId#{index}", target)
+      end)
+
     """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
     <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+    #{links}
     </Relationships>
     """
+  end
+
+  defp hyperlink_rel(id, target) do
+    ~s(<Relationship Id="#{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="#{esc(target)}" TargetMode="External"/>)
   end
 
   # Calibri 11pt base, a big bold Title, small-caps-ish slate Heading1 —
@@ -111,7 +128,7 @@ defmodule VutuvWeb.CV.Docx do
 
     """
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-    <w:document xmlns:w="#{@word_ns}">
+    <w:document xmlns:w="#{@word_ns}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
     <w:body>
     #{body}
     <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417"/></w:sectPr>
@@ -121,16 +138,70 @@ defmodule VutuvWeb.CV.Docx do
   end
 
   defp contact(cv) do
-    line =
-      [cv.email, cv.phone, cv.profile_url]
-      |> Enum.filter(& &1)
-      |> Enum.join(" | ")
+    links = cv |> contact_links() |> Enum.with_index(2)
 
-    if line != "", do: paragraph(line, muted: true)
+    if links != [] do
+      separator = ~s(<w:r>#{muted_rpr()}<w:t xml:space="preserve"> | </w:t></w:r>)
+
+      parts =
+        Enum.map_join(links, separator, fn {{target, text}, index} ->
+          hyperlink("rId#{index}", target, text)
+        end)
+
+      ~s(<w:p>#{parts}</w:p>)
+    end
   end
 
-  defp address(%{address_lines: []}), do: nil
-  defp address(cv), do: paragraph(Enum.join(cv.address_lines, ", "), muted: true)
+  defp contact_links(cv) do
+    emails = contact_values(cv, :emails, :email)
+    phones = contact_values(cv, :phones, :phone)
+
+    Enum.map(emails, &{"mailto:" <> &1, &1}) ++
+      Enum.map(phones, &{"tel:" <> Phone.tel(&1), &1}) ++
+      if(cv.profile_url, do: [{cv.profile_url, cv.profile_url}], else: [])
+  end
+
+  defp contact_values(cv, list_key, value_key) do
+    values =
+      case Map.get(cv, list_key) do
+        list when is_list(list) -> Enum.map(list, & &1[:value])
+        _ -> [Map.get(cv, value_key)]
+      end
+
+    values |> Enum.filter(&is_binary/1) |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+  end
+
+  defp hyperlink(id, _target, text) do
+    ~s(<w:hyperlink r:id="#{id}"><w:r>#{muted_rpr()}<w:t xml:space="preserve">#{esc(text)}</w:t></w:r></w:hyperlink>)
+  end
+
+  defp muted_rpr do
+    ~s(<w:rPr><w:color w:val="64748B"/><w:sz w:val="20"/></w:rPr>)
+  end
+
+  defp address(cv) do
+    case address_entries(cv) do
+      [] -> nil
+      entries -> paragraph(Enum.map_join(entries, " | ", &Enum.join(&1, ", ")), muted: true)
+    end
+  end
+
+  defp address_entries(cv) do
+    case Map.get(cv, :addresses) do
+      entries when is_list(entries) ->
+        for entry <- entries,
+            lines = entry[:lines] || [],
+            lines != [] do
+          lines
+        end
+
+      _ ->
+        case Map.get(cv, :address_lines) do
+          lines when is_list(lines) and lines != [] -> [lines]
+          _ -> []
+        end
+    end
+  end
 
   defp details(cv) do
     line =
@@ -144,16 +215,73 @@ defmodule VutuvWeb.CV.Docx do
   defp detail(_label, nil), do: nil
   defp detail(label, value), do: "#{label}: #{value}"
 
+  defp section(%{heading: heading, entries: entries, listing_mode: mode})
+       when mode in ["bullets", "inline", "comma"] do
+    [paragraph(heading, style: "Heading1"), concise_section(mode, entries)]
+  end
+
   defp section(%{heading: heading, entries: entries}) do
     [paragraph(heading, style: "Heading1") | Enum.map(entries, &entry/1)]
   end
 
+  defp concise_section("bullets", entries) do
+    Enum.map(entries, &paragraph("• " <> listing_label(&1, "bullets"), after: 40))
+  end
+
+  defp concise_section(mode, entries) do
+    separator = if mode == "comma", do: ", ", else: " | "
+    paragraph(Enum.map_join(entries, separator, &listing_label(&1, mode)))
+  end
+
+  # The concise label: title + organization, plus the description so a
+  # non-detailed section still carries the substance — comma mode follows it
+  # with a comma, inline/bullets set it off in parentheses.
+  defp listing_label(entry, mode) do
+    base =
+      [entry.title, entry.organization]
+      |> Enum.filter(& &1)
+      |> Enum.join(", ")
+
+    case plain_description(entry) do
+      nil ->
+        base
+
+      "" ->
+        base
+
+      description ->
+        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+    end
+  end
+
+  defp plain_description(entry) do
+    case Map.get(entry, :description) do
+      nil -> nil
+      description -> MarkdownBlocks.plain(description)
+    end
+  end
+
   defp entry(entry) do
+    # The below-the-title line: the member's workplace choice (organization on
+    # its own line under the title) or, for education, the faculty/school —
+    # both bold like the role title.
+    sub = sub_line(entry)
+
     [
       paragraph(entry.role, bold: true, after: 20),
+      sub && paragraph(sub, bold: true),
       entry.period && paragraph(entry.period, muted: true),
       entry.description && description_paragraphs(entry.description)
     ]
+  end
+
+  defp sub_line(entry) do
+    value =
+      if Map.get(entry, :workplace_below_title?),
+        do: Map.get(entry, :organization),
+        else: Map.get(entry, :faculty)
+
+    if is_binary(value) and value != "", do: value, else: nil
   end
 
   defp description_paragraphs(markdown) do
@@ -181,7 +309,7 @@ defmodule VutuvWeb.CV.Docx do
 
   defp qualifications(qualifications) do
     [
-      paragraph(gettext("Certificates & licenses"), style: "Heading1"),
+      paragraph(gettext("Certificates & Licenses"), style: "Heading1"),
       paragraph(Enum.map_join(qualifications, " | ", & &1.label))
     ]
   end
@@ -222,7 +350,7 @@ defmodule VutuvWeb.CV.Docx do
   defp social_media(accounts) do
     lines =
       for account <- accounts do
-        paragraph("#{account.provider}: #{account.url || account.handle}")
+        paragraph("#{account[:network] || account.provider}: #{account.url || account.handle}")
       end
 
     [paragraph(gettext("Profiles"), style: "Heading1") | lines]
@@ -240,15 +368,12 @@ defmodule VutuvWeb.CV.Docx do
 
     p_props = if props == "", do: "", else: "<w:pPr>#{props}</w:pPr>"
 
-    run_props =
-      [
-        opts[:bold] && "<w:b/>",
-        opts[:muted] && ~s(<w:color w:val="64748B"/><w:sz w:val="20"/>)
-      ]
-      |> Enum.filter(& &1)
-      |> Enum.join()
-
-    r_props = if run_props == "", do: "", else: "<w:rPr>#{run_props}</w:rPr>"
+    r_props =
+      cond do
+        opts[:muted] -> muted_rpr()
+        opts[:bold] -> "<w:rPr><w:b/></w:rPr>"
+        true -> ""
+      end
 
     runs =
       text

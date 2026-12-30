@@ -1,0 +1,135 @@
+<%!-- The mirror preview (batch 6): every difference the remote profile holds,
+one choice each — the ORCID/LinkedIn-import shape the member already knows.
+Nothing is written until the button below: entries already on the profile are
+offered as links instead of duplicates, deletions arrive unticked, and update
+rows carry their own apply/keep-local radio pair. --%>
+<.settings_shell user={@user} active={:mirrors} title={gettext("Mirror changes")}>
+  <div class="max-w-3xl">
+    <.card>
+      <div
+        data-mirror-analysis
+        class="rounded-lg bg-brand-50 p-4 text-sm text-brand-900 ring-1 ring-brand-100 dark:bg-brand-800/60 dark:text-brand-100 dark:ring-brand-800"
+      >
+        <p class="font-semibold">
+          {gettext("Here is what your mirrored profile would change. Nothing has been written yet.")}
+        </p>
+        <p class="mt-1">
+          {gettext(
+            "Uncheck anything you do not want. Entries already on your profile are offered as links instead of duplicates, and deletions are unticked for you."
+          )}
+        </p>
+        <p class="mt-1">
+          {gettext(
+            "For changes the remote made to entries you track, choose per entry whether to apply the remote change or keep your local version."
+          )}
+        </p>
+      </div>
+
+      <p
+        :if={@actionable == [] and @plan.headline == nil}
+        class="mt-4 text-sm text-slate-600 dark:text-slate-400"
+      >
+        {gettext("The mirror is already up to date — nothing to apply.")}
+      </p>
+
+      <.form
+        :if={@actionable != [] or @plan.headline != nil}
+        for={to_form(%{}, as: :mirror_apply)}
+        action={~p"/settings/mirrors/#{@config.id}/apply"}
+        method="post"
+        id="mirror-apply-preview"
+        class="mt-4"
+      >
+        <input type="hidden" name="payload" value={@payload} />
+
+        <%= for {section, candidates} <- @plan.sections,
+                  rows = Enum.filter(candidates, &Vutuv.Mirror.Sync.checkbox?/1),
+                  rows != [] do %>
+          <VutuvWeb.ImportHTML.candidate_section title={section_name(section)} items={rows}>
+            <%= for c <- rows do %>
+              <%= if c[:type] == :update do %>
+                <.update_candidate_row candidate={c} />
+              <% else %>
+                <VutuvWeb.ImportHTML.candidate_row
+                  id={c.id}
+                  label={candidate_label(c)}
+                  select?={c.select?}
+                />
+              <% end %>
+            <% end %>
+          </VutuvWeb.ImportHTML.candidate_section>
+        <% end %>
+
+        <div :if={@plan.headline}>
+          <VutuvWeb.ImportHTML.candidate_section title={section_name("profile")} items={[@plan.headline]}>
+            <VutuvWeb.ImportHTML.candidate_row
+              id={@plan.headline.id}
+              label={candidate_label(@plan.headline)}
+              select?={@plan.headline.select?}
+            />
+          </VutuvWeb.ImportHTML.candidate_section>
+        </div>
+
+        <div class="mt-6 flex items-center gap-3">
+          <.button type="submit" id="mirror-apply-submit">{gettext("Apply selected")}</.button>
+          <.link
+            navigate={~p"/settings/mirrors"}
+            class="text-sm font-semibold text-slate-600 hover:text-slate-800 dark:text-slate-400"
+          >
+            {gettext("Cancel")}
+          </.link>
+        </div>
+      </.form>
+
+      <%= for {section, candidates} <- @plan.sections,
+                c <- candidates,
+                options = Map.get(c, :link_options) || [],
+                options != [],
+                c[:remote_id] do %>
+        <form
+          action={~p"/settings/mirrors/#{@config.id}/force_link"}
+          method="post"
+          class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"
+        >
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <input
+            type="hidden"
+            name="candidate"
+            value={Jason.encode!(%{section: section, remote_id: c.remote_id, attrs: Map.get(c, :attrs) || %{}})}
+          />
+          <span class="font-medium">{candidate_label(c)}</span>
+          <label class="text-slate-600 dark:text-slate-400" for={"force-link-#{section}-#{c.remote_id}"}>
+            {gettext("Force-link to an existing entry")}:
+          </label>
+          <select
+            id={"force-link-#{section}-#{c.remote_id}"}
+            name="subject_id"
+            class="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
+          >
+            <option :for={opt <- options} value={opt.id}>{opt.title}</option>
+          </select>
+          <button
+            type="submit"
+            class="rounded-md bg-slate-700 px-3 py-1 text-sm font-semibold text-white hover:bg-slate-800"
+          >
+            {gettext("Force-link & mark diverged")}
+          </button>
+        </form>
+      <% end %>
+
+      <%!-- Info rows: what the remote could not serve, what the local form
+      would reject, what diverged and waits on the mirrors page. No boxes —
+      these need the member's decision elsewhere, not a tick. --%>
+      <%= for {section, candidates} <- @plan.sections,
+                infos = Enum.reject(candidates, &Vutuv.Mirror.Sync.checkbox?/1),
+                infos != [] do %>
+        <div class="mt-6 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <.section_title>{section_name(section)}</.section_title>
+          <ul class="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-400">
+            <li :for={info <- infos} data-mirror-info={info.type}>{info_label(info)}</li>
+          </ul>
+        </div>
+      <% end %>
+    </.card>
+  </div>
+</.settings_shell>

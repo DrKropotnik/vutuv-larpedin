@@ -151,6 +151,44 @@ defmodule VutuvWeb.SettingsHTML do
     Enum.map(pref.values, &{Prefs.value_label(pref, &1), &1})
   end
 
+  # The /settings/translations editor (phase 9): the human labels of the
+  # element groups and the translatable fields, so the page reads in the
+  # member's words rather than the catalogue's keys. The fallback keeps an
+  # unforeseen catalogue field renderable (as its key) instead of crashing
+  # the page.
+
+  @doc false
+  def group_title("user"), do: gettext("Name & tagline")
+  def group_title("work_experience"), do: gettext("Work experience")
+  def group_title("education"), do: gettext("Education")
+  def group_title("qualification"), do: gettext("Certificates & Licenses")
+  def group_title("publication"), do: gettext("Publications")
+  def group_title("url"), do: gettext("Websites & links")
+  def group_title("social_media_account"), do: gettext("Social media profiles")
+  def group_title("custom_section"), do: gettext("Custom sections")
+  def group_title("custom_section_entry"), do: gettext("Custom section entries")
+  def group_title("language"), do: gettext("Language skills")
+  def group_title(kind), do: to_string(kind)
+
+  @doc false
+  def field_title("first_name"), do: gettext("First name")
+  def field_title("last_name"), do: gettext("Last name")
+  def field_title("headline"), do: gettext("Tagline")
+  def field_title("title"), do: gettext("Title")
+  def field_title("organization"), do: gettext("Organization")
+  def field_title("description"), do: gettext("Description")
+  def field_title("school"), do: gettext("School")
+  def field_title("degree"), do: gettext("Degree")
+  def field_title("faculty"), do: gettext("Faculty")
+  def field_title("field_of_study"), do: gettext("Field of study")
+  def field_title("name"), do: gettext("Name")
+  def field_title("issuer"), do: gettext("Issuer")
+  def field_title("authors"), do: gettext("Authors")
+  def field_title("publisher"), do: gettext("Publisher")
+  def field_title("label"), do: gettext("Label")
+  def field_title("custom_name"), do: gettext("Name")
+  def field_title(field), do: to_string(field)
+
   @doc """
   The two choices for how often the unread-message email is sent, as
   `{label, value}` pairs for a `select` on `dm_email_each_message?` (a boolean).

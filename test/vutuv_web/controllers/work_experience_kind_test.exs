@@ -81,7 +81,7 @@ defmodule VutuvWeb.WorkExperienceKindTest do
 
       assert html =~ "Professional Experience"
       assert html =~ "Internships"
-      assert html =~ "Volunteering &amp; hobbies"
+      assert html =~ "Volunteering &amp; Hobbies"
     end
 
     test "groups self-employment and other activities under their own headings",
@@ -113,7 +113,7 @@ defmodule VutuvWeb.WorkExperienceKindTest do
       html = conn |> get(~p"/settings/work_experiences") |> html_response(200)
 
       assert html =~ "Professional Experience"
-      assert html =~ "Volunteering &amp; hobbies"
+      assert html =~ "Volunteering &amp; Hobbies"
     end
 
     # The duration circle used to sit in a fixed third grid column
@@ -162,7 +162,7 @@ defmodule VutuvWeb.WorkExperienceKindTest do
       html = conn |> get(~p"/#{user}/work_experiences/#{job}") |> html_response(200)
 
       assert html =~ "Category"
-      assert html =~ "Volunteering &amp; hobbies"
+      assert html =~ "Volunteering &amp; Hobbies"
     end
 
     test "names the self-employment category", %{conn: conn, user: user} do
@@ -185,7 +185,7 @@ defmodule VutuvWeb.WorkExperienceKindTest do
       html = conn |> get(~p"/#{user}") |> html_response(200)
 
       assert html =~ "Professional Experience"
-      assert html =~ "Volunteering &amp; hobbies"
+      assert html =~ "Volunteering &amp; Hobbies"
     end
 
     test "a jobs-only profile card shows no category headings", %{conn: conn, user: user} do
@@ -212,8 +212,8 @@ defmodule VutuvWeb.WorkExperienceKindTest do
     test "the English label names volunteering and hobbies" do
       Gettext.put_locale(VutuvWeb.Gettext, "en")
 
-      assert WorkExperienceHTML.kind_name("volunteer") =~ "hobbies"
-      assert WorkExperienceHTML.kind_label("volunteer") =~ "hobbies"
+      assert WorkExperienceHTML.kind_name("volunteer") =~ "Hobbies"
+      assert WorkExperienceHTML.kind_label("volunteer") =~ "Hobbies"
     end
 
     test "the German label names Ehrenamt, Hobby and Freiwilligenarbeit" do

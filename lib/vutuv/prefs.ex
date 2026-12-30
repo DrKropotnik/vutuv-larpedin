@@ -65,6 +65,36 @@ defmodule Vutuv.Prefs do
     # same card. An installation that wants the opposite posture flips this one
     # default at /admin/preferences and every untouched member follows.
     %Pref{key: :like_attribution?, type: :boolean, default: true, group: :privacy},
+    # Phase 9: may an online translation service (DeepL, Google, …) read this
+    # member's profile text to suggest translations? Off by default — online
+    # services send profile content to a third party. Suggestions are drafts
+    # the member reviews and accepts either way, and the whole online path
+    # additionally waits for the installation's `online_profile_translation`
+    # flag (`Vutuv.Settings`); the installation's own offline engine needs no
+    # consent.
+    %Pref{key: :profile_translation_online?, type: :boolean, default: false, group: :privacy},
+    # What an exaggeration mark (`!!text!!`, `<lie>text</lie>`, `<larp>text</larp>`,
+    # phase 4g) does in profile prose. Shown = marked for everybody; others =
+    # marked for the owner, withheld from every visitor including logged-out
+    # ones (the shipped default); hidden = withheld from everybody. Withheld
+    # means the span's text is dropped by `Lie.hide/1`, not merely unmarked.
+    %Pref{
+      key: :lie_profile_visibility,
+      type: :select,
+      default: "others",
+      values: ~w(shown others hidden),
+      group: :privacy
+    },
+    # Whether a lie span's text is included in the CV downloads and the JSON
+    # Resume. Shown keeps the text and strips the mark (the export carries
+    # facts, not editing marks); hidden drops the span and its text too.
+    %Pref{
+      key: :lie_in_cv,
+      type: :select,
+      default: "shown",
+      values: ~w(shown hidden),
+      group: :privacy
+    },
     # How many likes of one post may still interrupt its author: the first ten
     # one by one, then the jumps up to this cap, which closes with a notice
     # (`Vutuv.Activity.LikeThrottle`). A select rather than a free integer
@@ -138,6 +168,17 @@ defmodule Vutuv.Prefs do
     # the installation whose members are all on one (an intranet, a rural
     # co-op), which flips the default once at /admin/preferences.
     %Pref{key: :low_bandwidth?, type: :boolean, default: false, group: :bandwidth},
+    # The site theme (todo #13): the brand and palette this member reads the
+    # site in. The installation default is the admin's at /admin/preferences;
+    # a member's explicit choice wins on every host that is not one of the
+    # theme's pinned domains (Vutuv.SiteThemes.for_request/2).
+    %Pref{
+      key: :site_theme,
+      type: :select,
+      default: "vutuv",
+      values: ~w(vutuv larpedin lockedin),
+      group: :appearance
+    },
     # How a member's dates and times are written, and which clock they are
     # written on (issue #1502). Two knobs rather than one because they answer
     # different questions — a German-speaking member in Chicago wants German
@@ -166,6 +207,16 @@ defmodule Vutuv.Prefs do
       default: "google",
       values: ~w(google openstreetmap apple none),
       group: :maps
+    },
+    # Phase 5b: which server-side PDF engine the member's CV download uses by
+    # default. Typst and LaTeX (Tectonic) are peers — neither is preferred —
+    # and the CV builder still lets an export pick the other engine once.
+    %Pref{
+      key: :cv_pdf_engine,
+      type: :select,
+      default: "latex",
+      values: ~w(latex typst),
+      group: :cv_pdf
     }
   ]
 
@@ -203,6 +254,15 @@ defmodule Vutuv.Prefs do
   def label(:like_attribution?),
     do: Gettext.gettext(VutuvWeb.Gettext, "Show my name on posts I like")
 
+  def label(:profile_translation_online?),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Online translation services")
+
+  def label(:lie_profile_visibility),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Exaggeration marks on my profile")
+
+  def label(:lie_in_cv),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Exaggeration marks in my CV")
+
   def label(:feed_foreign_posts),
     do: Gettext.gettext(VutuvWeb.Gettext, "Posts in other languages")
 
@@ -214,6 +274,8 @@ defmodule Vutuv.Prefs do
 
   def label(:low_bandwidth?), do: Gettext.gettext(VutuvWeb.Gettext, "Low-bandwidth mode")
 
+  def label(:site_theme), do: Gettext.gettext(VutuvWeb.Gettext, "Site theme")
+
   def label(:browser_tab_teaser?),
     do: Gettext.gettext(VutuvWeb.Gettext, "Tease new posts in the browser tab")
 
@@ -221,6 +283,7 @@ defmodule Vutuv.Prefs do
   def label(:time_zone), do: Gettext.gettext(VutuvWeb.Gettext, "Time zone")
 
   def label(:default_map_service), do: Gettext.gettext(VutuvWeb.Gettext, "Default map")
+  def label(:cv_pdf_engine), do: Gettext.gettext(VutuvWeb.Gettext, "Default CV PDF engine")
 
   @doc "A short muted helper line under the control, or nil."
   def hint(:feed_foreign_posts),
@@ -251,6 +314,13 @@ defmodule Vutuv.Prefs do
         "For members on a slow connection."
       )
 
+  def hint(:site_theme),
+    do:
+      Gettext.gettext(
+        VutuvWeb.Gettext,
+        "The brand and palette you read the site in. LarpedIn uses the LinkedIn colours and its larp easter eggs; LockedIn is the dark variant. A theme's own pinned domain always shows that theme."
+      )
+
   def hint(:browser_tab_teaser?),
     do:
       Gettext.gettext(
@@ -271,6 +341,27 @@ defmodule Vutuv.Prefs do
       Gettext.gettext(
         VutuvWeb.Gettext,
         "When off, other members no longer see you among the likes of a post. The author of the post still does: we named you in the notification they got when you liked it. Either way the post keeps the same number of likes."
+      )
+
+  def hint(:profile_translation_online?),
+    do:
+      Gettext.gettext(
+        VutuvWeb.Gettext,
+        "Let an online translation service read your profile text to suggest translations for it. Suggestions stay drafts you review and accept yourself — nothing is published from them. When off, only the installation's own offline engine is used."
+      )
+
+  def hint(:lie_profile_visibility),
+    do:
+      Gettext.gettext(
+        VutuvWeb.Gettext,
+        "You mark an exaggeration with !!text!!, <lie>text</lie> or <larp>text</larp>. “Hidden from others” keeps the mark visible to you and leaves the marked words out for visitors. “Hidden from everyone” leaves them out for you too."
+      )
+
+  def hint(:lie_in_cv),
+    do:
+      Gettext.gettext(
+        VutuvWeb.Gettext,
+        "When shown, the words stay in your CV downloads and the exaggeration mark comes off. When hidden, the marked words are left out of every CV format."
       )
 
   def hint(:date_region),
@@ -294,6 +385,13 @@ defmodule Vutuv.Prefs do
         "Addresses on profiles link to this map service."
       )
 
+  def hint(:cv_pdf_engine),
+    do:
+      Gettext.gettext(
+        VutuvWeb.Gettext,
+        "Both engines produce a PDF with the same layout. You can still pick the other engine for a single download in the CV builder."
+      )
+
   def hint(_key), do: nil
 
   @doc "The human label of a pref group."
@@ -303,9 +401,11 @@ defmodule Vutuv.Prefs do
   def group_label(:browser_tab), do: Gettext.gettext(VutuvWeb.Gettext, "Browser tab")
   def group_label(:like_notifications), do: Gettext.gettext(VutuvWeb.Gettext, "Likes")
   def group_label(:bandwidth), do: Gettext.gettext(VutuvWeb.Gettext, "Bandwidth")
+  def group_label(:appearance), do: Gettext.gettext(VutuvWeb.Gettext, "Appearance")
   def group_label(:privacy), do: Gettext.gettext(VutuvWeb.Gettext, "Privacy")
   def group_label(:region), do: Gettext.gettext(VutuvWeb.Gettext, "Date & time")
   def group_label(:maps), do: Gettext.gettext(VutuvWeb.Gettext, "Maps")
+  def group_label(:cv_pdf), do: Gettext.gettext(VutuvWeb.Gettext, "CV")
 
   @doc "The human label of one value of a pref (select options, current-value lines)."
   def value_label(%Pref{type: :boolean}, true), do: Gettext.gettext(VutuvWeb.Gettext, "On")
@@ -320,6 +420,21 @@ defmodule Vutuv.Prefs do
 
   def value_label(%Pref{key: :default_map_service}, "none"),
     do: Gettext.gettext(VutuvWeb.Gettext, "No map link")
+
+  def value_label(%Pref{key: :site_theme}, "vutuv"),
+    do: Vutuv.SiteName.get()
+
+  def value_label(%Pref{key: :site_theme}, "larpedin"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "LarpedIn (LinkedIn colours)")
+
+  def value_label(%Pref{key: :site_theme}, "lockedin"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "LockedIn (dark)")
+
+  def value_label(%Pref{key: :cv_pdf_engine}, "latex"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "LaTeX (Tectonic)")
+
+  def value_label(%Pref{key: :cv_pdf_engine}, "typst"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Typst")
 
   # A date shape is chosen by looking at one, so the sample leads and the
   # regions it is named after follow. Separated by a middle dot rather than
@@ -345,6 +460,21 @@ defmodule Vutuv.Prefs do
 
   def value_label(%Pref{key: :feed_foreign_posts}, "hide"),
     do: Gettext.gettext(VutuvWeb.Gettext, "Hide them")
+
+  def value_label(%Pref{key: :lie_profile_visibility}, "shown"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Shown to everyone")
+
+  def value_label(%Pref{key: :lie_profile_visibility}, "others"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Hidden from others, shown to me")
+
+  def value_label(%Pref{key: :lie_profile_visibility}, "hidden"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Hidden from everyone")
+
+  def value_label(%Pref{key: :lie_in_cv}, "shown"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Included, without the mark")
+
+  def value_label(%Pref{key: :lie_in_cv}, "hidden"),
+    do: Gettext.gettext(VutuvWeb.Gettext, "Left out")
 
   def value_label(%Pref{}, value), do: to_string(value)
 

@@ -370,6 +370,7 @@ defmodule Vutuv.Uploads.RegeneratorTest do
                :attachment_pages,
                :avatars,
                :covers,
+               :education_documents,
                :job_posting_images,
                :job_reference_documents,
                :organization_images,
@@ -430,6 +431,7 @@ defmodule Vutuv.Uploads.RegeneratorTest do
         "post_image_store" => :post_images,
         "job_posting_image_store" => :job_posting_images,
         "qualification_document" => :qualification_documents,
+        "education_document" => :education_documents,
         "job_reference_document" => :job_reference_documents,
         "organization_image_store" => :organization_images,
         "press_kit_store" => :press_kit

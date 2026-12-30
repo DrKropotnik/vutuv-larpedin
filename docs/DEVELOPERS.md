@@ -24,6 +24,9 @@ Two system libraries are also required (not managed by mise):
 - **libvips** — all image processing (avatars, cover photos, post images, URL screenshots) goes through the [`image`](https://hex.pm/packages/image) package, which needs libvips. Install with `brew install vips` (macOS) or `apt-get install libvips-dev` (Debian/Ubuntu).
 - **Chromium** (optional) — only needed for URL screenshots and moderation evidence screenshots; set `CHROMIUM_PATH` if the binary is not on `$PATH`.
 
+**OpenSSL** (optional, but in the nix dev shell) signs the CV PDF exports. See
+[CV PDF signing](#cv-pdf-signing-in-development) below.
+
 esbuild and Tailwind themselves are Elixir deps (no global install). Node.js is
 needed only to fetch the JS libraries bundled into `app.js` — currently
 [Milkdown](https://milkdown.dev/), the WYSIWYG Markdown editor behind the post and
@@ -51,6 +54,34 @@ mix phx.server
 Visit http://localhost:4000 — or the port of your checkout, if you are in a
 worktree (see below). (`mix setup` does everything except the
 `config/dev.secret.exs` step above.)
+
+### Iterating on code: rebuild triggers and the safe loop
+
+`nix run .` skips compilation entirely when the build is up to date
+(`_build/dev/lib/vutuv/.mix/compile.elixir` exists and nothing in `lib/`,
+`mix.exs` or `mix.lock` is newer than it), and it rewinds the mtimes of any
+`config/*.exs` newer than the manifest — Mix forces a **full** rebuild of
+~900 files (minutes on a small machine) when a config file is newer than the
+config mtime the manifest recorded. `VUTUV_DIAGNOSE=1 nix run .` prints what a
+start would do and exits; `VUTUV_COMPILE=1` forces the normal compile check.
+
+**Do not rely on Phoenix's in-place code reload here.** With
+`code_reloader: true`, the first request after a `lib/` edit recompiles inside
+the running server — but the reload purges app modules while long-running
+processes (PeopleCounter's reconcile tick, the LiveView socket pool drainer)
+still call them, and the crash cascade took the whole application down
+mid-reload on 2026-12-18. The minimal-downtime loop on this machine is a
+**cold restart**: edit, then `kill $(cat .nix-run.pid)` followed by `nix run .`
+(~16 s when nothing changed, ~1 min when a few dozen modules did).
+
+Two rules that each prevent a minutes-long surprise rebuild:
+
+- **One toolchain per `_build`.** The manifest records the compiler toolchain;
+  building with a different Elixir changes the cache key and forces a full
+  rebuild. When the build was made by nix, format with
+  `nix develop --command mix format` — not another toolchain's `mix`.
+- **Never interrupt a compile.** An interrupted run can leave beams missing
+  with no manifest, and every following start then recompiles from scratch.
 
 ### Working in a git worktree
 
@@ -96,21 +127,74 @@ creates your worktrees.
 
 ### Email in development
 
-Emails are displayed in the browser via Swoosh's mailbox preview at `/sent_emails` (http://localhost:4000/sent_emails on the main checkout).
+By default mail goes to Swoosh's local adapter and is displayed in the browser
+via the mailbox preview at `/sent_emails` (http://localhost:4000/sent_emails on
+the main checkout); the login and PIN pages link there while `:dev_mailbox` is
+on.
+
+To send **real** mail instead, point `config :vutuv, Vutuv.Mailer` at a relay
+in `config/dev.secret.exs`. The relay this machine uses (the Hack Club Nest
+account, Stalwart) needs port **465 implicit TLS**, and three settings that
+look optional are load-bearing there (verified live 2026-12-18):
+
+- `ssl: true, tls: :never` — implicit TLS; STARTTLS on 587 does not deliver.
+- `sockopts: [verify: :verify_peer, cacerts: :public_key.cacerts_get(), depth: 3]`
+  — gen_smtp passes `sockopts` through to `:ssl.connect`, and its merge keeps a
+  sockopt per key over its own compiled-in default. Without `cacerts`, OTP 28 on
+  this box resolves a bare connect to `verify: :verify_peer, cacerts:
+  :undefined` — an incompatible pair that fails before the handshake; without
+  `depth`, gen_smtp's `{depth, 0}` default rejects the relay's certificate
+  chain (`max_path_length_reached` — the leaf needs its intermediate).
+- `no_mx_lookups: true` — otherwise gen_smtp resolves the relay to an IP and
+  connects by IP, and TLS then verifies the certificate against the IP
+  (`hostname_check_failed` against the relay's dNSName SAN).
+
+While `:dev_mailbox` is on, `Vutuv.Notifications.Emailer` keeps a copy of every
+message in the preview's mailbox (unless the adapter fills it itself —
+Local/Test), so `/sent_emails` shows real SMTP mail too, and a delivery the
+relay refuses is logged as a warning at the chokepoint instead of vanishing.
 
 The email architecture (the single `Emailer` chokepoint, the multipart
 text + HTML bodies, bounce handling) is described in
 [architecture/email.md](architecture/email.md).
 
+### CV PDF signing in development
+
+CV PDF exports are signed by `Vutuv.PdfSign` after the PDF engine renders
+them. Development reads a local keypair from `shared/pdf_signing/` (the
+checkout's own gitignored `shared/` tree); generate it once with the official
+OpenSSL CLI:
+
+```bash
+scripts/pdf_signing/generate_cert.sh
+```
+
+The script refuses to overwrite an existing key or certificate. With the nix
+dev shell `openssl` is already on `$PATH`; elsewhere set `OPENSSL_PATH`, or
+point the app at a different pair with `VUTUV_PDF_SIGNING_KEY_PATH` and
+`VUTUV_PDF_SIGNING_CERT_PATH` (the same variables production reads). A missing
+certificate, key or `openssl` binary is **fail-open**: the download still
+succeeds and serves the unsigned PDF while the log carries one warning line.
+`?sign=0` on the download URL (or the owner-only builder toggle) opts out per
+export.
+
+The test suite uses a synthetic **TEST ONLY** RSA-2048 keypair under
+`test/support/fixtures/pdf_signing/`; never use it on a real installation. Its
+tests sign the minimal PDF fixture, verify the detached CMS with
+`openssl cms -verify`, and run the result through poppler's `pdfsig`/`pdfinfo`/
+`pdftotext` when those binaries are installed.
+
 ### AI tooling in development
 
-[Tidewave](https://tidewave.ai) runs in the dev server (dev-only dependency) and offers two ways in.
+[Tidewave](https://tidewave.ai) runs in the dev server (dev-only dependency) and offers three ways in.
 
-An **MCP endpoint** at http://localhost:4000/tidewave/mcp, where an AI coding agent evals code in the running app, queries Ecto and reads logs.
+An **MCP endpoint** at http://localhost:4000/tidewave/mcp, where an AI coding agent evals code in the running app, queries Ecto and reads logs. Loopback requests need no login.
 
-A **toolbar** injected into every dev HTML page: point at an element in the browser and hand the agent the HEEx that rendered it. Its Connect icon lets an agent already on the MCP endpoint drive and see that same tab. The source mapping comes from `debug_heex_annotations` and `debug_attributes` in `config/dev.exs`; the toolbar script loads from tidewave.ai, so it needs network access.
+The **Tidewave web UI** at /tidewave on either public dev host (or http://localhost:4000/tidewave locally). Because the dev server is reachable through a public reverse proxy, the public endpoints require a logged-in admin session; anonymous remote requests get a 404.
 
-Neither reaches production: the dependency is `only: :dev` and `VutuvWeb.Endpoint` plugs Tidewave behind a `Code.ensure_loaded?/1` guard.
+An optional **toolbar** injected into dev HTML pages: point at an element in the browser and hand the agent the HEEx that rendered it. Its Connect icon lets an agent already on the MCP endpoint drive and see that same tab. The toolbar button is hidden by default; set `TIDEWAVE_TOOLBAR=true` to opt in (only admins and loopback requests see it). The source mapping comes from `debug_heex_annotations` and `debug_attributes` in `config/dev.exs`; the toolbar script loads from tidewave.ai, so it needs network access.
+
+None of this reaches production: the dependency is `only: :dev` and `VutuvWeb.Endpoint` plugs Tidewave behind a `Code.ensure_loaded?/1` guard.
 
 ### Admin access
 

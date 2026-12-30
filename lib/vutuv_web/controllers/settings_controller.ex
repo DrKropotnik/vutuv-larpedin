@@ -47,6 +47,7 @@ defmodule VutuvWeb.SettingsController do
   alias Vutuv.Organizations
   alias Vutuv.Posts.AutoDeletion
   alias Vutuv.Prefs
+  alias Vutuv.ProfileTranslations
   alias Vutuv.SavedSearches
   alias Vutuv.SavedSearches.SavedSearch
   alias Vutuv.Sessions
@@ -130,6 +131,48 @@ defmodule VutuvWeb.SettingsController do
       changeset: User.changeset(with_effective_clock(user)),
       page_title: gettext("Language & display")
     )
+  end
+
+  # Phase 9 first slice: the member's profile translations. The editor lists
+  # every translatable element of their own profile with the original and the
+  # translation side by side; this slice edits French only (the table and
+  # `Vutuv.ProfileTranslations` are locale-generic). A blank field clears its
+  # translation row, so the element falls back to its original — nothing on
+  # this page can empty a section.
+  @translation_locale "fr"
+
+  def translations(conn, _params) do
+    user = conn.assigns[:user]
+    groups = ProfileTranslations.editor_groups(user, @translation_locale)
+
+    render(conn, "translations.html",
+      user: user,
+      groups: groups,
+      completeness: ProfileTranslations.completeness(groups),
+      page_title: gettext("Profile translations")
+    )
+  end
+
+  def update_translations(conn, %{"translation" => params}) do
+    user = conn.assigns[:user]
+
+    case ProfileTranslations.put_fields(
+           user,
+           params["subject_kind"],
+           params["subject_id"],
+           @translation_locale,
+           params["texts"] || %{}
+         ) do
+      {:ok, _rows} ->
+        conn
+        |> put_flash(:info, gettext("Translation saved."))
+        |> redirect(to: ~p"/settings/translations")
+
+      {:error, _reason} ->
+        conn
+        |> put_flash(:error, gettext("That translation could not be saved."))
+        |> redirect(to: ~p"/settings/translations")
+    end
   end
 
   # `Prefs.with_effective/1` fills an untouched pref with the *installation*
@@ -842,6 +885,40 @@ defmodule VutuvWeb.SettingsController do
 
   def reset_region(conn, _params) do
     reset_prefs(conn, :region, gettext("Date and time settings reset to the site defaults."))
+  end
+
+  # The site theme (todo #13) is a viewing preference, so it lives on the
+  # language & display page with the map and post-display knobs.
+  def update_site_theme(conn, %{"user" => params}) do
+    save(
+      conn,
+      Map.take(params, ["site_theme"]),
+      "preferences.html",
+      ~p"/settings/preferences",
+      gettext("Site theme saved."),
+      event: "preferences_changed"
+    )
+  end
+
+  def reset_site_theme(conn, _params) do
+    reset_prefs(conn, :appearance, gettext("Site theme reset to the site default."))
+  end
+
+  # Phase 5b: the member's persisted default CV PDF engine. The CV builder
+  # still offers a per-export choice; this is what an untouched download uses.
+  def update_cv_pdf_engine(conn, %{"user" => params}) do
+    save(
+      conn,
+      Map.take(params, ["cv_pdf_engine"]),
+      "preferences.html",
+      ~p"/settings/preferences",
+      gettext("CV PDF engine saved."),
+      event: "preferences_changed"
+    )
+  end
+
+  def reset_cv_pdf_engine(conn, _params) do
+    reset_prefs(conn, :cv_pdf, gettext("CV PDF engine reset to the site default."))
   end
 
   # Map preferences (which map service an address links to, or none) are a

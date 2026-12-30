@@ -26,8 +26,11 @@ defmodule VutuvWeb.Live.InitAssigns do
   alias Vutuv.Moderation
   alias Vutuv.Organizations
   alias Vutuv.Sessions
+  alias Vutuv.SiteThemes
+  alias VutuvWeb.PublicHost
 
   def on_mount(:default, _params, session, socket) do
+    put_public_host(socket)
     user = session_user(session)
     VutuvWeb.LiveLocale.put_viewer(user, session)
 
@@ -37,6 +40,7 @@ defmodule VutuvWeb.Live.InitAssigns do
     socket =
       socket
       |> assign(:current_user, user)
+      |> assign(:site_theme, site_theme(user))
       |> assign(:acting_as, acting_as(user, session))
       |> Phoenix.LiveView.attach_hook(:shell_path, :handle_params, &assign_shell_path/3)
 
@@ -88,6 +92,19 @@ defmodule VutuvWeb.Live.InitAssigns do
     {:cont, assign(socket, :shell_path, URI.parse(uri).path)}
   end
 
+  # The dead render runs in the HTTP request process where the endpoint plug
+  # already set this; a connected LiveView gets the hostname from its socket.
+  defp put_public_host(%{host_uri: %URI{host: host}}) when is_binary(host),
+    do: PublicHost.put(host)
+
+  defp put_public_host(_socket), do: :ok
+
+  # The socket twin of VutuvWeb.Plug.SiteTheme. `put_public_host/1` has run by
+  # the time this is called, so a pinned theme domain is already in the process
+  # dictionary and wins over the member's personal choice exactly as it does on
+  # a dead request.
+  defp site_theme(user), do: SiteThemes.for_request(user, PublicHost.host())
+
   @doc """
   The shared `mount/3` preamble for the **off-router** LiveViews (embedded by
   a controller via `live_render`, so no `on_mount` hook runs): resolves the
@@ -100,12 +117,14 @@ defmodule VutuvWeb.Live.InitAssigns do
   `socket.assigns.current_user`.
   """
   def assign_embedded(socket, session) do
+    put_public_host(socket)
     user = session_user(session)
     VutuvWeb.LiveLocale.put_viewer(user, session)
 
     socket
     |> assign(:current_user, user)
     |> assign(:current_user_id, user && user.id)
+    |> assign(:site_theme, site_theme(user))
     |> assign(:acting_as, acting_as(user, session))
     |> assign(:locale, session["locale"])
     |> assign(:shell_path, session["request_path"])

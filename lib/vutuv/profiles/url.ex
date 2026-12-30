@@ -24,6 +24,9 @@ defmodule Vutuv.Profiles.Url do
     # the reorder/move actions), never cast from user params. NULLs sort last so
     # legacy rows fall back to creation order until reordered. See Vutuv.Ordering.
     field(:position, :integer)
+    # CV visibility: the universal "is this in the CV at all" flag the builder
+    # writes on an explicit save. See Vutuv.CvVisibility.
+    field(:auto_hide?, :boolean, default: false)
 
     # "This link is my webpage" verification (Vutuv.Profiles.LinkVerification).
     # All set programmatically, never cast from user params: the method that

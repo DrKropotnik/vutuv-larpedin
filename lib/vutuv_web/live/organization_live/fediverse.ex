@@ -32,7 +32,7 @@ defmodule VutuvWeb.OrganizationLive.Fediverse do
     # The role is re-asked here, not left to the controller that embedded
     # this page — see `VutuvWeb.OrganizationLive.ManageGate`.
     case ManageGate.allow(socket, session, &Organizations.owner?/2) do
-      {:ok, organization} ->
+      {:ok, organization, socket} ->
         {:ok,
          socket
          |> assign(:page_title, gettext("Fediverse – %{name}", name: organization.name))
@@ -108,7 +108,7 @@ defmodule VutuvWeb.OrganizationLive.Fediverse do
         <p class="mt-2 text-sm text-slate-700 dark:text-slate-300">
           {gettext(
             "Other networks address this page as @name@%{host}, the way they address a member. So it needs a short @name of its own first. Claim one in the page settings, then come back.",
-            host: VutuvWeb.Endpoint.host()
+            host: VutuvWeb.PublicHost.host()
           )}
         </p>
         <.link

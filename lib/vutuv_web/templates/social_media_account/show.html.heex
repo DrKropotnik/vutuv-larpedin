@@ -1,10 +1,10 @@
 <.page_header
-  title={"#{@social_media_account.provider}: @#{@social_media_account.value}"}
+  title={"#{Vutuv.Profiles.SocialMediaAccount.network_name(@social_media_account)}: #{Vutuv.Profiles.SocialMediaAccount.display(@social_media_account)}"}
   crumbs={[
     gettext("Users"),
     {full_name(@user), ~p"/#{@user}"},
     {gettext("Profiles"), ~p"/#{@user}/social_media_accounts"},
-    @social_media_account.provider
+    Vutuv.Profiles.SocialMediaAccount.network_name(@social_media_account)
   ]}
 />
 
@@ -16,8 +16,8 @@
     delete_to={~p"/settings/social_media_accounts/#{@social_media_account}"}
   />
 
-  <h2 class="card__label"><%= gettext("Provider") %></h2>
-  <p><%= @social_media_account.provider %></p>
+  <h2 class="card__label"><%= gettext("Network") %></h2>
+  <p><%= Vutuv.Profiles.SocialMediaAccount.network_name(@social_media_account) %></p>
   <h2 class="card__label"><%= gettext("Username") %></h2>
   <p>
     <span class="inline-flex items-center gap-1.5">

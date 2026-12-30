@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang={assigns[:locale] || "en"}>
+<% theme = site_theme(assigns) %>
+<html lang={assigns[:locale] || "en"} data-site-theme={theme.id}>
   <head>
     <%!-- The member's two crawler opt-outs (search engines via noindex?,
     AI agents/LLMs via noai?) on every page about them. --%>
@@ -19,7 +20,7 @@
     />
     <%!-- live_title so client-side page_title updates (live navigation, tab
     patches) keep the suffix; no suffix on the bare site name. --%>
-    <.live_title default="vutuv" suffix={page_title(assigns) && " - vutuv"}>{page_title(assigns)}</.live_title>
+    <.live_title default={Vutuv.SiteThemes.name(theme)} suffix={page_title(assigns) && " - #{Vutuv.SiteThemes.name(theme)}"}>{page_title(assigns)}</.live_title>
     <meta name="description" content={OpenGraph.description(assigns)} />
     <%!-- Link previews (WhatsApp, Facebook, LinkedIn, X, ...):
     VutuvWeb.OpenGraph derives one set of tags per page from the assigns. --%>
@@ -64,8 +65,8 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#020617" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content={theme_color(theme, :light)} media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content={theme_color(theme, :dark)} media="(prefers-color-scheme: dark)" />
     <%!-- Agent-format discovery (VutuvWeb.AgentDocs): pages that exist as
     Markdown / text / JSON (/ vCard) advertise the sibling URLs here. --%>
     <link
