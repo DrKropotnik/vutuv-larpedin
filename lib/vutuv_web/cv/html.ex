@@ -241,12 +241,13 @@ defmodule VutuvWeb.CV.Html do
     Enum.map_join(entries, &entry/1)
   end
 
-  # The concise label: title + organization, plus the description so a
-  # non-detailed section still carries the substance — comma mode follows it
-  # with a comma, inline/bullets set it off in parentheses.
+  # The concise label: the visible title, organization and time span, plus
+  # the description so a non-detailed section still carries the substance —
+  # comma mode follows it with a comma, inline/bullets set it off in
+  # parentheses.
   defp listing_label(entry, mode) do
     base =
-      [entry.title, entry.organization]
+      [Map.get(entry, :title), Map.get(entry, :organization), Map.get(entry, :period)]
       |> Enum.filter(& &1)
       |> Enum.join(", ")
 
@@ -258,7 +259,11 @@ defmodule VutuvWeb.CV.Html do
         base
 
       description ->
-        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+        cond do
+          base == "" -> description
+          mode == "comma" -> base <> ", " <> description
+          true -> base <> " (#{description})"
+        end
     end
   end
 
@@ -270,9 +275,7 @@ defmodule VutuvWeb.CV.Html do
   end
 
   defp entry(entry) do
-    role = esc(entry.role)
-
-    period = if entry.period, do: ~s(<span class="period">#{esc(entry.period)}</span>), else: ""
+    head = entry_head(entry)
 
     # The below-the-title line: the member's workplace choice (organization on
     # its own line under the title) or, for education, the faculty/school —
@@ -290,11 +293,27 @@ defmodule VutuvWeb.CV.Html do
 
     """
     <article class="entry">
-    <div class="entry-head"><span class="role"><strong>#{role}</strong></span>#{period}</div>
-    #{sub}
+    #{head}#{sub}
     #{description}
     </article>
     """
+  end
+
+  defp entry_head(entry) do
+    role =
+      case Map.get(entry, :role) do
+        role when is_binary(role) and role != "" ->
+          ~s(<span class="role"><strong>#{esc(role)}</strong></span>)
+
+        _ ->
+          ""
+      end
+
+    period = if entry.period, do: ~s(<span class="period">#{esc(entry.period)}</span>), else: ""
+
+    if role == "" and period == "",
+      do: "",
+      else: ~s(<div class="entry-head">#{role}#{period}</div>\n)
   end
 
   # The bold sub-line below the role: the below-title workplace when that layout

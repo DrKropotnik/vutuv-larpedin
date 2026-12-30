@@ -225,12 +225,13 @@ defmodule VutuvWeb.CV.Typst do
     Enum.map_join(entries, separator, &esc(listing_label(&1, mode)))
   end
 
-  # The concise label: title + organization, plus the description so a
-  # non-detailed section still carries the substance — comma mode follows it
-  # with a comma, inline/bullets set it off in parentheses.
+  # The concise label: the visible title, organization and time span, plus
+  # the description so a non-detailed section still carries the substance —
+  # comma mode follows it with a comma, inline/bullets set it off in
+  # parentheses.
   defp listing_label(entry, mode) do
     base =
-      [entry.title, entry.organization]
+      [Map.get(entry, :title), Map.get(entry, :organization), Map.get(entry, :period)]
       |> Enum.filter(& &1)
       |> Enum.join(", ")
 
@@ -242,7 +243,11 @@ defmodule VutuvWeb.CV.Typst do
         base
 
       description ->
-        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+        cond do
+          base == "" -> description
+          mode == "comma" -> base <> ", " <> description
+          true -> base <> " (#{description})"
+        end
     end
   end
 
@@ -263,12 +268,7 @@ defmodule VutuvWeb.CV.Typst do
   # whole entry is wrapped in `#block(breakable: false)` so it never splits
   # across a page break.
   defp entry(entry, source) do
-    role =
-      if source in [:work_experiences, :educations] do
-        "#heading(level: 2)[#{role_heading(entry)}]"
-      else
-        "#text(weight: \"bold\")[#{esc(entry.role)}]"
-      end
+    role = entry_role(entry, source)
 
     dates =
       if entry.period do
@@ -279,10 +279,11 @@ defmodule VutuvWeb.CV.Typst do
       end
 
     lead =
-      if dates do
-        "#grid(columns: (1fr, auto), column-gutter: 16pt, [#{role}], [#{dates}])"
-      else
-        role
+      case {role, dates} do
+        {nil, nil} -> ""
+        {nil, dates} -> dates
+        {role, nil} -> role
+        {role, dates} -> "#grid(columns: (1fr, auto), column-gutter: 16pt, [#{role}], [#{dates}])"
       end
 
     sub = sub_line(entry)
@@ -293,6 +294,20 @@ defmodule VutuvWeb.CV.Typst do
         else: ""
 
     "#block(breakable: false)[#{lead}#{sub}#{description}]"
+  end
+
+  defp entry_role(entry, source) when source in [:work_experiences, :educations] do
+    case Map.get(entry, :role) do
+      role when is_binary(role) and role != "" -> "#heading(level: 2)[#{role_heading(entry)}]"
+      _ -> nil
+    end
+  end
+
+  defp entry_role(entry, _source) do
+    case Map.get(entry, :role) do
+      role when is_binary(role) and role != "" -> "#text(weight: \"bold\")[#{esc(role)}]"
+      _ -> nil
+    end
   end
 
   # The heading content: the role, plus the organization/school as a hidden

@@ -7,53 +7,56 @@
         for={@changeset}
         action={~p"/settings/custom_sections/#{@section.id}"}
         method="post"
-        class="flex flex-wrap items-end gap-3"
+        class="space-y-4"
       >
         <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
         <input type="hidden" name="_method" value="patch" />
-        <div class="min-w-0 flex-1">
-          <label for="custom_section_title" class="text-sm font-medium text-slate-700 dark:text-slate-300">
-            {gettext("Title")}
-          </label>
-          <input
-            type="text"
-            id="custom_section_title"
-            name="custom_section[title]"
-            value={Ecto.Changeset.get_field(@changeset, :title)}
-            required
-            class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
-          />
-        </div>
-        <div class="min-w-0 flex-1">
-          <label for="custom_section_listing_mode" class="text-sm font-medium text-slate-700 dark:text-slate-300">
-            {gettext("Listing mode")}
-          </label>
-          <select
-            id="custom_section_listing_mode"
-            name="custom_section[listing_mode]"
-            class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="min-w-0 flex-1">
+            <label for="custom_section_title" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+              {gettext("Title")}
+            </label>
+            <input
+              type="text"
+              id="custom_section_title"
+              name="custom_section[title]"
+              value={Ecto.Changeset.get_field(@changeset, :title)}
+              required
+              class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+            />
+          </div>
+          <div class="min-w-0 flex-1">
+            <label for="custom_section_listing_mode" class="text-sm font-medium text-slate-700 dark:text-slate-300">
+              {gettext("Listing mode")}
+            </label>
+            <select
+              id="custom_section_listing_mode"
+              name="custom_section[listing_mode]"
+              class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+            >
+              <% current = Ecto.Changeset.get_field(@changeset, :listing_mode) || "detailed" %>
+              <option value="detailed" selected={current == "detailed"}>
+                {gettext("Detailed entries")}
+              </option>
+              <option value="bullets" selected={current == "bullets"}>
+                {gettext("Bullets")}
+              </option>
+              <option value="inline" selected={current == "inline"}>
+                {gettext("Inline")}
+              </option>
+              <option value="comma" selected={current == "comma"}>
+                {gettext("Comma list")}
+              </option>
+            </select>
+          </div>
+          <button
+            type="submit"
+            class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
           >
-            <% current = Ecto.Changeset.get_field(@changeset, :listing_mode) || "detailed" %>
-            <option value="detailed" selected={current == "detailed"}>
-              {gettext("Detailed entries")}
-            </option>
-            <option value="bullets" selected={current == "bullets"}>
-              {gettext("Bullets")}
-            </option>
-            <option value="inline" selected={current == "inline"}>
-              {gettext("Inline")}
-            </option>
-            <option value="comma" selected={current == "comma"}>
-              {gettext("Comma list")}
-            </option>
-          </select>
+            {gettext("Save")}
+          </button>
         </div>
-        <button
-          type="submit"
-          class="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
-        >
-          {gettext("Save")}
-        </button>
+        <%= render("display_fields.html", assigns) %>
       </.form>
     </section>
 

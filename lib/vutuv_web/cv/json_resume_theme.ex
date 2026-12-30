@@ -258,12 +258,13 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
       Enum.map_join(entries, separator, &esc(listing_label(&1, mode))) <> "</p>"
   end
 
-  # The concise label: title + organization, plus the description so a
-  # non-detailed section still carries the substance — comma mode follows it
-  # with a comma, inline/bullets set it off in parentheses.
+  # The concise label: the visible title, organization and time span, plus
+  # the description so a non-detailed section still carries the substance —
+  # comma mode follows it with a comma, inline/bullets set it off in
+  # parentheses.
   defp listing_label(entry, mode) do
     base =
-      [entry.title, entry.organization]
+      [Map.get(entry, :title), Map.get(entry, :organization), Map.get(entry, :period)]
       |> Enum.filter(& &1)
       |> Enum.join(", ")
 
@@ -275,7 +276,11 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
         base
 
       description ->
-        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+        cond do
+          base == "" -> description
+          mode == "comma" -> base <> ", " <> description
+          true -> base <> " (#{description})"
+        end
     end
   end
 
@@ -302,9 +307,11 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
 
         _ ->
           if below?,
-            do: entry.title,
+            do: Map.get(entry, :title),
             else:
-              [entry.title, Map.get(entry, :organization)] |> Enum.filter(& &1) |> Enum.join(", ")
+              [Map.get(entry, :title), Map.get(entry, :organization)]
+              |> Enum.filter(& &1)
+              |> Enum.join(", ")
       end
 
     name = if below?, do: Map.get(entry, :organization), else: nil
@@ -313,9 +320,9 @@ defmodule VutuvWeb.CV.JsonResumeTheme do
       %{
         "position" => position,
         "name" => name,
-        "period" => entry.period
+        "period" => Map.get(entry, :period)
       },
-      entry.description
+      Map.get(entry, :description)
     )
   end
 

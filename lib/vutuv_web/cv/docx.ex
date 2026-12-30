@@ -233,12 +233,13 @@ defmodule VutuvWeb.CV.Docx do
     paragraph(Enum.map_join(entries, separator, &listing_label(&1, mode)))
   end
 
-  # The concise label: title + organization, plus the description so a
-  # non-detailed section still carries the substance — comma mode follows it
-  # with a comma, inline/bullets set it off in parentheses.
+  # The concise label: the visible title, organization and time span, plus
+  # the description so a non-detailed section still carries the substance —
+  # comma mode follows it with a comma, inline/bullets set it off in
+  # parentheses.
   defp listing_label(entry, mode) do
     base =
-      [entry.title, entry.organization]
+      [Map.get(entry, :title), Map.get(entry, :organization), Map.get(entry, :period)]
       |> Enum.filter(& &1)
       |> Enum.join(", ")
 
@@ -250,7 +251,11 @@ defmodule VutuvWeb.CV.Docx do
         base
 
       description ->
-        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+        cond do
+          base == "" -> description
+          mode == "comma" -> base <> ", " <> description
+          true -> base <> " (#{description})"
+        end
     end
   end
 
@@ -267,8 +272,17 @@ defmodule VutuvWeb.CV.Docx do
     # both bold like the role title.
     sub = sub_line(entry)
 
+    role =
+      case Map.get(entry, :role) do
+        value when is_binary(value) and value != "" ->
+          paragraph(value, bold: true, after: 20)
+
+        _ ->
+          nil
+      end
+
     [
-      paragraph(entry.role, bold: true, after: 20),
+      role,
       sub && paragraph(sub, bold: true),
       entry.period && paragraph(entry.period, muted: true),
       entry.description && description_paragraphs(entry.description)

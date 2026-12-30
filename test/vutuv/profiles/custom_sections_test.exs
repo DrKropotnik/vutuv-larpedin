@@ -117,6 +117,39 @@ defmodule Vutuv.Profiles.CustomSectionsTest do
 
       refute changeset.valid?
     end
+
+    test "display fields persist and at least one must stay selected" do
+      user = insert(:user)
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+
+      assert section.show_title
+      assert section.show_organization
+      assert section.show_period
+      assert section.show_description
+
+      {:ok, updated} =
+        CustomSections.update_section(section, %{
+          "show_title" => false,
+          "show_organization" => true,
+          "show_period" => false,
+          "show_description" => true
+        })
+
+      refute updated.show_title
+      assert updated.show_organization
+      refute updated.show_period
+      assert updated.show_description
+
+      assert {:error, changeset} =
+               CustomSections.update_section(updated, %{
+                 "show_title" => false,
+                 "show_organization" => false,
+                 "show_period" => false,
+                 "show_description" => false
+               })
+
+      assert {"Select at least one field to show", _} = changeset.errors[:base]
+    end
   end
 
   describe "CV and agent docs" do
@@ -166,7 +199,7 @@ defmodule Vutuv.Profiles.CustomSectionsTest do
             {"inline", "Chess, Club (Meets weekly)"},
             {"bullets", "Chess, Club (Meets weekly)"}
           ] do
-        {:ok, section} = CustomSections.update_section(section, %{"listing_mode" => mode})
+        {:ok, _section} = CustomSections.update_section(section, %{"listing_mode" => mode})
         cv = CV.build(user)
         assert Html.render(cv) =~ label, "html #{mode}"
         assert Latex.render(cv) =~ label, "latex #{mode}"
@@ -210,6 +243,170 @@ defmodule Vutuv.Profiles.CustomSectionsTest do
 
       assert {:error, _changeset} =
                CustomSections.update_section(section, %{"listing_mode" => "compact"})
+    end
+
+    test "display fields narrow custom entries across every CV format" do
+      user = insert_activated_user(first_name: "Erika", last_name: "Beispiel")
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Memberships"})
+
+      insert_entry(section, %{
+        "title" => "Chess club",
+        "organization" => "Local club",
+        "start_year" => 2020,
+        "end_year" => 2021,
+        "description" => "Plays well"
+      })
+
+      {:ok, section} =
+        CustomSections.update_section(section, %{
+          "show_title" => false,
+          "show_organization" => true,
+          "show_period" => true,
+          "show_description" => true
+        })
+
+      cv = CV.build(user)
+      [%{entries: [entry]}] = Enum.filter(cv.sections, &(&1.key == "custom:#{section.id}"))
+      assert entry.title == nil
+      assert entry.organization == "Local club"
+      assert entry.role == "Local club"
+      assert entry.period == "2020 - 2021"
+      assert entry.description == "Plays well"
+
+      outputs = [
+        {"html", Html.render(cv)},
+        {"latex", Latex.render(cv)},
+        {"typst", Typst.render(cv)},
+        {"docx", Docx.render(cv) |> unzipped() |> Map.fetch!("word/document.xml")},
+        {"odt", Odt.render(cv) |> unzipped() |> Map.fetch!("content.xml")},
+        {"theme", JsonResumeTheme.render(cv)}
+      ]
+
+      for {name, output} <- outputs do
+        assert output =~ "Local club", name
+        assert output =~ "Plays well", name
+        refute output =~ "Chess club", name
+      end
+
+      json = JsonResume.render(cv) |> Jason.decode!()
+      assert [%{"entries" => [entry_json]}] = json["customSections"]
+      refute Map.has_key?(entry_json, "title")
+      assert entry_json["organization"] == "Local club"
+      assert entry_json["period"] == "2020 - 2021"
+      assert entry_json["summary"] == "Plays well"
+    end
+
+    test "a custom section can show only a title and organization, or only a description" do
+      user = insert_activated_user(first_name: "Erika", last_name: "Beispiel")
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+
+      insert_entry(section, %{
+        "title" => "Chess club",
+        "organization" => "Local club",
+        "start_year" => 2020,
+        "description" => "Plays well"
+      })
+
+      {:ok, section} =
+        CustomSections.update_section(section, %{
+          "show_title" => true,
+          "show_organization" => true,
+          "show_period" => false,
+          "show_description" => false
+        })
+
+      cv = CV.build(user)
+      [%{entries: [entry]}] = Enum.filter(cv.sections, &(&1.key == "custom:#{section.id}"))
+      assert entry.role == "Chess club, Local club"
+      assert entry.period == nil
+      assert entry.description == nil
+
+      for output <- [
+            Html.render(cv),
+            Latex.render(cv),
+            Typst.render(cv),
+            JsonResumeTheme.render(cv)
+          ] do
+        assert output =~ "Chess club, Local club"
+        refute output =~ "Plays well"
+        refute output =~ "2020"
+      end
+
+      {:ok, section} =
+        CustomSections.update_section(section, %{
+          "show_title" => false,
+          "show_organization" => false,
+          "show_period" => false,
+          "show_description" => true
+        })
+
+      cv = CV.build(user)
+      [%{entries: [entry]}] = Enum.filter(cv.sections, &(&1.key == "custom:#{section.id}"))
+      assert entry.role == nil
+      assert entry.description == "Plays well"
+
+      for output <- [
+            Html.render(cv),
+            Latex.render(cv),
+            Typst.render(cv),
+            Docx.render(cv) |> unzipped() |> Map.fetch!("word/document.xml"),
+            Odt.render(cv) |> unzipped() |> Map.fetch!("content.xml"),
+            JsonResumeTheme.render(cv)
+          ] do
+        assert output =~ "Plays well"
+        refute output =~ "Chess club"
+        refute output =~ "Local club"
+      end
+    end
+
+    test "concise custom-section labels respect display fields and include a time span" do
+      user = insert_activated_user(first_name: "Erika", last_name: "Beispiel")
+      {:ok, section} = CustomSections.create_section(user.id, %{"title" => "Interests"})
+
+      insert_entry(section, %{
+        "title" => "Chess club",
+        "organization" => "Local club",
+        "start_year" => 2020,
+        "end_year" => 2021,
+        "description" => "Plays **well**"
+      })
+
+      {:ok, section} =
+        CustomSections.update_section(section, %{
+          "listing_mode" => "inline",
+          "show_title" => false,
+          "show_organization" => true,
+          "show_period" => true,
+          "show_description" => true
+        })
+
+      cv = CV.build(user)
+
+      for {name, output, expected} <- [
+            {"html", Html.render(cv), "Local club, 2020 - 2021 (Plays well)"},
+            {"latex", Latex.render(cv), "Local club, 2020 - 2021 (Plays well)"},
+            {"typst", Typst.render(cv), "Local club, 2020 \\- 2021 (Plays well)"},
+            {"docx", Docx.render(cv) |> unzipped() |> Map.fetch!("word/document.xml"),
+             "Local club, 2020 - 2021 (Plays well)"},
+            {"odt", Odt.render(cv) |> unzipped() |> Map.fetch!("content.xml"),
+             "Local club, 2020 - 2021 (Plays well)"},
+            {"theme", JsonResumeTheme.render(cv), "Local club, 2020 - 2021 (Plays well)"}
+          ] do
+        assert output =~ expected, name
+        refute output =~ "Chess club", name
+      end
+
+      assert {:ok, _section} =
+               CustomSections.update_section(section, %{
+                 "show_title" => false,
+                 "show_organization" => false,
+                 "show_period" => false,
+                 "show_description" => true
+               })
+
+      cv = CV.build(user)
+      assert Html.render(cv) =~ ~s(<p class="items">Plays well</p>)
+      refute Html.render(cv) =~ ", Plays well"
     end
   end
 

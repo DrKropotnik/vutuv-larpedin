@@ -177,12 +177,13 @@ defmodule VutuvWeb.CV.Odt do
     p(Enum.map_join(entries, separator, &listing_label(&1, mode)))
   end
 
-  # The concise label: title + organization, plus the description so a
-  # non-detailed section still carries the substance — comma mode follows it
-  # with a comma, inline/bullets set it off in parentheses.
+  # The concise label: the visible title, organization and time span, plus
+  # the description so a non-detailed section still carries the substance —
+  # comma mode follows it with a comma, inline/bullets set it off in
+  # parentheses.
   defp listing_label(entry, mode) do
     base =
-      [entry.title, entry.organization]
+      [Map.get(entry, :title), Map.get(entry, :organization), Map.get(entry, :period)]
       |> Enum.filter(& &1)
       |> Enum.join(", ")
 
@@ -194,7 +195,11 @@ defmodule VutuvWeb.CV.Odt do
         base
 
       description ->
-        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+        cond do
+          base == "" -> description
+          mode == "comma" -> base <> ", " <> description
+          true -> base <> " (#{description})"
+        end
     end
   end
 
@@ -206,9 +211,14 @@ defmodule VutuvWeb.CV.Odt do
   end
 
   defp entry(entry) do
-    role = entry.role
+    role_p =
+      case Map.get(entry, :role) do
+        role when is_binary(role) and role != "" ->
+          ~s(<text:p><text:span text:style-name="CVBold">#{esc(role)}</text:span></text:p>)
 
-    role_p = ~s(<text:p><text:span text:style-name="CVBold">#{esc(role)}</text:span></text:p>)
+        _ ->
+          nil
+      end
 
     # The below-the-title line: the member's workplace choice (organization on
     # its own line under the title) or, for education, the faculty/school —

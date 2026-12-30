@@ -269,12 +269,13 @@ defmodule VutuvWeb.CV.Latex do
     Enum.map_join(entries, separator, &esc(listing_label(&1, mode)))
   end
 
-  # The concise label: title + organization, and — so a non-detailed section
-  # still carries the substance — the description. Comma mode follows it with a
-  # comma; the inline and bullets modes set it off in parentheses.
+  # The concise label: the visible title, organization and time span, and — so
+  # a non-detailed section still carries the substance — the description.
+  # Comma mode follows it with a comma; the inline and bullets modes set it off
+  # in parentheses.
   defp listing_label(entry, mode) do
     base =
-      [entry.title, entry.organization]
+      [Map.get(entry, :title), Map.get(entry, :organization), Map.get(entry, :period)]
       |> Enum.filter(& &1)
       |> Enum.join(", ")
 
@@ -286,7 +287,11 @@ defmodule VutuvWeb.CV.Latex do
         base
 
       description ->
-        if mode == "comma", do: base <> ", " <> description, else: base <> " (#{description})"
+        cond do
+          base == "" -> description
+          mode == "comma" -> base <> ", " <> description
+          true -> base <> " (#{description})"
+        end
     end
   end
 
@@ -309,19 +314,8 @@ defmodule VutuvWeb.CV.Latex do
   # whole entry stays on one page — the `\nopagebreak`s alone cannot guard the
   # itemize topsep glue, `\samepage` raises the list/item penalties to boot.
   defp entry(entry, bookmark_key, source) do
-    role = esc(entry.role)
-
-    dates =
-      if entry.period do
-        period =
-          entry.period
-          |> esc()
-          |> String.replace(" - ", " \\textendash{} ")
-
-        "\\nobreak\\hfill\\mbox{\\small #{period}}"
-      else
-        ""
-      end
+    role = entry_role(entry)
+    dates = entry_dates(entry)
 
     # The member's work-entry layout choice: the organization on its own line
     # below the title (the same below-the-title pattern as the education
@@ -340,7 +334,7 @@ defmodule VutuvWeb.CV.Latex do
         do: "\n\\nopagebreak\n#{description_blocks(entry.description)}",
         else: ""
 
-    lead = "\\textbf{#{role}}#{dates}\\par"
+    lead = entry_lead(role, dates)
 
     bookmark =
       if source in [:work_experiences, :educations] do
@@ -351,6 +345,29 @@ defmodule VutuvWeb.CV.Latex do
 
     "{\\samepage\n#{bookmark}#{lead}#{workplace}#{faculty}#{description}}\n"
   end
+
+  defp entry_role(entry) do
+    case Map.get(entry, :role) do
+      role when is_binary(role) and role != "" -> "\\textbf{#{esc(role)}}"
+      _ -> ""
+    end
+  end
+
+  defp entry_dates(entry) do
+    if entry.period do
+      period =
+        entry.period
+        |> esc()
+        |> String.replace(" - ", " \\textendash{} ")
+
+      "\\nobreak\\hfill\\mbox{\\small #{period}}"
+    else
+      ""
+    end
+  end
+
+  defp entry_lead("", ""), do: ""
+  defp entry_lead(role, dates), do: "#{role}#{dates}\\par"
 
   # The outline label: the role and the organization/school as an explicit
   # comma label ("Engineer, Acme"), dropping the organization when the role

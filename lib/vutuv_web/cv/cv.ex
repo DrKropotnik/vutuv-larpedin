@@ -329,9 +329,10 @@ defmodule VutuvWeb.CV do
 
   defp section_chars(cv) do
     Enum.reduce(cv[:sections], 0, fn section, acc ->
-      acc + @section_chars + Enum.reduce(section[:entries], 0, fn entry, acc ->
-        acc + @entry_chars + String.length(entry[:description] || "")
-      end)
+      acc + @section_chars +
+        Enum.reduce(section[:entries], 0, fn entry, acc ->
+          acc + @entry_chars + String.length(entry[:description] || "")
+        end)
     end)
   end
 
@@ -469,33 +470,58 @@ defmodule VutuvWeb.CV do
   # Phase 4e: member-defined sections join the same `sections` list every
   # renderer already walks, keyed `custom:<id>` so the builder's hide keys
   # and per-entry hiding work without a special case. Empty sections drop.
+  # Each section's display flags hide entry fields before every renderer sees
+  # the map, so detailed, concise and machine formats stay in step.
   defp custom_section_maps(sections, period_mode, entry_periods) do
-    for section <- sections, section.entries != [] do
+    for section <- sections,
+        section.entries != [],
+        display = custom_section_display(section),
+        entries =
+          section.entries
+          |> Enum.map(&custom_entry(&1, period_mode, entry_periods, display))
+          |> Enum.reject(&blank_custom_entry?/1),
+        entries != [] do
       %{
         key: "custom:" <> section.id,
         heading: section.title,
         listing_mode: Map.get(section, :listing_mode) || "detailed",
-        entries: Enum.map(section.entries, &custom_entry(&1, period_mode, entry_periods)),
+        entries: entries,
         source: :custom_section_entries
       }
     end
   end
 
-  defp custom_entry(entry, period_mode, entry_periods) do
-    organization = presence(entry.organization)
+  defp custom_section_display(section) do
+    %{
+      title: Map.get(section, :show_title) != false,
+      organization: Map.get(section, :show_organization) != false,
+      period: Map.get(section, :show_period) != false,
+      description: Map.get(section, :show_description) != false
+    }
+  end
+
+  defp custom_entry(entry, period_mode, entry_periods, display) do
+    title = if display.title, do: presence(entry.title), else: nil
+    organization = if display.organization, do: presence(entry.organization), else: nil
+    period = if display.period, do: period(entry, period_mode, entry_periods), else: nil
+    description = if display.description, do: presence(entry.description), else: nil
 
     %{
       id: entry.id,
-      period: period(entry, period_mode, entry_periods),
+      period: period,
       period_choice: entry_period_setting(entry, entry_periods),
-      title: entry.title,
+      title: title,
       organization: organization,
-      role: role_line(entry.title, organization),
-      description: presence(entry.description),
+      role: role_line(title, organization),
+      description: description,
       # Phase 4g: the builder pre-hides a flagged entry (and the member can put
       # it back for this export). Renderers ignore the flag.
       auto_hide?: entry.auto_hide?
     }
+  end
+
+  defp blank_custom_entry?(entry) do
+    Enum.all?([entry.role, entry.period, entry.description], &(&1 in [nil, ""]))
   end
 
   defp work_entry(work, period_mode, entry_periods, workplace_below_title?) do
@@ -531,9 +557,14 @@ defmodule VutuvWeb.CV do
 
   # The "role" line the document renderers print: the entry's title and
   # organization joined by ", " (dropping a nil half). Built here once so the
-  # HTML/Word/ODT/LaTeX/print renderers can't each drift their own copy.
-  defp role_line(title, organization),
-    do: [title, organization] |> Enum.filter(& &1) |> Enum.join(", ")
+  # HTML/Word/ODT/LaTeX/print renderers can't each drift their own copy. A
+  # custom section may hide both, leaving only its period or description.
+  defp role_line(title, organization) do
+    [title, organization]
+    |> Enum.filter(&presence/1)
+    |> Enum.join(", ")
+    |> presence()
+  end
 
   defp education_sections([], _period_mode, _entry_periods), do: []
 

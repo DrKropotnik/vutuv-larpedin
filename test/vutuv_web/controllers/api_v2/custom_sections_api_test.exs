@@ -22,9 +22,19 @@ defmodule VutuvWeb.ApiV2.CustomSectionsApiTest do
     user: user,
     write_token: token
   } do
-    conn = json_post(conn, token, "/api/2.0/me/custom_sections", %{title: "Interests"})
+    conn =
+      json_post(conn, token, "/api/2.0/me/custom_sections", %{
+        title: "Interests",
+        show_title: false,
+        show_description: false
+      })
+
     section = json_response(conn, 201)
     assert section["title"] == "Interests"
+    assert section["show_title"] == false
+    assert section["show_organization"] == true
+    assert section["show_period"] == true
+    assert section["show_description"] == false
     id = section["id"]
 
     conn =

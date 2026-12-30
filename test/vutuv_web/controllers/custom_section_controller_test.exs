@@ -31,6 +31,51 @@ defmodule VutuvWeb.CustomSectionControllerTest do
     assert html =~ "Create section"
     # The raw title input and its (empty) error list both render.
     assert html =~ ~s(name="custom_section[title]")
+    assert html =~ "Fields to show in the CV"
+    assert html =~ ~s(name="custom_section[show_title]")
+    assert html =~ ~s(name="custom_section[show_organization]")
+    assert html =~ ~s(name="custom_section[show_period]")
+    assert html =~ ~s(name="custom_section[show_description]")
+  end
+
+  test "display-field checkboxes persist on create and reject hiding every field", %{
+    conn: conn
+  } do
+    {conn, user} = create_and_login_user(conn)
+
+    conn =
+      post(conn, ~p"/settings/custom_sections", %{
+        "custom_section" => %{
+          "title" => "Memberships",
+          "show_title" => "false",
+          "show_organization" => "true",
+          "show_period" => "false",
+          "show_description" => "true"
+        }
+      })
+
+    assert redirected_to(conn) == ~p"/settings/custom_sections"
+    [section] = CustomSections.list_for_user(user.id)
+    refute section.show_title
+    assert section.show_organization
+    refute section.show_period
+    assert section.show_description
+
+    html =
+      conn
+      |> recycle()
+      |> post(~p"/settings/custom_sections", %{
+        "custom_section" => %{
+          "title" => "Empty",
+          "show_title" => "false",
+          "show_organization" => "false",
+          "show_period" => "false",
+          "show_description" => "false"
+        }
+      })
+      |> html_response(200)
+
+    assert html =~ "Select at least one field to show"
   end
 
   test "the entry form renders its shared fields", %{conn: conn} do
