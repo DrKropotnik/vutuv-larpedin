@@ -106,8 +106,9 @@ defmodule Vutuv.Mirror.Sync do
   # profile the member had filled by hand created a second copy of each entry)
   # and hid per-section failures inside a totals-only flash. `preview/1`
   # replaces that with the shape the member already knows from the imports:
-  # every difference becomes a candidate the member ticks, `apply/3` writes
-  # only the ticked ones, in one transaction.
+  # every difference becomes a candidate the member ticks, `apply/4` writes
+  # only the ticked ones — plus the update rows whose radio says "keep local
+  # / mark diverged" — in one transaction.
 
   @doc """
   What a sync *would* change — fetched and classified, **written nowhere**
@@ -197,8 +198,10 @@ defmodule Vutuv.Mirror.Sync do
   defp dump_id(string) when is_binary(string), do: string
 
   @doc """
-  Whether a preview candidate carries a checkbox (the other types are info
-  rows). Public because the preview template splits the two lists with it.
+  Whether a preview candidate is actionable (the other types are info rows).
+  Public because the preview template splits the two lists with it: the
+  actionable ones render as a tick — an update row renders its tick plus the
+  keep-local radio pair, the rest a plain checkbox.
   """
   def checkbox?(%{type: type}), do: type in [:add, :link, :update, :remove, :headline]
 
@@ -212,24 +215,80 @@ defmodule Vutuv.Mirror.Sync do
   """
   def apply(%Config{} = config, payload, selected)
       when is_list(payload) and is_list(selected) do
+    apply(config, payload, selected, [])
+  end
+
+  @doc """
+  `apply/3` plus the ids whose update row chose "keep local / mark diverged"
+  on the preview (`update_action[id]`). A diverged update id marks its owned
+  record `"diverged"` and writes the local row **nowhere**; a ticked update id
+  applies normally; when the same id arrives in both lists, diverged wins.
+  """
+  def apply(%Config{} = config, payload, selected, diverged)
+      when is_list(payload) and is_list(selected) and is_list(diverged) do
     # The payload's home is the hidden form input: JSON in, JSON out. The
     # round-trip makes `payload_map/1`'s atom-keyed output directly usable and
     # guarantees the single string-keyed shape every clause below matches.
     payload = Jason.decode!(Jason.encode!(payload))
     set = MapSet.new(selected)
+    diverged_set = MapSet.new(diverged)
 
     chosen =
-      for %{"id" => id} = candidate <- payload, MapSet.member?(set, id), do: candidate
+      for %{"id" => id} = candidate <- payload, chosen?(candidate, id, set, diverged_set) do
+        candidate
+      end
 
     Repo.transaction(fn ->
       tally =
         Enum.reduce(chosen, empty_tally(), fn candidate, acc ->
-          apply_candidate(config, candidate, acc)
+          apply_chosen(config, candidate, acc, diverged_set)
         end)
 
       Mirror.mark_synced(config, applied_summary(tally))
       tally
     end)
+  end
+
+  # An update candidate rides into the transaction when it is ticked **or**
+  # when its row carries the diverge radio; every other kind only when ticked.
+  defp chosen?(%{"type" => "update"}, id, set, diverged_set) do
+    MapSet.member?(set, id) or MapSet.member?(diverged_set, id)
+  end
+
+  defp chosen?(%{"id" => id}, _id, set, _diverged_set) do
+    MapSet.member?(set, id)
+  end
+
+  # The update row's radio: "keep local / mark diverged" wins over the tick —
+  # the record is marked, the local row is not written.
+  defp apply_chosen(config, %{"type" => "update"} = candidate, tally, diverged_set) do
+    if MapSet.member?(diverged_set, candidate["id"]) do
+      diverge_chosen(config, candidate, tally)
+    else
+      apply_candidate(config, candidate, tally)
+    end
+  end
+
+  defp apply_chosen(config, candidate, tally, _diverged_set) do
+    apply_candidate(config, candidate, tally)
+  end
+
+  # The diverged half of an update row: mark the owned record `"diverged"` and
+  # leave the local row untouched. A record that is not the member's counts as
+  # skipped, like every other ownership miss.
+  defp diverge_chosen(config, candidate, tally) do
+    section = candidate["section"]
+
+    case owned_record(config, candidate["record_id"]) do
+      nil ->
+        bump(tally, :skipped, section)
+
+      record ->
+        case record |> Record.changeset(%{state: "diverged"}) |> Repo.update(mode: :savepoint) do
+          {:ok, _record} -> bump(tally, :diverged, section)
+          {:error, _} -> bump(tally, :skipped, section)
+        end
+    end
   end
 
   defp empty_tally,
@@ -238,13 +297,14 @@ defmodule Vutuv.Mirror.Sync do
       linked: 0,
       updated: 0,
       removed: 0,
+      diverged: 0,
       skipped: 0,
       headline: false,
       by_section: %{}
     }
 
   defp section_defaults,
-    do: %{created: 0, linked: 0, updated: 0, removed: 0, skipped: 0}
+    do: %{created: 0, linked: 0, updated: 0, removed: 0, diverged: 0, skipped: 0}
 
   # The guard keeps the counter key inside the integer-valued set — the tally
   # also carries `headline` (boolean) and `by_section` (map), and the type
@@ -252,7 +312,7 @@ defmodule Vutuv.Mirror.Sync do
   # puts: `put_in` refuses to create the intermediate map for a first-counted
   # section ("could not put/update key on a nil value").
   defp bump(tally, key, section)
-       when key in [:created, :linked, :updated, :removed, :skipped] do
+       when key in [:created, :linked, :updated, :removed, :diverged, :skipped] do
     section_tally =
       Map.merge(section_defaults(), Map.get(tally.by_section, section, %{}))
 
@@ -860,6 +920,64 @@ defmodule Vutuv.Mirror.Sync do
 
   defp join_present(parts),
     do: parts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")
+
+  # ── Record summaries for the mirrors page ──
+  #
+  # `Vutuv.Mirror.record_details/1` renders one line per version of a tracked
+  # record; both lines are built here, next to the title machinery the preview
+  # already uses, so a record and its preview candidate read alike.
+
+  @doc """
+  A one-line summary of a local subject row — its title (plus years where the
+  section carries them), the same text the preview shows for it.
+  """
+  def row_summary(row) do
+    schema = row.__struct__
+    attrs = current_attrs(schema, row)
+    section = section_of(schema)
+
+    [candidate_title(section, attrs), candidate_facts(section, attrs)]
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.join(" · ")
+  end
+
+  @doc """
+  A one-line summary of a stored `remote_data` map. `remote_data` holds two
+  shapes — the raw remote entry (the legacy bulk engine) and the canonical
+  local attrs the apply step writes, string-keyed — so each section reads its
+  title fields from both.
+  """
+  def remote_entry_summary(section, data) when is_map(data) do
+    join_present(remote_title_parts(section, data))
+  end
+
+  def remote_entry_summary(_section, _data), do: ""
+
+  defp section_of(schema) do
+    Enum.find_value(sections_map(), fn {section, {s, _from_entry}} ->
+      if s == schema, do: section
+    end)
+  end
+
+  defp remote_title_parts("work_experiences", d), do: [d["title"], d["organization"]]
+  defp remote_title_parts("educations", d), do: [d["degree"], d["school"]]
+  defp remote_title_parts("qualifications", d), do: [d["name"], d["issuer"]]
+
+  defp remote_title_parts("languages", d),
+    do: [d["custom_name"], d["language_code"] || d["code"]]
+
+  defp remote_title_parts("publications", d), do: [d["title"], d["publisher"]]
+  defp remote_title_parts("links", d), do: [d["description"], d["value"] || d["url"]]
+
+  defp remote_title_parts("social_media_accounts", d),
+    do: [d["provider"], d["value"] || d["handle"]]
+
+  defp remote_title_parts("messengers", d), do: [d["provider"], d["value"] || d["contact"]]
+
+  defp remote_title_parts("addresses", d), do: [d["line_1"], d["city"], d["country"]]
+  defp remote_title_parts("phone_numbers", d), do: [d["value"]]
+  defp remote_title_parts("custom_sections", d), do: [d["title"]]
+  defp remote_title_parts(_section, _data), do: []
 
   defp year_range(nil, _), do: nil
   defp year_range(start, nil), do: "#{start} – "

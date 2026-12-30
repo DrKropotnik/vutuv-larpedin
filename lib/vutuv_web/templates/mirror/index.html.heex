@@ -112,8 +112,9 @@
         <li
           :for={record <- Enum.filter(config.records, &(&1.state == "synced"))}
           class="flex items-center justify-between gap-3 text-sm"
+          data-mirror-record={record.id}
         >
-          <span>{record.subject_kind} · {record.remote_id}</span>
+          <.record_summary record={record} />
           <span class="flex gap-2">
             <.form
               for={%{}}
@@ -138,8 +139,9 @@
         <li
           :for={record <- Enum.filter(config.records, &(&1.state == "diverged"))}
           class="flex items-center justify-between gap-3 text-sm"
+          data-mirror-record={record.id}
         >
-          <span>{record.subject_kind} · {record.remote_id}</span>
+          <.record_summary record={record} />
           <span class="flex gap-2">
             <.form for={%{}} action={~p"/settings/mirrors/records/#{record.id}/keep_local"} method="post">
               <.button type="submit" variant="secondary">{gettext("Keep local")}</.button>

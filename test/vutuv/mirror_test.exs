@@ -655,4 +655,204 @@ defmodule Vutuv.MirrorTest do
     assert tally.skipped == 1
     assert Repo.one(Record) == nil
   end
+
+  # ── The update row's keep-local radio: `update_action[id]` ──
+  #
+  # The preview offers every update row an exclusive choice — "apply remote
+  # change" (the default) or "keep local / mark diverged" — and one "Apply
+  # selected" submit carries both the ticks and the radios. `apply/4` lets the
+  # radio win when the same id arrives in both lists.
+
+  defp link_all(config, plan) do
+    ids =
+      plan
+      |> section_candidates("work_experiences")
+      |> Enum.filter(&(&1.type == :link))
+      |> Enum.map(& &1.id)
+
+    assert ids != []
+    {:ok, _} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), ids)
+  end
+
+  defp update_ids(plan) do
+    plan
+    |> section_candidates("work_experiences")
+    |> Enum.map(& &1.id)
+  end
+
+  test "one apply marks several update rows diverged without writing them" do
+    user = insert(:user)
+    config = mirror_config(user)
+    work1 = local_work(user)
+    work2 = local_work(user, %{title: "Designer"})
+    stub_work([work_entry("w1"), work_entry("w2", "Designer")])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    link_all(config, plan)
+
+    # Both tracked; now the remote side edits both entries.
+    stub_work([work_entry("w1", "Senior Engineer"), work_entry("w2", "Lead Designer")])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    ids = update_ids(plan)
+    assert length(ids) == 2
+
+    {:ok, tally} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), ids, ids)
+
+    assert tally.diverged == 2
+    assert tally.updated == 0
+    assert tally.skipped == 0
+
+    # Neither local row was written; both records are diverged.
+    assert Repo.reload(work1).title == "Engineer"
+    assert Repo.reload(work2).title == "Designer"
+
+    records = Repo.all(Record)
+    assert length(records) == 2
+    assert Enum.all?(records, &(&1.state == "diverged"))
+  end
+
+  test "one apply mixes an applied update and a diverged row; the radio wins over the tick" do
+    user = insert(:user)
+    config = mirror_config(user)
+    work1 = local_work(user)
+    work2 = local_work(user, %{title: "Designer"})
+    stub_work([work_entry("w1"), work_entry("w2", "Designer")])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    link_all(config, plan)
+
+    stub_work([work_entry("w1", "Senior Engineer"), work_entry("w2", "Lead Designer")])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    [update1, update2] = section_candidates(plan, "work_experiences")
+    assert Enum.map([update1, update2], & &1.type) == [:update, :update]
+
+    # Both ids ride as ticks, and update2's radio also says diverged — the
+    # radio wins for update2, update1 applies normally.
+    {:ok, tally} =
+      Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [update1.id, update2.id], [
+        update2.id
+      ])
+
+    assert tally.updated == 1
+    assert tally.diverged == 1
+    assert Repo.reload(work1).title == "Senior Engineer"
+    assert Repo.reload(work2).title == "Designer"
+
+    [record1, record2] = Repo.all(Record) |> Enum.sort_by(& &1.remote_id)
+    assert {record1.remote_id, record1.state} == {"w1", "synced"}
+    assert {record2.remote_id, record2.state} == {"w2", "diverged"}
+  end
+
+  test "a diverged id for another member's record is skipped, not diverged" do
+    user = insert(:user)
+    other = insert(:user)
+    config = mirror_config(user)
+    other_config = mirror_config(other)
+    other_work = local_work(other)
+
+    {:ok, other_record} =
+      %Record{
+        user_id: other.id,
+        mirror_config_id: other_config.id,
+        subject_kind: "work_experiences",
+        subject_id: other_work.id,
+        remote_id: "w1",
+        state: "synced"
+      }
+      |> Repo.insert()
+
+    payload = [
+      %{
+        "id" => "mirror:update:work_experiences:w1",
+        "type" => "update",
+        "section" => "work_experiences",
+        "remote_id" => "w1",
+        "subject_id" => other_work.id,
+        "record_id" => other_record.id,
+        "attrs" => %{"title" => "Hijacked"}
+      }
+    ]
+
+    {:ok, tally} = Mirror.Sync.apply(config, payload, [], [hd(payload)["id"]])
+
+    assert tally.diverged == 0
+    assert tally.skipped == 1
+    assert Repo.reload(other_record).state == "synced"
+    assert Repo.reload(other_work).title == "Engineer"
+  end
+
+  test "record_details summarises both versions of a tracked record" do
+    user = insert(:user)
+    config = mirror_config(user)
+    local = local_work(user)
+    stub_work([work_entry()])
+
+    {:ok, plan} = Mirror.Sync.preview(config)
+    [link] = section_candidates(plan, "work_experiences")
+    {:ok, _} = Mirror.Sync.apply(config, Mirror.Sync.payload_map(plan), [link.id])
+
+    record = Repo.one(Record)
+    details = Mirror.record_details(record)
+
+    assert details.section == "work_experiences"
+    assert details.local == "Engineer, Acme · 2015 – "
+
+    # remote_data holds the canonical attrs the apply wrote — string-keyed,
+    # and the summary reads only its title fields.
+    assert details.remote == "Engineer, Acme"
+    assert details.title == "Engineer, Acme · 2015 – "
+
+    # The local row goes away: the remote summary stands in for the title and
+    # the local line reports the deletion.
+    Repo.delete!(local)
+    details = Mirror.record_details(Repo.reload(record))
+    assert details.local == nil
+    assert details.title == "Engineer, Acme"
+
+    # Neither version carries a title: the title is empty (the page falls
+    # back to the section name).
+    bare =
+      Repo.insert!(%Record{
+        user_id: user.id,
+        mirror_config_id: config.id,
+        subject_kind: "work_experiences",
+        subject_id: Vutuv.UUIDv7.generate(),
+        remote_id: "w9",
+        state: "diverged",
+        remote_data: %{}
+      })
+
+    assert Mirror.record_details(bare) == %{
+             section: "work_experiences",
+             title: "",
+             local: nil,
+             remote: ""
+           }
+  end
+
+  test "remote_entry_summary reads both the raw entry and the stored attrs" do
+    # The legacy bulk engine stored the raw remote entry...
+    assert Mirror.Sync.remote_entry_summary("work_experiences", %{
+             "title" => "Engineer",
+             "organization" => "Acme",
+             "start" => "2015"
+           }) == "Engineer, Acme"
+
+    # ...the apply step stores the canonical attrs, string-keyed.
+    assert Mirror.Sync.remote_entry_summary("work_experiences", %{
+             "title" => "Engineer",
+             "organization" => "Acme",
+             "kind" => "employment",
+             "start_year" => 2015
+           }) == "Engineer, Acme"
+
+    # Raw-entry key fallbacks for the sections whose field names differ.
+    assert Mirror.Sync.remote_entry_summary("links", %{"url" => "https://x.example"}) ==
+             "https://x.example"
+
+    assert Mirror.Sync.remote_entry_summary("languages", %{"code" => "en"}) == "en"
+    assert Mirror.Sync.remote_entry_summary("work_experiences", nil) == ""
+  end
 end

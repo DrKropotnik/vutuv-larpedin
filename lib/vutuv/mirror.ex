@@ -185,6 +185,37 @@ defmodule Vutuv.Mirror do
   end
 
   @doc """
+  What the mirror page shows for one tracked record: the section key, an entry
+  title (the local row's summary when there is one, the remote's as fallback,
+  `""` when neither carries a title), and one summary line each for the local
+  and the remote version. `local: nil` means the local row is gone; `remote: ""`
+  means the stored remote data carries no title fields.
+  """
+  def record_details(%Record{} = record) do
+    local = local_summary(record)
+    remote = Sync.remote_entry_summary(record.subject_kind, record.remote_data)
+
+    %{
+      section: record.subject_kind,
+      title: blank_to_nil(local) || blank_to_nil(remote) || "",
+      local: local,
+      remote: remote
+    }
+  end
+
+  defp local_summary(%Record{subject_kind: kind, subject_id: subject_id}) do
+    with schema when not is_nil(schema) <- subject_schema(kind),
+         subject when not is_nil(subject) <- Sync.fetch_subject(schema, subject_id) do
+      Sync.row_summary(subject)
+    else
+      _ -> nil
+    end
+  end
+
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(text), do: text
+
+  @doc """
   "Keep local": mark a diverged record `"local"` so auto-sync never touches it
   and the remote entry is never re-created.
   """

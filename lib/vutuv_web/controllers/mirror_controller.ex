@@ -76,12 +76,16 @@ defmodule VutuvWeb.MirrorController do
   end
 
   # "Apply selected": the ticked candidates, in one transaction. The payload
-  # is client-controlled — `Sync.apply/3` re-checks ownership on every write,
-  # so a tampered payload can at most touch the member's own rows.
+  # is client-controlled — `Sync.apply/4` re-checks ownership on every write,
+  # so a tampered payload can at most touch the member's own rows. The update
+  # rows' radios ride as `update_action[id]`: "diverged" marks the record
+  # diverged and keeps the local row, "apply" (the default) writes the remote
+  # change.
   def apply(conn, %{"id" => id} = params) do
     with_owned_config(conn, id, fn config ->
       with {:ok, payload} <- Jason.decode(params["payload"] || ""),
-           {:ok, tally} <- Sync.apply(config, payload, Map.get(params, "selected", [])) do
+           {:ok, tally} <-
+             Sync.apply(config, payload, Map.get(params, "selected", []), diverged_ids(params)) do
         conn
         |> put_flash(:info, apply_text(tally))
         |> redirect(to: ~p"/settings/mirrors")
@@ -93,6 +97,14 @@ defmodule VutuvWeb.MirrorController do
       end
     end)
   end
+
+  # The ids whose update row chose "keep local / mark diverged". A tampered
+  # value that is not the string "diverged" simply does not diverge.
+  defp diverged_ids(%{"update_action" => actions}) when is_map(actions) do
+    for {id, "diverged"} <- actions, do: id
+  end
+
+  defp diverged_ids(_params), do: []
 
   defp actionable_candidates(plan) do
     Enum.flat_map(plan.sections, fn {_section, candidates} ->
@@ -128,6 +140,9 @@ defmodule VutuvWeb.MirrorController do
       if(tally.created > 0, do: gettext("%{count} added", count: tally.created)),
       if(tally.linked > 0, do: gettext("%{count} linked", count: tally.linked)),
       if(tally.updated > 0, do: gettext("%{count} updated", count: tally.updated)),
+      if(tally.diverged > 0,
+        do: gettext("%{count} kept local / marked diverged", count: tally.diverged)
+      ),
       if(tally.removed > 0, do: gettext("%{count} removed", count: tally.removed)),
       if(tally.headline, do: gettext("headline updated"))
     ]
