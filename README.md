@@ -93,6 +93,66 @@ libvips (AVIF images). A single modest server goes a long way (vutuv.de has
 yet to outgrow one), and because vutuv is built on Elixir it scales out to
 multiple nodes for very large installations.
 
+## Changes in this fork
+
+This fork builds on upstream vutuv with the following additions:
+
+### CV export and builder
+
+- Typst alongside LaTeX as a first-class PDF engine, with a persisted engine
+  preference and selector.
+- Typst PDF/UA-1 export (`--pdf-standard ua-1`), including tagged output,
+  PDF/UA metadata, bookmarks and exact page counting.
+- LaTeX `titlesec` layout, scoped justification corrections and upstream
+  **25mm** margins for standard density (compact/1-page keeps 22mm).
+- Self-signed PDF signing for CV exports with installation-wide toggle and
+  per-export opt-out.
+- Saved email/phone/address selection with query-carry into download and print
+  links; multi-contact selection and per-item seasons.
+- Exact page-count check in the builder, with async rendering and stale-result
+  cancellation.
+- Per-item and per-section listing modes (bullets, inline, comma, months,
+  seasons), density preference and CV section reordering.
+- Custom LaTeX templates with member and admin management pages.
+- Auto-hide entries, CV visibility controls, lie markers and custom sections
+  with custom entries.
+- Education faculty field, education document uploads and merged public
+  visibility/consent flow.
+
+### Profiles, accounts and privacy
+
+- Alternate profile translations with privacy gates and translation settings.
+- Custom language names, section kinds, social-media labels and messenger
+  display names.
+- Public phone-number visibility controls.
+- Hide profile title and identity details from logged-out visitors across
+  profile pages, OpenGraph, JSON-LD, vCards, feeds and agent docs.
+- Registration approval workflow and installation settings for admission,
+  profile privacy and PDF signing.
+- Site themes support and reverse-proxy-aware public host detection.
+
+### Mirror sync
+
+- Mirror configuration, records, preview and transactional apply flow.
+- Preview-and-choose candidates with add, link, update, remove, headline,
+  ambiguous, section-error, skipped, invalid, diverged and stale states.
+- Per-row “apply remote” / “keep local · mark diverged” choices and
+  force-link support for diverged records.
+- Education sync support and explicit section errors for unsupported remote
+  sections.
+
+### Mail, security and operations
+
+- Outbound WKD PGP/MIME encryption, including ECDH Curve25519Legacy keys and
+  complete RFC 3156 MIME entity encryption.
+- Persistent development mailbox and VKS fallback.
+- Upstream security fixes: TOTP wrong-code rate limits, organization
+  management LiveView role re-checks and `RemoteIp` restricted to
+  `X-Forwarded-For`.
+- GNU Affero General Public License v3.0 or later.
+- Nix flake, devcontainer, CI compile/test-offload workflows and full-repo
+  Credo strict cleanup.
+
 ## Run your own installation
 
 The operator's manual — requirements, release build, configuration reference,
