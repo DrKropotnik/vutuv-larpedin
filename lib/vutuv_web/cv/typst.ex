@@ -9,11 +9,12 @@ defmodule VutuvWeb.CV.Typst do
   (the OpenType derivative of Computer Modern the Typst docs recommend for the
   LaTeX look), at the LaTeX 11pt measure.
 
-  Typst's default tagged PDF output is one reason the engine is offered as a
-  peer of LaTeX: each section heading is a level-1 heading and each entry title
-  a level-2 heading (restyled to read as the bold role line), so both become
-  PDF outline entries — section → entry — natively, without a manual counter or
-  `pdfbookmark` call. Each entry is wrapped in `#block(breakable: false)` so it
+  Typst's tagged PDF output (compiled with `--pdf-standard ua-1` by
+  `Vutuv.CvPdf`) is one reason the engine is offered as a peer of LaTeX: each
+  section heading is a level-1 heading and each entry title a level-2 heading
+  (restyled to read as the bold role line), so both become PDF outline entries
+  — section → entry — natively, without a manual counter or `pdfbookmark`
+  call. Each entry is wrapped in `#block(breakable: false)` so it
   never splits across a page. Paragraph text is ragged-right everywhere except
   the masthead/contact block, which is centred, justified and hyphenated; URLs
   and entry descriptions never use local justification.
@@ -91,8 +92,10 @@ defmodule VutuvWeb.CV.Typst do
   defp density(cv),
     do: if(Map.get(cv, :density) in [:compact, "compact"], do: :compact, else: :standard)
 
+  # Standard density uses upstream vutuv's 25mm margin (which also matches
+  # Typst's own A4 default); compact may tighten to 22mm for its one-page fit.
   defp margin(:compact), do: "22mm"
-  defp margin(:standard), do: "24mm"
+  defp margin(:standard), do: "25mm"
 
   defp leading(:compact), do: "0.55em"
   defp leading(:standard), do: "0.7em"

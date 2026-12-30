@@ -687,17 +687,17 @@ defmodule VutuvWeb.CV.Latex do
     |> Enum.map_join(&Map.get(@bookmark_escapes, &1, &1))
   end
 
-  # Density (batch 6): `:compact` preserves the former tight one-page-CV
-  # spacing (22mm margins, 10pt/6pt section spacing, `\medskip` between
-  # entries); `:standard` — the default for new and untouched members — is
-  # roomier (24mm margins, 16pt/10pt section spacing, `\bigskip` between
-  # entries). `VutuvWeb.CV.build/2` always sets `:density`; hand-built maps
-  # without it render standard.
+  # Density (batch 6): `:compact` preserves the tight one-page-CV layout
+  # (22mm margins, 10pt/6pt section spacing, `\medskip` between entries);
+  # `:standard` — the default for new and untouched members — uses upstream
+  # vutuv's 25mm margin and roomier spacing (16pt/10pt section spacing,
+  # `\bigskip` between entries). `VutuvWeb.CV.build/2` always sets `:density`;
+  # hand-built maps without it render standard.
   defp density(cv),
     do: if(Map.get(cv, :density) in [:compact, "compact"], do: :compact, else: :standard)
 
   defp margin_mm(:compact), do: 22
-  defp margin_mm(:standard), do: 24
+  defp margin_mm(:standard), do: 25
   defp margin_mm(cv), do: margin_mm(density(cv))
 
   defp section_spacing(:compact), do: {10, 6}

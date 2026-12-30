@@ -130,6 +130,8 @@ defmodule VutuvWeb.CVLive do
       |> assign(:persisted_contact_selections, persisted_contact_selections)
       |> assign(:entry_periods, %{})
       |> assign(:per_item_sections, MapSet.new())
+      |> assign(:page_fit, nil)
+      |> assign(:page_fit_generation, 0)
       |> assign(:section_order, Enum.map(cv.sections, & &1.key))
       |> assign(:original_section_order, Enum.map(cv.sections, & &1.key))
       |> assign(
@@ -177,6 +179,32 @@ defmodule VutuvWeb.CVLive do
     case density_from_string(density) do
       nil -> {:noreply, socket}
       density -> {:noreply, put_density(socket, density)}
+    end
+  end
+
+  # The exact page-fit check compiles the current selection with the selected
+  # PDF engine without leaving the builder. The cheap estimate above stays
+  # instant; this is the on-demand render check.
+  def handle_event("check_page_fit", _params, socket) do
+    if socket.assigns.pdf_supported? and socket.assigns.pdf_engine in socket.assigns.pdf_engines do
+      assigns =
+        Map.take(socket.assigns, [
+          :cv,
+          :hide,
+          :pdf_engine,
+          :latex_templates,
+          :latex_template,
+          :page_fit_generation
+        ])
+
+      {:noreply,
+       socket
+       |> assign(:page_fit, :checking)
+       |> start_async(:page_fit, fn ->
+         {assigns.page_fit_generation, exact_page_fit(assigns)}
+       end)}
+    else
+      {:noreply, socket}
     end
   end
 
@@ -318,7 +346,11 @@ defmodule VutuvWeb.CVLive do
       if new_order != order do
         cv = CV.apply_section_order(socket.assigns.cv, new_order)
 
-        {:noreply, socket |> assign(:cv, cv) |> assign(:section_order, new_order)}
+        {:noreply,
+         socket
+         |> assign(:cv, cv)
+         |> assign(:section_order, new_order)
+         |> reset_page_fit()}
       else
         {:noreply, socket}
       end
@@ -451,6 +483,46 @@ defmodule VutuvWeb.CVLive do
     end
   end
 
+  @impl true
+  def handle_async(:page_fit, {:ok, {generation, result}}, socket) do
+    if generation == socket.assigns.page_fit_generation do
+      {:noreply, assign(socket, :page_fit, result)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_async(:page_fit, {:exit, _reason}, socket) do
+    if socket.assigns.page_fit == :checking do
+      {:noreply, assign(socket, :page_fit, {:error, :exit})}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp exact_page_fit(assigns) do
+    cv = CV.apply_hide(assigns.cv, assigns.hide)
+    source = exact_pdf_source(assigns.pdf_engine, cv, assigns)
+
+    case Vutuv.CvPdf.render(source, assigns.pdf_engine) do
+      {:ok, pdf} -> Vutuv.CvPdf.page_count(pdf)
+      {:error, reason} -> {:error, reason}
+    end
+  rescue
+    _error -> {:error, :exit}
+  catch
+    _kind, _reason -> {:error, :exit}
+  end
+
+  defp exact_pdf_source(:typst, cv, _assigns), do: CV.Typst.render(cv)
+
+  defp exact_pdf_source(:latex, cv, assigns) do
+    case Enum.find(assigns.latex_templates, &(&1.id == assigns.latex_template)) do
+      %{body: body} -> CV.Template.render(cv, body, :latex)
+      nil -> CV.Latex.render(cv)
+    end
+  end
+
   # The template/theme selectors (phases 5a/5c) plus the member's persisted
   # selections (batch 5): the saved choice starts the builder on it, kept only
   # while the id still names a template on offer (it may have been deleted
@@ -577,7 +649,19 @@ defmodule VutuvWeb.CVLive do
       )
       |> CV.apply_section_order(socket.assigns.section_order)
 
-    assign(socket, :cv, cv)
+    socket
+    |> assign(:cv, cv)
+    |> reset_page_fit()
+  end
+
+  # Any change to the document (selection, density, engine, ordering, …)
+  # invalidates the last exact page-fit result; a still-running check is
+  # cancelled so a stale count can never land on the new selection.
+  defp reset_page_fit(socket) do
+    socket
+    |> cancel_async(:page_fit)
+    |> assign(:page_fit, nil)
+    |> assign(:page_fit_generation, socket.assigns.page_fit_generation + 1)
   end
 
   defp put_pdf_engine(socket, engine),
@@ -658,6 +742,7 @@ defmodule VutuvWeb.CVLive do
     |> assign(:tex_query, tex_query)
     |> assign(:html_template_query, html_template_query)
     |> assign(:jsonresume_query, jsonresume_query)
+    |> reset_page_fit()
     |> assign(
       :download_queries,
       %{
@@ -1929,6 +2014,46 @@ defmodule VutuvWeb.CVLive do
                 pages: pages
               )}
             </p>
+            <div :if={@pdf_supported?} class="mt-2">
+              <.button
+                type="button"
+                id="cv-check-page-fit"
+                variant="ghost"
+                phx-click="check_page_fit"
+                disabled={@page_fit == :checking}
+              >
+                {gettext("Check exact page count")}
+              </.button>
+              <%= case @page_fit do %>
+                <% :checking -> %>
+                  <p
+                    id="cv-page-fit-checking"
+                    class="mt-1 text-xs text-slate-600 dark:text-slate-400"
+                  >
+                    {gettext("Checking the exact page count…")}
+                  </p>
+                <% {:ok, count} -> %>
+                  <p
+                    id="cv-page-fit-exact"
+                    class="mt-1 text-xs text-slate-600 dark:text-slate-400"
+                  >
+                    {ngettext(
+                      "The PDF is %{count} page at the current selection and density.",
+                      "The PDF is %{count} pages at the current selection and density.",
+                      count,
+                      count: count
+                    )}
+                  </p>
+                <% {:error, _reason} -> %>
+                  <p
+                    id="cv-page-fit-error"
+                    class="mt-1 text-xs text-rose-600 dark:text-rose-400"
+                  >
+                    {gettext("The exact page count could not be checked.")}
+                  </p>
+                <% nil -> %>
+              <% end %>
+            </div>
             <p class="mt-4 text-xs text-slate-600 dark:text-slate-400">
               {raw(
                 gettext(

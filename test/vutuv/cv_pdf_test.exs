@@ -69,7 +69,7 @@ defmodule Vutuv.CvPdfTest do
 
     assert {:ok, "%PDF-1.4 fake"} = CvPdf.render("= Heading", :typst)
     typst_args = File.read!(Path.join(tmp, "args.txt"))
-    assert typst_args =~ "compile\ncv.typ\ncv.pdf"
+    assert typst_args =~ "compile\n--pdf-standard\nua-1\ncv.typ\ncv.pdf"
     assert File.read!(Path.join(tmp, "source.typ")) == "= Heading"
 
     assert {:ok, _pdf} = CvPdf.render("\\section{Heading}", :latex)

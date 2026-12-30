@@ -5,7 +5,8 @@ defmodule Vutuv.CvPdf do
     * `:latex` — Tectonic, a single binary that fetches LaTeX packages on
       demand and caches them; it also backs the `.tex` download.
     * `:typst` — nixpkgs `typst`, producing the same layout with native
-      tagged-PDF bookmarks.
+      tagged-PDF bookmarks and PDF/UA-1 conformance (`--pdf-standard ua-1`;
+      switch to `ua-2` once Typst releases PDF/UA-2 support).
 
   Neither engine is "preferred": members choose the engine in the CV builder
   and keep a persisted default preference (`:cv_pdf_engine`).  Capability
@@ -134,7 +135,9 @@ defmodule Vutuv.CvPdf do
   defp filenames(:typst), do: {"cv.typ", "cv.pdf"}
 
   defp args(:latex, input, _output, dir), do: ["--untrusted", "--outdir", dir, input]
-  defp args(:typst, input, output, _dir), do: ["compile", input, output]
+
+  defp args(:typst, input, output, _dir),
+    do: ["compile", "--pdf-standard", "ua-1", input, output]
 
   defp normalize_engine(engine) when engine in [:latex, :typst], do: engine
   defp normalize_engine("latex"), do: :latex

@@ -248,10 +248,10 @@ defmodule VutuvWeb.CV.TypstTest do
       standard = Typst.render(cv(%{density: :standard}))
       compact = Typst.render(cv(%{density: :compact}))
 
-      # compact preserves the former tight one-page-CV spacing; standard (the
-      # default for untouched members) widens the margins, leading and heading
-      # spacing.
-      assert standard =~ ~s|#set page(paper: "a4", margin: 24mm)|
+      # compact preserves the tight one-page-CV spacing; standard (the default
+      # for untouched members) uses upstream vutuv's 25mm margin plus roomier
+      # leading and heading spacing.
+      assert standard =~ ~s|#set page(paper: "a4", margin: 25mm)|
       assert standard =~ "leading: 0.7em, spacing: 0.7em"
       assert standard =~ "block(above: 16pt, below: 10pt, width: 100%)"
       assert compact =~ ~s|#set page(paper: "a4", margin: 22mm)|

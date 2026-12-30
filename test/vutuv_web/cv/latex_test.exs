@@ -260,9 +260,10 @@ defmodule VutuvWeb.CV.LatexTest do
       standard = Latex.render(cv(%{density: :standard}))
       compact = Latex.render(cv(%{density: :compact}))
 
-      # compact preserves the former tight one-page-CV spacing; standard (the
-      # default for untouched members) widens the margins and section spacing.
-      assert standard =~ ~S(\usepackage[margin=24mm]{geometry})
+      # compact preserves the tight one-page-CV spacing; standard (the default
+      # for untouched members) uses upstream vutuv's 25mm margin and roomier
+      # section spacing.
+      assert standard =~ ~S(\usepackage[margin=25mm]{geometry})
       assert standard =~ ~S(\titlespacing*{\section}{0pt}{16pt}{10pt})
       assert compact =~ ~S(\usepackage[margin=22mm]{geometry})
       assert compact =~ ~S(\titlespacing*{\section}{0pt}{10pt}{6pt})

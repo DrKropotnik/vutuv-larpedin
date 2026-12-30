@@ -583,6 +583,83 @@ defmodule VutuvWeb.CVLiveTest do
       assert render(view) =~ "Estimated about"
     end
 
+    test "the exact page-fit button reports the rendered PDF's page count", %{
+      conn: conn,
+      owner: owner
+    } do
+      old_path = System.get_env("PATH")
+      tmp = Path.join(System.tmp_dir!(), "cv-live-pagefit-#{System.unique_integer([:positive])}")
+      File.mkdir_p!(tmp)
+
+      typst = Path.join(tmp, "typst")
+
+      File.write!(
+        typst,
+        "#!/bin/sh\ncat > cv.pdf <<'PDF'\n%PDF-1.4\n" <>
+          "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" <>
+          "2 0 obj\n<< /Type /Pages /Count 2 >>\nendobj\n" <>
+          "trailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n0\n%%EOF\nPDF\n"
+      )
+
+      File.chmod!(typst, 0o755)
+      System.put_env("PATH", tmp <> ":" <> (old_path || ""))
+      Vutuv.CvPdf.reset_cache()
+
+      on_exit(fn ->
+        if old_path, do: System.put_env("PATH", old_path), else: System.delete_env("PATH")
+        Vutuv.CvPdf.reset_cache()
+        File.rm_rf(tmp)
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv?engine=typst")
+
+      assert has_element?(view, "#cv-check-page-fit")
+      refute has_element?(view, "#cv-page-fit-exact")
+
+      view |> element("#cv-check-page-fit") |> render_click()
+      html = render_async(view, 5_000)
+
+      assert html =~ ~s(id="cv-page-fit-exact")
+      assert html =~ "The PDF is 2 pages at the current selection and density."
+
+      # Changing the document invalidates the exact result until re-checked.
+      view |> element("#cv-density-compact") |> render_click()
+      refute has_element?(view, "#cv-page-fit-exact")
+      assert has_element?(view, "#cv-check-page-fit")
+    end
+
+    test "the exact page-fit check reports a failed compile inline", %{
+      conn: conn,
+      owner: owner
+    } do
+      old_path = System.get_env("PATH")
+
+      tmp =
+        Path.join(System.tmp_dir!(), "cv-live-pagefit-fail-#{System.unique_integer([:positive])}")
+
+      File.mkdir_p!(tmp)
+
+      typst = Path.join(tmp, "typst")
+      File.write!(typst, "#!/bin/sh\necho boom >&2\nexit 1\n")
+      File.chmod!(typst, 0o755)
+      System.put_env("PATH", tmp <> ":" <> (old_path || ""))
+      Vutuv.CvPdf.reset_cache()
+
+      on_exit(fn ->
+        if old_path, do: System.put_env("PATH", old_path), else: System.delete_env("PATH")
+        Vutuv.CvPdf.reset_cache()
+        File.rm_rf(tmp)
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/#{owner}/cv?engine=typst")
+
+      view |> element("#cv-check-page-fit") |> render_click()
+      html = render_async(view, 5_000)
+
+      assert html =~ ~s(id="cv-page-fit-error")
+      assert html =~ "The exact page count could not be checked."
+    end
+
     test "the owner picks a date display per entry, and Save persists it", %{
       conn: conn,
       owner: owner
