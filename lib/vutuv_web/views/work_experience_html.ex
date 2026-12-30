@@ -837,17 +837,18 @@ defmodule VutuvWeb.WorkExperienceHTML do
 
   def role_owner_controls(assigns) do
     ~H"""
-    <.headline_pin_controls kind={:work} entry={@job} pinned_id={@profile_work_experience_id} />
-    <.resource_move_controls
-      action={~p"/settings/work_experiences/#{@job}/move"}
-      class="mt-2"
-    />
-    <.row_actions
-      align={:start}
-      class="mt-2"
-      edit_to={~p"/settings/work_experiences/#{@job}/edit"}
-      delete_to={~p"/settings/work_experiences/#{@job}"}
-    />
+    <%!-- One calm controls row: pin, order arrows and Edit/Delete share a line
+          on wide screens and wrap as a group on narrow ones. The arrows used to
+          sit alone between two `mt-2` blocks, which read as a stray line. --%>
+    <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <.headline_pin_controls kind={:work} entry={@job} pinned_id={@profile_work_experience_id} />
+      <.resource_move_controls action={~p"/settings/work_experiences/#{@job}/move"} />
+      <.row_actions
+        align={:start}
+        edit_to={~p"/settings/work_experiences/#{@job}/edit"}
+        delete_to={~p"/settings/work_experiences/#{@job}"}
+      />
+    </div>
     """
   end
 

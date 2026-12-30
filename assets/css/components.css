@@ -1546,7 +1546,8 @@ ul.thumbs li .text .url a {
 .reorder__move {
   flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   gap: 0.25rem;
 }
 .reorder__btn {

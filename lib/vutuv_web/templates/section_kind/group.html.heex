@@ -2,8 +2,8 @@
   <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{@title}</h2>
 
   <ul class="divide-y divide-slate-100 dark:divide-slate-800">
-    <li :for={kind <- @kinds} class="flex flex-wrap items-center gap-2 py-2.5">
-      <form action={~p"/settings/section_kinds/#{kind.id}"} method="post" class="flex items-center gap-2">
+    <li :for={kind <- @kinds} class="flex items-center gap-2 py-2.5">
+      <form action={~p"/settings/section_kinds/#{kind.id}"} method="post" class="flex min-w-0 flex-1 items-center gap-2">
         <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
         <input type="hidden" name="_method" value="patch" />
         <input
@@ -12,7 +12,7 @@
           value={kind.label || ""}
           placeholder={@default_label.(kind.slug)}
           aria-label={gettext("Category name")}
-          class={["rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900", kind.hidden && "opacity-60"]}
+          class={["min-w-0 flex-1 rounded-lg border border-slate-200 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900", kind.hidden && "opacity-60"]}
         />
         <button type="submit" class="text-sm font-semibold text-brand-700 hover:text-brand-800 dark:text-brand-300">
           {gettext("Rename")}
@@ -24,7 +24,7 @@
       </span>
       <span :if={kind.built_in} class="text-xs text-slate-500">{gettext("Built-in")}</span>
 
-      <div class="ml-auto flex items-center gap-2 text-sm">
+      <div class="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-sm">
         <form :for={direction <- ["up", "down"]} action={~p"/settings/section_kinds/#{kind.id}/move"} method="post">
           <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
           <input type="hidden" name="direction" value={direction} />

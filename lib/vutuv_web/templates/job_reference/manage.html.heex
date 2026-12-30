@@ -108,18 +108,17 @@ public twin at /:slug/job_references is usually empty even here. --%>
               )}
             </div>
 
-            <.resource_move_controls
-              action={~p"/settings/job_references/#{reference}/move"}
-              class="mt-3"
-            />
-            <.row_actions
-              class="mt-3"
-              edit_to={~p"/settings/job_references/#{reference}/edit"}
-              delete_to={~p"/settings/job_references/#{reference}"}
-              confirm={
-                gettext("Delete this reference, its document and its review? This cannot be undone.")
-              }
-            />
+            <%!-- Order arrows and Edit/Delete stay on one controls line. --%>
+            <div class="mt-3 flex flex-wrap items-center gap-4">
+              <.resource_move_controls action={~p"/settings/job_references/#{reference}/move"} />
+              <.row_actions
+                edit_to={~p"/settings/job_references/#{reference}/edit"}
+                delete_to={~p"/settings/job_references/#{reference}"}
+                confirm={
+                  gettext("Delete this reference, its document and its review? This cannot be undone.")
+                }
+              />
+            </div>
           </div>
         </div>
       </li>

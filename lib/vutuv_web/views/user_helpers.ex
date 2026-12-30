@@ -498,7 +498,9 @@ defmodule VutuvWeb.UserHelpers do
 
   def headline_pin_controls(assigns) do
     ~H"""
-    <div class="mt-2">
+    <%!-- No margin here: both call sites place this inside a shared controls
+          row, which owns the spacing. --%>
+    <div>
       <span
         :if={@pinned_id == @entry.id}
         class="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-brand-400"

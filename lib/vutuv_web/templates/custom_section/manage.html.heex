@@ -18,22 +18,22 @@
       </p>
 
       <ul :if={@sections != []} class="divide-y divide-slate-100 dark:divide-slate-800">
-        <li :for={section <- @sections} class="flex flex-wrap items-center gap-2 py-3">
-          <div class="min-w-0">
+        <li :for={section <- @sections} class="flex items-center gap-2 py-3">
+          <div class="min-w-0 flex-1">
             <.link
               href={~p"/settings/custom_sections/#{section.id}/edit"}
-              class="font-semibold text-slate-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300"
+              class="truncate font-semibold text-slate-900 hover:text-brand-700 dark:text-white dark:hover:text-brand-300"
             >
               {section.title}
             </.link>
-            <span class="ml-2 text-xs text-slate-500">
+            <span class="ml-2 whitespace-nowrap text-xs text-slate-500">
               {ngettext("%{count} entry", "%{count} entries", length(section.entries),
                 count: length(section.entries)
               )}
             </span>
           </div>
 
-          <div class="ml-auto flex items-center gap-2 text-sm">
+          <div class="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-sm">
             <form
               :for={direction <- ~w(up down)}
               action={~p"/settings/custom_sections/#{section.id}/move"}
