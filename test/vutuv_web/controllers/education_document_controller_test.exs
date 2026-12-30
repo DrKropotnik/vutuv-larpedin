@@ -64,7 +64,7 @@ defmodule VutuvWeb.EducationDocumentControllerTest do
 
   defp make_public!(document) do
     document
-    |> EducationDocument.visibility_changeset(%{"public?" => true, "public_consent" => true})
+    |> EducationDocument.visibility_changeset(%{"public?" => true})
     |> Repo.update!()
   end
 
@@ -214,6 +214,8 @@ defmodule VutuvWeb.EducationDocumentControllerTest do
 
     assert html =~ "data-document-thumb"
     assert html =~ "Download"
+    assert html =~ "I agree that this document is shown publicly on my profile"
+    refute html =~ "public_consent"
   end
 
   test "a PDF becomes a page-1 thumbnail and downloads verbatim", %{conn: conn} do
@@ -245,29 +247,30 @@ defmodule VutuvWeb.EducationDocumentControllerTest do
     end
   end
 
-  test "publishing requires explicit consent and going private clears the stamp", %{conn: conn} do
+  test "the single visibility tick publishes with consent and going private clears the stamp",
+       %{conn: conn} do
     {conn, user} = create_and_login_user(conn)
     education = owner_education(user)
     document = add_document(conn, education, jpeg_upload())
     visibility_path = ~p"/settings/educations/#{education}/documents/#{document.id}/visibility"
 
-    # Without the consent tick the document stays private.
-    refused =
+    # Saving the form unticked keeps the document private.
+    kept_private =
       put(conn, visibility_path, %{
-        "education_document" => %{"public?" => "true"}
+        "education_document" => %{"public?" => "false"}
       })
 
-    assert redirected_to(refused) == ~p"/settings/educations/#{education}/edit"
-    assert Phoenix.Flash.get(refused.assigns.flash, :error) =~ "confirm"
+    assert redirected_to(kept_private) == ~p"/settings/educations/#{education}/edit"
 
     unchanged = Repo.get!(EducationDocument, document.id)
     refute unchanged.public?
     assert is_nil(unchanged.public_consented_at)
 
-    # With the consent tick it becomes public and records the consent time.
+    # Ticking the single merged consent checkbox publishes and stamps the
+    # consent time.
     accepted =
       put(conn, visibility_path, %{
-        "education_document" => %{"public?" => "true", "public_consent" => "true"}
+        "education_document" => %{"public?" => "true"}
       })
 
     assert redirected_to(accepted) == ~p"/settings/educations/#{education}/edit"
@@ -275,6 +278,17 @@ defmodule VutuvWeb.EducationDocumentControllerTest do
     published = Repo.get!(EducationDocument, document.id)
     assert published.public?
     assert %DateTime{} = published.public_consented_at
+
+    # Saving it public again preserves the original consent stamp.
+    kept_public =
+      put(conn, visibility_path, %{
+        "education_document" => %{"public?" => "true"}
+      })
+
+    assert redirected_to(kept_public) == ~p"/settings/educations/#{education}/edit"
+
+    assert Repo.get!(EducationDocument, document.id).public_consented_at ==
+             published.public_consented_at
 
     # Making it private again clears the consent stamp.
     private_conn =

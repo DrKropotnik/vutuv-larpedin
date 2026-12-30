@@ -28,11 +28,10 @@ defmodule Vutuv.Profiles.EducationDocument do
     field(:position, :integer, default: 0)
 
     # Public-display choice and consent evidence, mirroring a published
-    # Zeugnis: the timestamp is stamped here, never cast from params, and the
-    # tick is virtual so no API client can publish by sending a column.
+    # Zeugnis: the single visibility tick carries the consent language and the
+    # timestamp is stamped here, never cast from params.
     field(:public?, :boolean, default: false)
     field(:public_consented_at, :utc_datetime)
-    field(:public_consent, :boolean, virtual: true)
 
     belongs_to(:education, Education)
     belongs_to(:user, Vutuv.Accounts.User)
@@ -72,40 +71,26 @@ defmodule Vutuv.Profiles.EducationDocument do
   @doc """
   The visibility-only changeset for a document's public-display toggle.
 
-  Going from private to public requires the explicit consent tick in the same
-  submit; staying public across an edit does not. Going back to private clears
-  the consent stamp.
+  The single visibility checkbox carries the explicit consent language, so
+  going from private to public stamps the consent time; staying public across
+  an edit preserves the original stamp. Going back to private clears it.
   """
   def visibility_changeset(document, params \\ %{}) do
     document
     |> cast(params, [:public?])
-    |> cast_visibility(params)
+    |> cast_visibility()
   end
 
-  defp cast_visibility(changeset, params) do
+  defp cast_visibility(changeset) do
     case {get_field(changeset, :public?), changeset.data.public?} do
       {true, true} ->
         changeset
 
       {true, _was} ->
-        require_consent(changeset, params)
+        put_change(changeset, :public_consented_at, DateTime.utc_now(:second))
 
       {_now, _was} ->
         put_change(changeset, :public_consented_at, nil)
-    end
-  end
-
-  defp require_consent(changeset, params) do
-    consented? = (params["public_consent"] || params[:public_consent]) in [true, "true"]
-
-    if consented? do
-      put_change(changeset, :public_consented_at, DateTime.utc_now(:second))
-    else
-      add_error(
-        changeset,
-        :public_consent,
-        "Please confirm that this document may be shown publicly. Without your consent it stays private."
-      )
     end
   end
 end

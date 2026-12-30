@@ -92,7 +92,7 @@ defmodule VutuvWeb.EducationDocumentController do
 
   # PUT /settings/educations/:education_id/documents/:id/visibility — toggle
   # whether this document may appear on the public profile. Private by default;
-  # opting in requires the explicit consent tick in the same submit.
+  # the single visibility checkbox carries the explicit consent language.
   def update_visibility(conn, %{"id" => id} = params) do
     education = conn.assigns[:education]
     visibility_params = params["education_document"] || %{}
@@ -112,8 +112,12 @@ defmodule VutuvWeb.EducationDocumentController do
             |> put_flash(:info, gettext("Document visibility saved."))
             |> redirect(to: edit_path(education))
 
-          {:error, changeset} ->
-            redirect_back(conn, education, visibility_error(changeset))
+          {:error, _changeset} ->
+            redirect_back(
+              conn,
+              education,
+              gettext("The document visibility could not be saved.")
+            )
         end
     end
   end
@@ -139,16 +143,6 @@ defmodule VutuvWeb.EducationDocumentController do
   defp public_visible_to?(document, viewer) do
     EducationDocument.publicly_visible?(document) or
       (document.public? and viewer != nil and viewer.id == document.user_id)
-  end
-
-  defp visibility_error(%{errors: errors}) do
-    case errors[:public_consent] do
-      {message, _meta} ->
-        message
-
-      _none ->
-        gettext("The document visibility could not be saved.")
-    end
   end
 
   # Validate pre-commit happened in `create/2`; here the row is written first

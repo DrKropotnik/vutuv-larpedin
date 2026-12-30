@@ -62,7 +62,6 @@
       </div>
 
       <.form
-        :let={f}
         for={EducationDocument.visibility_changeset(document)}
         action={~p"/settings/educations/#{@education}/documents/#{document.id}/visibility"}
         method="put"
@@ -79,31 +78,16 @@
             class={checkbox_class()}
           />
           <span>
-            {gettext("Show this document publicly on my profile")}
+            {gettext(
+              "I agree that this document is shown publicly on my profile and can be viewed and downloaded by anyone."
+            )}
             <span class="mt-1 block text-xs text-slate-600 dark:text-slate-400">
               {gettext(
-                "Anyone can then view and download it from your profile, including search engines."
+                "Consider redacting sensitive details first. Anyone can then view and download it from your profile, including search engines."
               )}
             </span>
           </span>
         </label>
-        <div :if={!document.public?}>
-          <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
-            <input
-              type="checkbox"
-              name="education_document[public_consent]"
-              value="true"
-              checked={consent_ticked?(f.source, :public_consent)}
-              class={checkbox_class()}
-            />
-            <span>
-              {gettext(
-                "I agree that this document is shown publicly on my profile and can be viewed and downloaded by anyone. Consider redacting sensitive details first."
-              )}
-            </span>
-          </label>
-          <%= error_tag f, :public_consent %>
-        </div>
         <p :if={document.public?} class="text-xs text-slate-600 dark:text-slate-400">
           {gettext("Anyone can view and download this document while it is public.")}
         </p>
