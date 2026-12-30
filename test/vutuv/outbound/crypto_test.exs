@@ -84,7 +84,7 @@ defmodule Vutuv.Outbound.CryptoTest do
       [key] = rsa_keys()
 
       assert key.key_id == <<0xE1, 0x7D, 0x26, 0x0C, 0x54, 0x43, 0xCF, 0xE3>>
-      assert key.exponent == 65537
+      assert key.exponent == 65_537
       # The modulus as its integer value: 256 big-endian octets, top bit set.
       assert key.modulus |> :binary.encode_unsigned() |> byte_size() == 256
     end

@@ -57,7 +57,6 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
     user = preload(user)
     viewer = Keyword.get(opts, :viewer)
     title_visible? = User.profile_title_visible?(user, viewer)
-    display_name = if title_visible?, do: UserHelpers.full_name(user), else: user.username
     path = "/" <> user.username
     # The header job, resolved against the already-preloaded experiences
     # (current_job_in_memory mirrors the page's DB-backed current_job/1 on
@@ -102,23 +101,10 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
       noai: user.noai?,
       formats: AgentDocs.formats()
     )
+    |> Map.merge(identity_fields(user, title_visible?))
     |> Map.merge(%{
-      title: display_name,
       description: work_info,
-      name: display_name,
-      first_name: if(title_visible?, do: user.first_name),
-      middle_name: if(title_visible?, do: user.middle_name),
-      last_name: if(title_visible?, do: user.last_name),
-      nickname: if(title_visible?, do: user.nickname),
-      honorific_prefix: if(title_visible?, do: user.honorific_prefix),
-      honorific_suffix: if(title_visible?, do: user.honorific_suffix),
-      # How the name is said out loud (issue #1112), exactly as the profile
-      # shows it under the name. nil for nearly every member, and the md/txt
-      # renderers drop the line then — an agent reading a profile aloud is one
-      # of the places this hint is worth the most.
-      name_pronunciation: if(title_visible?, do: User.name_pronunciation(user)),
       username: user.username,
-      verified: title_visible? and user.identity_verified?,
       # The job-availability signal (issue #870), the machine value nil /
       # "open" / "looking". The md/txt renderers turn it into the same human
       # label the profile badge shows; JSON/XML keep the raw value. Viewer-
@@ -200,6 +186,34 @@ defmodule VutuvWeb.AgentDocs.ProfileDoc do
     })
     |> Map.merge(birthday_fields(user))
     |> maybe_include_photo(user, opts)
+  end
+
+  defp identity_fields(user, title_visible?) do
+    display_name = display_name(user, title_visible?)
+
+    name_fields(user, title_visible?)
+    |> Map.put(:title, display_name)
+    |> Map.put(:name, display_name)
+    |> Map.put(:verified, title_visible? and user.identity_verified?)
+  end
+
+  defp display_name(user, true), do: UserHelpers.full_name(user)
+  defp display_name(user, false), do: user.username
+
+  defp name_fields(user, title_visible?) do
+    %{
+      first_name: if(title_visible?, do: user.first_name),
+      middle_name: if(title_visible?, do: user.middle_name),
+      last_name: if(title_visible?, do: user.last_name),
+      nickname: if(title_visible?, do: user.nickname),
+      honorific_prefix: if(title_visible?, do: user.honorific_prefix),
+      honorific_suffix: if(title_visible?, do: user.honorific_suffix),
+      # How the name is said out loud (issue #1112), exactly as the profile
+      # shows it under the name. nil for nearly every member, and the md/txt
+      # renderers drop the line then — an agent reading a profile aloud is one
+      # of the places this hint is worth the most.
+      name_pronunciation: if(title_visible?, do: User.name_pronunciation(user))
+    }
   end
 
   # The four header counts: the three social-graph arms

@@ -8,8 +8,8 @@ defmodule VutuvWeb.SettingsTranslationsTest do
   """
   use VutuvWeb.ConnCase
 
-  alias Vutuv.ProfileTranslations
   alias Vutuv.Profiles.ProfileTranslation
+  alias Vutuv.ProfileTranslations
   alias Vutuv.Repo
 
   defp login_with_work(conn) do

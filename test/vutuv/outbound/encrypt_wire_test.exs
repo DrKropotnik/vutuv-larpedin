@@ -12,6 +12,7 @@ defmodule Vutuv.Outbound.EncryptWireTest do
   """
   use Vutuv.DataCase, async: false
 
+  alias Swoosh.Adapters.SMTP.Helpers, as: SMTPHelpers
   alias Vutuv.Mailer.SMTP
   alias Vutuv.Newsletters
   alias Vutuv.Notifications.Emailer
@@ -132,7 +133,7 @@ defmodule Vutuv.Outbound.EncryptWireTest do
   # entity that must travel inside the ciphertext.
   defp rendered_inner_entity(email, config) do
     [headers, body] =
-      email |> Swoosh.Adapters.SMTP.Helpers.body(config) |> String.split("\r\n\r\n", parts: 2)
+      email |> SMTPHelpers.body(config) |> String.split("\r\n\r\n", parts: 2)
 
     content_headers =
       headers

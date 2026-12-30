@@ -72,18 +72,21 @@ defmodule Vutuv.Outbound.Encrypt do
   # ── the recipients' keys ──
 
   defp recipient_keys(email, wkd) do
-    addresses = recipient_addresses(email)
+    case recipient_addresses(email) do
+      [] ->
+        {:error, :no_recipients}
 
-    if addresses == [] do
-      {:error, :no_recipients}
+      addresses ->
+        results = Enum.map(addresses, &wkd.(&1))
+        collect_recipient_keys(results)
+    end
+  end
+
+  defp collect_recipient_keys(results) do
+    if Enum.all?(results, &match?({:ok, _}, &1)) do
+      merge_key_materials(Enum.map(results, &elem(&1, 1)))
     else
-      results = Enum.map(addresses, fn address -> wkd.(address) end)
-
-      if Enum.all?(results, &match?({:ok, _}, &1)) do
-        merge_key_materials(Enum.map(results, fn {:ok, key} -> key end))
-      else
-        {:error, :no_wkd_key}
-      end
+      {:error, :no_wkd_key}
     end
   end
 
@@ -133,8 +136,7 @@ defmodule Vutuv.Outbound.Encrypt do
     |> elem(0)
     |> header_entries()
     |> Enum.reject(fn {name, _} -> name == "mime-version" or content_header?(name) end)
-    |> Enum.map(&elem(&1, 1))
-    |> Enum.join("\r\n")
+    |> Enum.map_join("\r\n", &elem(&1, 1))
   end
 
   defp content_header?(name), do: String.starts_with?(name, "content-")
@@ -160,13 +162,11 @@ defmodule Vutuv.Outbound.Encrypt do
     header_block
     |> String.split(["\r\n", "\n"])
     |> Enum.reduce([], fn line, acc ->
-      cond do
-        continuation?(line) and acc != [] ->
-          [last | rest] = acc
-          [last <> "\r\n" <> line | rest]
-
-        true ->
-          [line | acc]
+      if continuation?(line) and acc != [] do
+        [last | rest] = acc
+        [last <> "\r\n" <> line | rest]
+      else
+        [line | acc]
       end
     end)
     |> Enum.reverse()

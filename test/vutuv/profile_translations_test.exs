@@ -5,10 +5,10 @@ defmodule Vutuv.ProfileTranslationsTest do
   # and the guarded write path.
   use Vutuv.DataCase, async: true
 
-  alias Vutuv.ProfileTranslations
   alias Vutuv.Profiles.CustomSections
   alias Vutuv.Profiles.ProfileTranslation
   alias Vutuv.Profiles.WorkExperience
+  alias Vutuv.ProfileTranslations
   alias Vutuv.Repo
 
   defp owner do

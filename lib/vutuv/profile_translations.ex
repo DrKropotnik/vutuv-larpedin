@@ -204,17 +204,22 @@ defmodule Vutuv.ProfileTranslations do
   # so `String.to_existing_atom/1` below only ever meets the schema fields.
   defp overlay_fields(struct, kind, subject_id, translations) do
     Enum.reduce(fields(kind), struct, fn field, acc ->
-      case Map.fetch(translations, {kind, subject_id, field}) do
-        {:ok, text} ->
-          case String.trim(text || "") do
-            "" -> acc
-            trimmed -> Map.put(acc, String.to_existing_atom(field), trimmed)
-          end
-
-        :error ->
-          acc
-      end
+      overlay_field(acc, kind, subject_id, field, translations)
     end)
+  end
+
+  defp overlay_field(acc, kind, subject_id, field, translations) do
+    case Map.fetch(translations, {kind, subject_id, field}) do
+      {:ok, text} -> overlay_value(acc, field, text)
+      :error -> acc
+    end
+  end
+
+  defp overlay_value(acc, field, text) do
+    case String.trim(text || "") do
+      "" -> acc
+      trimmed -> Map.put(acc, String.to_existing_atom(field), trimmed)
+    end
   end
 
   # ── The editor (the /settings/translations page) ──
@@ -267,15 +272,17 @@ defmodule Vutuv.ProfileTranslations do
   end
 
   defp count_group(group) do
-    Enum.reduce(group.elements, {0, 0}, fn element, {done, total} ->
-      Enum.reduce(element.fields, {done, total}, fn field, {done, total} ->
-        if present?(field.original) do
-          {if(present?(field.translated), do: done + 1, else: done), total + 1}
-        else
-          {done, total}
-        end
-      end)
+    Enum.reduce(group.elements, {0, 0}, fn element, acc ->
+      Enum.reduce(element.fields, acc, &count_field/2)
     end)
+  end
+
+  defp count_field(field, {done, total}) do
+    if present?(field.original) do
+      {if(present?(field.translated), do: done + 1, else: done), total + 1}
+    else
+      {done, total}
+    end
   end
 
   defp user_group(user, translations) do
@@ -431,16 +438,17 @@ defmodule Vutuv.ProfileTranslations do
   end
 
   defp persist_fields(user, kind, subject_id, locale, texts) do
-    case Repo.transaction(fn ->
-           Enum.map(texts, fn {field, text} ->
-             case put_or_clear(user, kind, subject_id, locale, field, text) do
-               {:ok, row} -> row
-               {:error, changeset} -> Repo.rollback(changeset)
-             end
-           end)
-         end) do
-      {:ok, rows} -> {:ok, rows}
-      {:error, changeset} -> {:error, changeset}
+    Repo.transaction(fn ->
+      Enum.map(texts, fn {field, text} ->
+        persist_field(user, kind, subject_id, locale, field, text)
+      end)
+    end)
+  end
+
+  defp persist_field(user, kind, subject_id, locale, field, text) do
+    case put_or_clear(user, kind, subject_id, locale, field, text) do
+      {:ok, row} -> row
+      {:error, changeset} -> Repo.rollback(changeset)
     end
   end
 
@@ -491,26 +499,30 @@ defmodule Vutuv.ProfileTranslations do
   end
 
   defp subject_owned?(user, "custom_section_entry", subject_id) do
-    with {:ok, uuid} <- Ecto.UUID.cast(subject_id) do
-      Repo.exists?(
-        from(e in CustomSectionEntry,
-          join: s in CustomSection,
-          on: s.id == e.section_id,
-          where: e.id == ^uuid and s.user_id == ^user.id
+    case Ecto.UUID.cast(subject_id) do
+      {:ok, uuid} ->
+        Repo.exists?(
+          from(e in CustomSectionEntry,
+            join: s in CustomSection,
+            on: s.id == e.section_id,
+            where: e.id == ^uuid and s.user_id == ^user.id
+          )
         )
-      )
-    else
-      _ -> false
+
+      _ ->
+        false
     end
   end
 
   defp subject_owned?(user, kind, subject_id) do
     schema = Map.fetch!(@schemas, kind)
 
-    with {:ok, uuid} <- Ecto.UUID.cast(subject_id) do
-      Repo.exists?(from(s in schema, where: s.id == ^uuid and s.user_id == ^user.id))
-    else
-      _ -> false
+    case Ecto.UUID.cast(subject_id) do
+      {:ok, uuid} ->
+        Repo.exists?(from(s in schema, where: s.id == ^uuid and s.user_id == ^user.id))
+
+      _ ->
+        false
     end
   end
 end

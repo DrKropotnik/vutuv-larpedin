@@ -4,6 +4,7 @@ defmodule VutuvWeb.LayoutHTML do
   import VutuvWeb.UserHelpers
   # The one-time welcome questions, rendered over the page they land on.
   import VutuvWeb.WelcomeComponents, only: [welcome_modal: 1]
+  alias Vutuv.Accounts.User
   alias Vutuv.BuildInfo
   alias Vutuv.SourceRepo
   alias VutuvWeb.LieVisibility
@@ -159,10 +160,10 @@ defmodule VutuvWeb.LayoutHTML do
 
   def page_title(%{conn: conn} = assigns) when not is_nil(conn) do
     case conn.assigns[:user] do
-      %Vutuv.Accounts.User{} = user ->
+      %User{} = user ->
         viewer = assigns[:current_user] || conn.assigns[:current_user]
 
-        if Vutuv.Accounts.User.profile_title_visible?(user, viewer) do
+        if User.profile_title_visible?(user, viewer) do
           member_title(user, conn.assigns[:header_job], viewer)
         end
 
@@ -232,7 +233,7 @@ defmodule VutuvWeb.LayoutHTML do
       %{robots_directives: directives} ->
         directives
 
-      %{user: %Vutuv.Accounts.User{} = user} ->
+      %{user: %User{} = user} ->
         VutuvWeb.ContentPolicy.robots_directives(user.noindex?, user.noai?)
 
       _ ->
@@ -273,7 +274,7 @@ defmodule VutuvWeb.LayoutHTML do
     theme = %{"site_theme" => site_theme(assigns).id}
 
     case assigns[:current_user] do
-      %Vutuv.Accounts.User{} = user ->
+      %User{} = user ->
         Map.merge(theme, %{
           "user_id" => user.id,
           "user_name" => full_name(user),

@@ -32,6 +32,7 @@ defmodule Vutuv.Mailer.SMTP do
 
   alias Swoosh.Adapters.SMTP, as: Upstream
   alias Swoosh.Adapters.SMTP.Helpers
+  alias Vutuv.Outbound.Encrypt
 
   @impl Swoosh.Adapter
   def deliver(%Swoosh.Email{} = email, config) do
@@ -53,7 +54,7 @@ defmodule Vutuv.Mailer.SMTP do
   # message goes out as-is unless the flag is on, every recipient publishes
   # a supported key, and the encryption succeeds — fail-open by design.
   defp maybe_encrypt_for_wkd(body, email) do
-    case Vutuv.Outbound.Encrypt.maybe_encrypt(email, body) do
+    case Encrypt.maybe_encrypt(email, body) do
       {:encrypted, mime} -> mime
       :plaintext -> body
     end

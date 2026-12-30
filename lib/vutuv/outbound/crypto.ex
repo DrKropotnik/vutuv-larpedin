@@ -390,12 +390,13 @@ defmodule Vutuv.Outbound.Crypto do
     |> :binary.bin_to_list()
     |> Enum.reduce(0xB704CE, fn byte, crc ->
       crc = bxor(crc, bsl(byte, 16))
-
-      Enum.reduce(1..8, crc, fn _, c ->
-        c = bsl(c, 1)
-        if (c &&& 0x1000000) != 0, do: bxor(c, 0x1864CFB), else: c
-      end)
+      Enum.reduce(1..8, crc, &crc_step/2)
     end)
     |> band(0xFFFFFF)
+  end
+
+  defp crc_step(_, c) do
+    c = bsl(c, 1)
+    if (c &&& 0x1000000) != 0, do: bxor(c, 0x1864CFB), else: c
   end
 end
